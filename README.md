@@ -142,13 +142,16 @@ change (CI fails on drift between the two).
 
 ## 5. Status
 
-🔴 **CI is red on `main` at run 57** — *Mobile auth (live API)*, *Dependency audit*
-and *Container scan (Trivy)* failed; lint/typecheck, tests and OpenAPI checks
-passed. The mobile failure is pre-existing; the two security failures are newly
-published advisories/base-image CVEs, not a regression from the latest work. See
-[the status file](docs/00-project-status.md) for evidence and
-[A4/A9/A10 in the backlog](docs/20-shortfalls-and-estimates.md) for the tracked
-gates. Do not inherit "green" from this file — check the run.
+🔴 **CI is red on `main`** — at the last checked run (68; head at that time
+`df71d00`), *Security scans* failed and *Tests + coverage* passed; *Lint · Typecheck · Boundaries* and
+*Mobile auth (live API)* were still running. The persistent failures are *Mobile
+auth (live API)* (pre-existing since run 36), *Dependency audit* and *Container
+scan (Trivy)* — see [A4/A9/A10](docs/20-shortfalls-and-estimates.md). None is a
+regression from the 2026-11-30 work: the two jobs that work can affect, lint/typecheck
+and tests+coverage, have reported green whenever they completed since run 65. See
+[the status file](docs/00-project-status.md) for evidence. **Do not inherit
+"green" from this file** — check the newest run at
+`https://api.github.com/repos/mdkhalid/ga_edif_pharma/actions/runs?per_page=5`.
 
 **Phase 0: 9 of 10 criteria verified, 1 open.**
 
@@ -166,14 +169,26 @@ Outstanding, stated rather than buried:
   images turned out to be unbuildable and both web containers permanently unhealthy. All
   three build now, and both web images report `healthy`.
 - **P6 Payments was not end to end** until 2026-11-27, despite being marked done
-  in the Phase 2 plan. Both gaps are now closed: [A11](docs/20-shortfalls-and-estimates.md)
-  added the gateway, persistence, API and typed client; A12 added two contract-test
-  guards after auditing the Swagger DTOs. A DB-backed webhook suite and an admin
-  payment screen remain owed.
+  in the Phase 2 plan. [A11](docs/20-shortfalls-and-estimates.md) added the
+  gateway, persistence, API and typed client; A12 added two contract-test guards
+  after auditing the Swagger DTOs. The admin payments screen followed on
+  2026-11-30 (`206eb9d`). **Still owed:** the DB-backed duplicate-webhook suite
+  (Docker unavailable here) and a live-HTTP webhook exercise.
+- **The audit trail had a capability but no reader** until 2026-11-30 (`6596f38`):
+  `GET /audit/logs` is read-only and tenant-scoped, with an admin viewer at
+  `/audit`. No DB-backed suite, browser render or live-API call backs these screens.
 
 What the clients implement today: the **application shell and the full auth flow** (sign
 in, register, verify a contact, reset a password, silent token refresh, RBAC-aware admin
 navigation), plus catalogue browse, salt search, cart, checkout and order history on the
-website. Everything else is **Phase 1** — see [the roadmap](docs/05-phases-roadmap.md),
+website. The admin portal has viewers for onboarding, catalogue, orders (+ detail),
+price lists, schemes, stock, credit, invoices, prescriptions, **payments** and the
+**audit trail**. None of these screens has been rendered in a browser here; every claim
+rests on typecheck, lint and `next build`. See [the roadmap](docs/05-phases-roadmap.md)
 and [Project Status](docs/00-project-status.md) for what was executed rather than merely
 written.
+
+**Next session (2026-12-01): start at the "Resume point" in
+[docs/19-development-plan-phase2.md](docs/19-development-plan-phase2.md#resume-point).**
+The recommended first task is the B2 users/roles read-only viewer; the three red CI
+gates stay blocked on access, not local code.

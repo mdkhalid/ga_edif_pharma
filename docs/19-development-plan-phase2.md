@@ -4,8 +4,9 @@
 > **Status: P1–P11 delivered in the plan, including P6 Payments end to end
 > (A11 closed 2026-11-27); P12 Mobile has order history/reorder, catalogue,
 > salt search, product detail, cart and checkout; B2 admin has a prescriptions
-> queue. A12 is closed too. Resume at the remaining B2 screens, not at the
-> blocked Scope A gates.**
+> queue, a payments viewer and a read-only audit trail (both 2026-11-30). A12 is
+> closed too. **Resume at the remaining B2 screens, not at the blocked Scope A
+> gates — see [Resume point](#resume-point).**
 >
 > What changed on 2026-11-26: A1 reconciled the docs with the implementation;
 > A2 added 55 contract tests to `@medichain/api-client` (61 after the
@@ -19,14 +20,15 @@
 > round-off assertion), all fixed; `test:all` was **539/539 across 39 suites** and
 > the coverage gate passed there.
 >
-> **CI: 🔴 — run 57 and run 59 both failed; run 60 (`af67c2a`) was still
-> `in_progress` at the last public check.** The known red steps are *Mobile auth
-> flow* (pre-existing since run 36, needs an authenticated log artifact),
-> *Dependency audit* (23 advisories locally) and *Container scan (Trivy)*.
-> These are A4/A9/A10 in
-> [20-shortfalls-and-estimates.md](20-shortfalls-and-estimates.md). Nothing in
-> these passes changed a dependency or Dockerfile. Do not inherit green from run
-> 46 or from a document.
+> **CI: 🔴 — at the 2026-11-30 handoff, run 68 had *Tests + coverage*
+> ✅ and *Security scans* ❌; lint/boundaries and mobile auth were still running.**
+> Runs 65–67 passed the two jobs this work can affect before later pushes
+> cancelled them. The persistent red steps are *Mobile auth flow* (pre-existing
+> since run 36, needs an authenticated log artifact), *Dependency audit* (23
+> advisories locally) and *Container scan (Trivy)* — A4/A9/A10 in
+> [20-shortfalls-and-estimates.md](20-shortfalls-and-estimates.md). No dependency
+> or Dockerfile changed in the 2026-11-30 passes. Do not inherit green from a
+> document; check the newest run.
 >
 > Working plan for Phase 2. Phase 1 backend is landed and verified; the remaining
 > Phase 1 UI (website storefront, onboarding wizard/upload, mobile) is tracked in
@@ -57,10 +59,12 @@
   ✅ (204 files), api-client **78/78** incl. two new audit contract cases,
   admin typecheck/lint ✅ and `next build` ✅ — 24 routes. **Not verified:** no
   DB-backed suite (Docker unavailable), no browser render, no live API call.
-  CI run 67 (head `50d476d`) passed *Lint · Typecheck · Boundaries* ✅ and
-  *Tests + coverage* ✅ (so the new unit and contract tests and the coverage
-  gate pass on a runner); *Security scans* ❌ and *Mobile auth (live API)* ❌
-  are the known A9/A4 gates, and *Build* was still running at the last check.
+  On runs 65–68, *Lint · Typecheck · Boundaries* ✅ and *Tests + coverage* ✅
+  reported green whenever they completed (so the new unit/contract tests and
+  the coverage gate pass on a runner); *Security scans* ❌ and *Mobile auth
+  (live API)* ❌ are the known A9/A4 gates. Several of these runs were later
+  cancelled by subsequent pushes — check the newest run rather than inheriting
+  a conclusion from this line.
 
 - **2026-11-30 — B2 admin payments screen.** Code commit `206eb9d`; this docs
   update follows. The finance viewer at
@@ -821,65 +825,67 @@ library Prisma wraps as `Decimal`); domain must stay pure, so it imports
 | P8 Prescriptions | done — domain, schema + migration, service, controller, tenant scoping, order-side gate, dispensing counter; 8 unit + 3 integration tests green. File storage + reuse caps remain Phase 3 |
 | P9 Notifications | done (backend) — in-app centre, preferences, templates + admin API, push-token registry + dispatcher; provider push transport waits on FCM/APNs credentials |
 | P10 Outbox relay | done — enqueue, SKIP LOCKED claim, dispatch, retry/backoff, dead-letter; order.placed durable. 2 integration tests green |
-| P11 Admin UI | complete — scheme + notification-template screens, then price-list, stock, credit and invoice viewers with PDF download (`/schemes`, `/notifications/templates`, `/price-lists`, `/stock`, `/credit`, `/invoices`); 21 admin routes build. 2026-11-25 also fixed a contract defect: paginated responses were unwrapped as single resources (`meta` lost), now `unwrapPage()` across all five pre-existing paged endpoints |
+| P11 Admin UI | complete — scheme + notification-template screens, then price-list, stock, credit and invoice viewers with PDF download (`/schemes`, `/notifications/templates`, `/price-lists`, `/stock`, `/credit`, `/invoices`); 21 admin routes built at the time (24 as of 2026-11-30). 2026-11-25 also fixed a contract defect: paginated responses were unwrapped as single resources (`meta` lost), now `unwrapPage()` across all five pre-existing paged endpoints |
 | P12 Mobile | partial — auth, home, order history/reorder, catalogue browse, salt search, product detail, cart and checkout; typecheck/lint green, cart quantity unit tests pass. Push, barcode scan and prescription upload pending on native modules; no device render |
 
 ## Resume point
 
-### Next session — start here (2026-11-27)
+### Next session — start here (2026-12-01)
 
-Everything below is pushed on 2026-11-27 (the payments code commit is
-`926b287`); check `git log -1` for the current head. Pick up in this order:
+Everything through the 2026-11-30 handoff commits is pushed on `main`; check
+`git log -1` for the actual head before doing anything else. Pick up in this order:
 
-1. **Check CI first.** Run 62 was `in_progress` when the push was observed; the
-   previous run (61, on `ba830aa`) failed. **Never inherit green from a file.**
-   Use the public list endpoint, then read the newest run's conclusion:
-   `https://api.github.com/repos/mdkhalid/ga_edif_pharma/actions/runs?per_page=5`.
-   Per-job conclusions are also public (no token needed) at
-   `https://api.github.com/repos/mdkhalid/ga_edif_pharma/commits/<head-sha>/check-runs?per_page=20`
-   — run 62 on `1265f24` failed with Build/Security/Mobile red and Tests/Lint
-   green; run 63 (docs-only) was pending.
-2. **First unblocked feature task: the read-only B2 admin payments screen
-   (`/payments`).** The backend read API and typed client already exist, so this
-   is a UI slice only. Follow the prescriptions queue (`admin-portal/src/app/(admin)/prescriptions/`,
-   `components/prescriptions-screen.tsx`) and the P11 viewers: a `page.tsx` plus
-   a client component using `createPaymentsApi(list/getById)` from
-   `@medichain/api-client`, `unwrapPage()`-based paging, status/order filters,
-   `PAYMENT_READ` capability gate and a nav entry in `(admin)/layout.tsx`.
-   Money columns are decimal strings (`paisa()`); show them verbatim.
-   Keep **refund out of the first screen** — it is a money-path mutation.
-   Gates for this slice: `build:shared`, admin + api-client typecheck/lint,
-   api-client tests, `next build`, `git diff --check`. There is no browser
-   render in this environment; say so rather than claiming a visual check.
+1. **Check CI first, and never inherit green from a file.** Public list endpoint:
+   `https://api.github.com/repos/mdkhalid/ga_edif_pharma/actions/runs?per_page=5`
+   — add a cache-busting query parameter if the response looks stale. Per-job
+   conclusions need no token either:
+   `https://api.github.com/repos/mdkhalid/ga_edif_pharma/commits/<head-sha>/check-runs?per_page=20`.
+   At the handoff, run 68 had *Tests + coverage* ✅ and *Security scans* ❌;
+   the two jobs this work can affect passed on runs 65–68. The mobile, audit
+   and dependency gates remain red/blocked — see `docs/20` A4/A9/A10.
+2. **First unblocked feature task: the B2 users/roles read-only viewer.** Unlike
+   the payments slice, there is no read API yet: `USER_READ` / `ROLE_READ` exist
+   as capabilities and `User`/`Role` are tenant-scoped models, but no controller
+   or typed client factory. Follow the audit-trail slice (`6596f38`) as the
+   end-to-end template: shared response type → query service → controller with
+   `@RequireCapability` → regenerate OpenAPI (build the backend **first**, the
+   generator reads `dist`) → regenerate api-client → endpoint module → `page.tsx`
+   + client component → nav entry in `(admin)/layout.tsx` → tests and docs.
+   Keep it read-only; account creation/deactivation is a separate, higher-risk
+   slice. If the User/Role schema proves larger than one session, stop at a
+   working filtered/paged viewer and record the rest in `docs/20` B2 rather
+   than shipping half a mutation flow.
 3. **Do not re-estimate blocked work as local code.** A4 needs authenticated CI
    logs, A9 registry access for version bumps, A10 a Trivy binary/job log,
    A3 a Playwright runner with a seeded DB and staff fixture, A5 a device, and
-   A6–A8 a concrete consumer. The DB-backed duplicate-webhook suite also needs
-   Docker, which was unavailable this session.
-4. After the screen, update `docs/19` (session log + this section), `docs/20`
-   (B2 row + header), `docs/00` (header + open items) and the root README,
-   then commit code and docs separately, push, and check the run.
+   A6–A8 a concrete consumer. The DB-backed payment/audit suites need Docker,
+   which was unavailable in this pass.
+4. **After the slice**, update `docs/19` (session log + this section), `docs/20`
+   (B2 row + header), `docs/00` (header, §4, §10 handoff) and the root README
+   (§5), then commit code and docs separately, push, and check the run.
 
 ### Overall state
 
 A12 and A11 are closed (2026-11-27). P1–P11 are delivered in the plan,
-including the invoice PDF and the payments API. **Resume at the remaining B2
-admin screens**; the next unblocked Scope A gates (A4/A9/A10) need access or
-tooling that this environment does not have.
+including the invoice PDF and the payments API. The 2026-11-30 pass added two
+B2 admin slices — a payments viewer with a reasoned refund (`206eb9d`) and a
+read-only audit trail (`6596f38`) — so **the remaining B2 admin modules are
+users/roles, logistics, returns, reports, jobs, support and pricing simulator**.
+The next unblocked Scope A gates (A4/A9/A10) need access or tooling this
+environment does not have.
 
 P11's screens are `/schemes`, `/notifications/templates`, `/price-lists`,
-`/stock`, `/credit`, `/invoices` and, since 2026-11-26, `/prescriptions`.
+`/stock`, `/credit`, `/invoices`, plus `/prescriptions` (2026-11-26),
+`/payments` and `/audit` (2026-11-30). All are typecheck/lint/build-verified;
+none has been rendered in a browser here.
 
-P6's backend is now real: models, migration, gateway adapter, service, five API
-routes and a typed client. Its DB-backed duplicate-webhook suite and an admin
-payment screen remain owed — the latter is B2 scope, since the read API and
-`createPaymentsApi` now exist.
+P6's backend is real: models, migration, gateway adapter, service, five API
+routes and a typed client. Its DB-backed duplicate-webhook suite and a
+live-HTTP webhook exercise remain owed; the admin screen is no longer owed.
 
-The next *unblocked* development work is the remaining **B2 admin modules**:
-payments screen, logistics, returns, reports, users/roles, audit logs, jobs,
-support and pricing simulator. Their backend modules are mostly empty
-placeholders, so a screen usually needs its read API and typed client factory
-first — the prescriptions and payments slices are the templates to follow.
+The B2 modules above are mostly empty placeholders, so a screen usually needs
+its read API and typed client factory first — the prescriptions, payments and
+audit slices are the templates to follow, in increasing order of completeness.
 
 P12's remaining push, barcode scan and prescription upload are **blocked** on
 native modules that are not installed here. Scope A's remaining gates are also

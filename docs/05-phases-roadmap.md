@@ -178,7 +178,7 @@ Built and verified (backend). Everything below typechecks (`tsc --noEmit`), buil
 | Health | Done — liveness vs readiness, 503 on required-dependency failure |
 | Observability | Done — structured Pino logs; Prometheus `/metrics`; OpenTelemetry traces started from a preload; Sentry error reporting wired through the exception filter via an `ErrorReporter` port |
 | Infra | `docker-compose`, `backend.Dockerfile` (multi-stage, non-root, tini, healthcheck), `website.Dockerfile`, `admin.Dockerfile` and `.dockerignore`. All three images were **built for the first time** in this pass — which is how both web images turned out to be unbuildable (no `backend/prisma` for the backend workspace's `postinstall`, and a `COPY` of a `public/` directory that does not exist) and both web containers permanently unhealthy (Next binds to Docker's `HOSTNAME`). Fixed — see [00-project-status.md](00-project-status.md) §5. Terraform and k8s are placeholders |
-| CI/CD | Workflow rewritten for npm; runs lint and typecheck across every workspace, module boundaries, every test suite, coverage gate, dependency audit, secret scan, build, container scan, OpenAPI generation and a contract-drift check, and has a deploy-to-`dev` job gated on `DEV_DATABASE_URL` / `KUBE_CONFIG`. **Red on `main` at run 57** — mobile auth flow, dependency audit and Trivy scan; see `00-project-status.md` §5. A `mobile-e2e` job starts the API and runs the mobile auth suite; it has run in CI and has failed at *Mobile auth flow* since run 36 |
+| CI/CD | Workflow rewritten for npm; runs lint and typecheck across every workspace, module boundaries, every test suite, coverage gate, dependency audit, secret scan, build, container scan, OpenAPI generation and a contract-drift check, and has a deploy-to-`dev` job gated on `DEV_DATABASE_URL` / `KUBE_CONFIG`. **Red on `main`** — dependency audit, Trivy scan and mobile auth flow; the two jobs the 2026-11-30 work can affect passed on runs 65–68. See `00-project-status.md` header for the newest observed run. A `mobile-e2e` job starts the API and runs the mobile auth suite; it has run in CI and has failed at *Mobile auth flow* since run 36 |
 | Docs / OpenAPI | Done — `src/scripts/generate-openapi.ts` writes `backend/openapi.json` from the same document definition the server serves; CI generates and uploads it |
 | Testing | 331 tests across 22 suites — unit, integration, concurrency and isolation — run together by `npm run test:all`. The `test/e2e` config exists and no specs do. The mobile app adds its own 7-case auth suite (`mobile/`), run against a live API |
 | Load testing | `loadtest/run-local.mjs` (autocannon, proven locally) and `loadtest/k6/auth-baseline.js` (k6, for CI and staging), with the `load-test` workflow |
@@ -196,8 +196,9 @@ extension applies *inside a transaction* — Prisma builds a separate client for
 which is why it needed a database. All three client applications are built and verified
 as recorded above, and the load testing is built. **One** Phase 0 outcome is
 outstanding: the deploy-to-`dev` job, blocked on credentials rather than on code. The CI
-criterion is **not** met — `main` is red at run 57 (see `00-project-status.md` §5), and the
-`mobile-e2e` job has run in CI but fails at *Mobile auth flow*.
+criterion is **not** met — `main` is red on the newest observed run (see the header of
+`00-project-status.md`), and the `mobile-e2e` job has run in CI but fails at
+*Mobile auth flow*.
 
 ---
 
@@ -301,8 +302,8 @@ log. The two that are not simply "done" say exactly what is and is not covered.
 | Notifications (backend) | Templates, post-commit send behind a port, **real SMTP (nodemailer) and MSG91/Twilio transports**, selected and logged at boot | `test/unit/smtp-email.spec.ts` (against an in-process SMTP server), `test/unit/sms-transport.spec.ts`, `test/unit/routing-notification.spec.ts`, `test/integration/order-notification.integration-spec.ts` |
 | MFA / TOTP (backend + clients) | Enrolment + challenge sign-in (`203f16f`); admin 3-step login UI + BFF routes, website union handling, mobile guard (`221b3ce`) | `test/unit/totp.spec.ts`, `mfa.spec.ts`, `mfa-policy.spec.ts`; direct typecheck/lint and both `next build` green |
 | Admin (backend) | Covered by existing endpoints: buyer queue (onboarding), catalogue CRUD, order list + manual status (orders) | covered above |
-| Contract (OpenAPI) | 32 paths / 15 schemas. Operation ids qualified by resource; `Idempotency-Key` declared on all five routes that require it | `npm run openapi:generate`; the contract-drift job diffs the committed artifacts |
-| Typed API client | `catalog`, `search`, `cart`, `orders`, `onboarding` endpoint modules over the generated client; response shapes in `@medichain/shared-types` | typecheck + build green across all 9 workspaces |
+| Contract (OpenAPI) | 32 paths / 15 schemas at Phase 1; **66 paths / 32 schemas** as of 2026-11-30. Operation ids qualified by resource; `Idempotency-Key` declared on all five routes that require it | `npm run openapi:generate` (after a backend build — the generator reads `dist`); the contract-drift job diffs the committed artifacts |
+| Typed API client | Phase 1 shipped `catalog`, `search`, `cart`, `orders`, `onboarding`; there are now 15 endpoint modules, including `payments` and the read-only `audit` client. Response shapes live in `@medichain/shared-types` | typecheck + build green across all 9 workspaces; 78 tests in `@medichain/api-client` |
 | Website storefront — search | `/products` browse with pagination and a name filter; `/salt-search` by composition with the exact-match marker, in the authenticated route group | typecheck, lint, website build; routing smoke test on the built app |
 | Test suites | `test/integration`, `test/concurrency` and `test/isolation` now exist — the roadmap previously listed them as missing | **331 tests across 22 suites**, run together by `npm run test:all` |
 
@@ -351,7 +352,7 @@ starts moving, so this phase is the most safety-critical.
 | Invoicing | Tax invoice, gapless numbering, CGST/SGST/IGST, HSN summary, PDF, round-off |
 | Prescriptions | Upload, pharmacist verification, schedule-based order blocking |
 | Notifications | Push notifications, in-app centre, channel preferences, template UI |
-| Admin | Pricing UI, scheme UI, stock management, credit management, invoice viewer |
+| Admin | Pricing UI, scheme UI, stock management, credit management, invoice viewer; delivered so far: prescriptions queue, payments viewer (refund of `CAPTURED` rows) and read-only audit trail. Remaining: users/roles, logistics, returns, reports, jobs, support, pricing simulator |
 | Mobile | Push notifications, barcode scan, reorder, prescription upload |
 
 ### Exit criteria

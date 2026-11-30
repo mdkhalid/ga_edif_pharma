@@ -1,18 +1,21 @@
 # 18 — Development Plan (Phase 1 UI)
 
-> Working plan for closing the remaining Phase 1 UI scope. Backend for all of
-> these endpoints is already landed and verified; this plan is the client side.
-> Updated as work proceeds. Where it and `00-project-status.md` disagree, this
-> file is the more current *plan*; `00` remains the status record.
+> Working plan for the Phase 1 UI scope — **historical record**. The onboarding,
+> catalogue and orders screens it describes are landed; see the task table below
+> for what is done. The **current plan is
+> [`19-development-plan-phase2.md`](19-development-plan-phase2.md)**, and
+> [`00-project-status.md`](00-project-status.md) remains the status record. Do
+> not resume Phase 1 UI work from this file without checking both.
 
 ## Context
 
 Phase 1 backend (onboarding approval, catalogue, orders, notifications) is done
-and verified against real Postgres + Redis. The admin portal, however, still
-shows `ModulePlaceholder` for Onboarding, Catalogue and Orders — the remaining
-Phase 1 UI. This plan fills those three screens. The website storefront screens
-already build; exercising them against real data is a separate, lower-priority
-track noted at the bottom.
+and verified against real Postgres + Redis. The admin portal originally showed
+`ModulePlaceholder` for Onboarding, Catalogue and Orders; the screens below now
+exist and build. The website storefront screens also build; exercising any of
+these screens against real data or a browser remains unverified in this
+environment. Phase 2 admin work (prescriptions, payments, audit trail and the
+remaining B2 modules) is tracked in [doc 19](19-development-plan-phase2.md).
 
 ## Conventions (established in repo)
 

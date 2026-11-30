@@ -1,37 +1,36 @@
 # 00 — Project Status
 
-> **Last updated:** 2026-11-27 · **Branch:** `main` (pushed on 2026-11-27; check `git log -1` for the current head) ·
+> **Last updated:** 2026-11-30 · **Branch:** `main` (pushed 2026-11-30; check
+> `git log -1` for the current head) ·
 > **Phase in flight:** Phase 2 — **P1–P11 complete, including the invoice PDF;
 > P12 Mobile partial** (order history/reorder, catalogue, salt search, cart and
 > checkout; push, barcode and prescription upload remain).
-> The four remaining admin viewers — price lists, stock, credit and invoices —
-> and the PDF landed 2026-11-25, alongside a fix to the typed client that had
-> been dropping pagination `meta` on every paged endpoint. On 2026-11-26 the
-> mobile app gained catalogue, salt-search, product-detail, cart and checkout
-> screens, and the admin portal gained a prescriptions queue with approve/reject;
-> the api-client had 61 contract tests. On 2026-11-27 A12 closed (DTO audit +
-> two regression guards) and A11 closed (P6 Payments end to end: models,
-> migration, gateway, service, five routes, typed client). The api-client now
-> has **76 contract tests** and backend unit tests **472/472**; `test:all` was
-> **568/568 across 49 suites** before this pass. None of the mobile screens has
-> been rendered on a device.
+> On 2026-11-30 the admin portal gained two B2 slices: a payments viewer with a
+> reasoned refund (`206eb9d`) and a read-only audit trail (`6596f38`). The api-client
+> now has **78 tests** and backend unit tests **476/476**; the contract is
+> **66 paths / 32 schemas**. `test:all` was **568/568 across 49 suites** in the
+> last DB-backed pass (2026-11-27) and has not been re-run since — Docker was
+> unavailable in this pass. No screen added on 2026-11-30 has been rendered in a
+> browser, and no new endpoint has been exercised against a live API.
 > P11 screens are verified by typecheck, lint and `next build`, not by a browser
 > render; the PDF bytes were verified independently with `pypdf`.
 > P8 Prescriptions and P9 Notifications (in-app centre, preferences, template admin
 > API, push-token registry + dispatcher) landed on 2026-11-24, after the P10 outbox
 > relay that gives notification delivery durable retry. The database was up in
-> the 2026-09-30 pass; **Docker was unavailable on 2026-11-27**, so the payment
-> migration and its DB-backed suite are unverified against Postgres. Phase 1
-> stands as recorded below (§7) ·
-> **CI:** 🔴 **run 62 (head `1265f24`, the payments code) failed** — *Tests +
-> coverage* ✅ and *Lint + Typecheck + Boundaries* ✅, but *Build* ❌ (container
-> scan), *Security scans* ❌ (dependency audit) and *Mobile auth (live API)* ❌
-> (pre-existing); *Deploy to dev* skipped. Run 63 (docs-only) was pending.
-> Do not inherit green from any file — check the newest run. Historically red
-> gates: *Mobile auth (live API)* at *Mobile auth flow* (pre-existing since run
-> 36), *Security scans* at *Dependency audit* (23 blocking advisories locally,
-> beyond the three accepted `multer` entries), and *Build* at *Container scan
-> (Trivy)*. Trivy is not installed locally. Runs 57–60 were all red.
+> the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
+> payments migration, the duplicate-webhook suite and the audit reader's SQL are
+> unverified against Postgres. Phase 1 stands as recorded below (§7) ·
+> **CI:** 🔴 **run 68 (the 2026-11-30 handoff docs commit) was in progress at
+> the last check** — *Tests + coverage* ✅, *Security scans* ❌ (the known A9
+> advisories); *Lint · Typecheck · Boundaries* and *Mobile auth (live API)* had
+> not concluded. On runs 65–68, *Tests + coverage* and *Lint · Typecheck ·
+> Boundaries* reported green whenever they completed; several runs were later
+> cancelled by subsequent pushes. **Do not inherit green from any file — check
+> the newest run.**
+> Historically red gates: *Mobile auth (live API)* at *Mobile auth flow*
+> (pre-existing since run 36), *Security scans* at *Dependency audit* (23 blocking
+> advisories locally, beyond the three accepted `multer` entries), and *Build* at
+> *Container scan (Trivy)*. Trivy is not installed locally. Runs 57–66 were red.
 
 **What the 2026-09-30 pass changed, in one line:** the two claims this file and
 `19-development-plan-phase2.md` had carried for three sessions — that the scheme and
@@ -53,7 +52,7 @@ than merely written, and what is still open. Where this file and
 |---|---|---|---|
 | **0** | Foundation | **Complete but for the `dev` deploy, which needs credentials** | ~98% |
 | 1 | Core Commerce MVP | **In flight — six of seven exit criteria met and verified against a real database and a real Redis; admin MFA landed end-to-end; remaining work is UI (wizard, admin screens, mobile storefront) plus the throughput run** | ~80% |
-| 2 | Commercial Engine | **In flight — P1–P11 landed (engine, pricing, schemes, stock ledger, credit, payments, invoicing + PDF, prescriptions, outbox relay, notifications and six admin screens), verified against a real database: `test:all` 568/568, coverage gate passed** | ~90% |
+| 2 | Commercial Engine | **In flight — P1–P11 landed (engine, pricing, schemes, stock ledger, credit, payments, invoicing + PDF, prescriptions, outbox relay, notifications and eight admin screens incl. payments and audit trail), verified against a real database in the 2026-11-27 pass: `test:all` 568/568, coverage gate passed. The two 2026-11-30 screens are typecheck/lint/build-verified only** | ~90% |
 | 3 | Fulfilment & Finance | Not started | 0% |
 | 4 | Scale & Mobile GA | Not started | 0% |
 | 5 | Intelligence | Not started | 0% |
@@ -254,6 +253,21 @@ something that matters:
   *down* unnoticed, not to certify quality. The repo-wide figure is low because
   most of `src` belongs to phases that do not exist yet.
 
+### 2026-11-30 — B2 payments and audit slices (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **476/476**, incl. 4 new audit-query cases |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 21-warning baseline; 204 files |
+| Contract | `npm run openapi:generate`, `npm run api-client:generate`, `npm run test --workspace=@medichain/api-client` | **66 paths / 32 schemas**; **78/78** tests |
+| Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 24 routes incl. `/payments` and `/audit` |
+| CI | public check-runs API | *Tests + coverage* ✅ on runs 65–68; other gates per the header above |
+
+Not performed here: any browser render, any live-API call, and any DB-backed
+suite — Docker was unavailable. These are stated rather than inferred from a
+green build.
+
 ---
 
 ## 5. Open items, in priority order
@@ -269,7 +283,7 @@ something that matters:
 | 6 | **Admin MFA — closed 2026-09-22** | Landed: backend TOTP enrolment + second-factor sign-in (`203f16f`), wired through the admin BFF/login UI, website challenge handling and mobile guard (`221b3ce`) | — |
 | 7 | **The remaining `test-concurrency` money-path cases** | The oversell case is covered. Credit limits, the stock-ledger invariant and duplicate-webhook credit are not | `backend/test/concurrency/` |
 | 8 | **The `contract` and `test-e2e` jobs** | The OpenAPI diff and regenerated client are enforced inside the Build job; breaking-change detection and consumer-driven tests are still owed, and `test/e2e` has no specs | parked block in `ci.yml` |
-| 9 | ~~**P6 Payments is not end to end (A11)** — closed 2026-11-27 (`926b287`)~~ | Gateway adapter, `Payment`/`PaymentEvent` models + migration, repository, service, five routes and typed client landed. Duplicate webhooks are blocked by a unique index inside the append transaction; invalid signatures get 400 before any DB read. DB-backed suite and admin screen remain owed (Docker unavailable; screen is B2 scope) | `backend/src/modules/payments/`, `backend/openapi.json`, `docs/20` A11 |
+| 9 | ~~**P6 Payments is not end to end (A11)** — closed 2026-11-27 (`926b287`)~~ | Gateway adapter, `Payment`/`PaymentEvent` models + migration, repository, service, five routes and typed client landed. Duplicate webhooks are blocked by a unique index inside the append transaction; invalid signatures get 400 before any DB read. The admin screen landed 2026-11-30 (`206eb9d`). **Still owed:** the DB-backed duplicate-webhook suite and a live-HTTP webhook exercise (Docker unavailable here) | `backend/src/modules/payments/`, `admin-portal/src/features/payments/`, `backend/openapi.json`, `docs/20` A11 |
 | 10 | ~~**Audit Swagger DTOs for untyped optional fields (A12)** — closed 2026-11-27 (`b7aeedc`)~~ | Audited all 13 backend DTO files and the whole OpenAPI document: no further untyped fields. Two regression tests in the api-client contract suite scan the document and the generated client; both verified to fail on a reintroduced defect. api-client 63/63, typecheck ✅ | `docs/20` A12 |
 
 ### How CI regressed to red — and why nobody saw it
@@ -634,3 +648,28 @@ These are baked into the design and cheap to change now, expensive later:
 - Currency: **INR**
 - Payment gateway: **Razorpay**
 - Product name: **MediChain**
+
+---
+
+## 10. Handoff to the next session (2026-12-01)
+
+Everything through the 2026-11-30 handoff commits is pushed on `main`. Check
+`git log -1` and the newest CI run before trusting any status line in this file.
+
+1. **Read** [the current plan](19-development-plan-phase2.md) → its *Resume
+   point*, then [the backlog](20-shortfalls-and-estimates.md). Those two files
+   carry the next task; this file records what has already been verified.
+2. **Do not start with a red CI gate.** A4 needs an authenticated GitHub log
+   artifact, A9 registry access for version bumps, A10 a Trivy binary or job log.
+   They are blocked by access/tooling, not by local code.
+3. **Recommended first task:** the B2 users/roles read-only viewer. The
+   `USER_READ` / `ROLE_READ` capabilities and tenant-scoped `User`/`Role` models
+   exist; the read API and typed client factory do not. Follow the audit-trail
+   slice (`6596f38`) for the pattern: query service → controller → shared type →
+   regenerated contract → endpoint module → admin screen → nav entry → docs.
+4. **Gates for any slice:** `npm run build:shared` after changing shared types,
+   `openapi:generate` **after** a backend build (the generator reads `dist`), then
+   `api-client:generate`, typecheck/lint/build for every affected workspace, and
+   `git diff --check`. Say plainly that no browser/DB/live-API check was possible.
+5. **Commit pattern used here:** code first, docs with the real SHA second, CI
+   observation third; push after each, and never copy "green" from a document.

@@ -44,7 +44,7 @@ a blocked item does not consume effort until unblocked.
 | **A8** | Anti-corruption layer for gateway payloads | Raw gateway responses are not translated behind a domain-shaped port | Needed before Razorpay/SMSG91 payload shapes leak into domain code | 1–2 d | A concrete gateway integration to wrap | [ ] |
 | **A9** | Clear the dependency-audit gate | Run 57's *Dependency audit* failed; `npm run check:audit` reports **23 blocking advisories** (Next 16 RCE/SSRF group, node-forge ×8, sharp, zod, grpc-js, shell-quote, source-map-js, systeminformation, proxy-addr, body-parser, decode-uri-component) beyond the three accepted `multer` entries | No completion claim is trustworthy while the gate is red. The last dependency change was months ago, so these are newly published advisories, not this session's code | 1–3 d | Registry access for version bumps; NO `npm install` inside the sandbox — its cleanup is unreliable | [ ] |
 | **A10** | Clear the container-scan gate | Run 57's *Container scan (Trivy)* failed at *Build*, while *Build backend image* itself passed | Same shape as A9: likely newly published base-image CVEs, not a Dockerfile change from this session | 0.5–2 d | Trivy binary or CI job log to see which image/package is flagged; not installed locally | [ ] |
-| **A11** | Re-open the P6 Payments "done" claim | Closed 2026-11-27 (`926b287`): `Payment`/`PaymentEvent` models + hand-written migration, tenant-scoping registration, repository port + Prisma adapter, mock gateway adapter, `PaymentService` (order-priced intent, replay by key, signed webhooks, refund), controller with five routes (`/payments/intents`, `/payments`, `/payments/{id}`, `/payments/{id}/refund`, `/payments/webhooks`), typed `createPaymentsApi`, shared response shapes. Duplicate webhooks are rejected by a unique `gateway_event_id` index inside the same transaction that appends the ledger row; invalid signatures → 400, no DB read. Contract 65 paths / 32 schemas; backend unit 472/472, api-client 76/76; typecheck/lint/build/boundaries green. **Not verified:** no DB-backed suite (Docker daemon unavailable), so the unique-index behaviour is asserted at the service seam only, and no admin payment screen yet (that is B2 scope) | Payments is a money path — a false "done" is worse than a known gap, and the admin/website have no payment screen | 2–4 d to implement end to end; 0.25 d to reconcile the docs if deferred | None for the code, but DB-backed tests need a running Postgres (Docker daemon unavailable here) | [x] — ~1 d actual (`926b287`) |
+| **A11** | Re-open the P6 Payments "done" claim | Closed 2026-11-27 (`926b287`): `Payment`/`PaymentEvent` models + hand-written migration, tenant-scoping registration, repository port + Prisma adapter, mock gateway adapter, `PaymentService` (order-priced intent, replay by key, signed webhooks, refund), controller with five routes (`/payments/intents`, `/payments`, `/payments/{id}`, `/payments/{id}/refund`, `/payments/webhooks`), typed `createPaymentsApi`, shared response shapes. Duplicate webhooks are rejected by a unique `gateway_event_id` index inside the same transaction that appends the ledger row; invalid signatures → 400, no DB read. Contract 65 paths / 32 schemas; backend unit 472/472, api-client 76/76; typecheck/lint/build/boundaries green. **Not verified:** no DB-backed suite (Docker daemon unavailable), so the unique-index behaviour is asserted at the service seam only. The admin screen landed 2026-11-30 (`206eb9d`); the DB-backed webhook suite and a live-HTTP exercise remain owed | Payments is a money path — a false "done" is worse than a known gap | 2–4 d to implement end to end; 0.25 d to reconcile the docs if deferred | None for the code, but DB-backed tests need a running Postgres (Docker daemon unavailable here) | [x] — ~1 d actual (`926b287`) |
 | **A12** | Audit Swagger DTOs for untyped optional fields | Closed 2026-11-27: audited all 13 backend DTO files and the whole committed OpenAPI document. No further untyped optional fields: every union/array field already carries an explicit `type`/`nullable`/`enum` (or reflects to a usable array type), and no object or array schema lacks a shape. Two contract tests in `packages/api-client/test/contract.spec.ts` now scan the document and the generated client; both were verified to fail when the defect is reintroduced. api-client 63/63 tests, typecheck ✅ | The same defect makes a typed client unable to send a value, and looks like a client bug rather than an API description bug | 0.5–1 d | — | [x] — ~0.5 d actual (`b7aeedc`) |
 
 **Recommended order:** A1 → A2 → A12 → A11 (done) → **A4/A9/A10** (the three red
@@ -53,16 +53,17 @@ only when their consumers exist. Everything remaining in Scope A is blocked by
 access, tooling or a missing consumer — do not re-estimate those as local code
 work. The next unblocked *feature* work is B2's admin modules (payments first).
 
-**CI after the 2026-11-27 push:** run 62 (head `1265f24`) **failed**, but the
-two jobs this work can affect passed: *Tests + coverage* ✅ and
-*Lint + Typecheck + Boundaries* ✅. Red: *Build* ❌ (container scan),
-*Security scans* ❌ (dependency audit — 23 blocking advisories confirmed
-locally), *Mobile auth (live API)* ❌ (pre-existing since run 36). *Deploy to
-dev* skipped. Run 63 (docs-only) was pending. Per-job conclusions are readable
-without auth at
+**CI at the 2026-11-30 handoff:** run 68 (the handoff docs commit) had *Tests + coverage*
+✅ and *Security scans* ❌ (dependency audit — 23 blocking advisories confirmed
+locally); *Lint · Typecheck · Boundaries* and *Mobile auth (live API)* had not
+concluded at the last check. Runs 65–67 passed both jobs the new work can affect
+before later pushes cancelled them. Persistent red gates: *Build* ❌ (container
+scan), *Security scans* ❌, *Mobile auth (live API)* ❌ (pre-existing since run
+36); *Deploy to dev* skipped. Per-job conclusions are readable without auth at
 `https://api.github.com/repos/mdkhalid/ga_edif_pharma/commits/<head-sha>/check-runs?per_page=20`;
-the list endpoint at `/actions/runs` shows run number/status. No green claim is
-made here — check the newest run before relying on it.
+the list endpoint at `/actions/runs` shows run number/status (add a cache-busting
+query parameter if it looks stale). **No green claim is made here** — check the
+newest run before relying on it.
 
 ### CI observation that changed this file (2026-11-25)
 
@@ -133,9 +134,12 @@ are a separate programme and are deliberately not estimated here.
 ## How to use this file next session
 
 1. Read `19-development-plan-phase2.md` for the *current task*, then this file
-   for what is still owed.
-2. Pick the first unblocked `[ ]` in Scope A unless the user asks for a feature.
-3. After the work: tick the row, add the commit SHA and actual effort, and
-   update the header of this file. If a blocker clears, record how.
+   for what is still owed. On 2026-12-01, start at its **Resume point**: the
+   B2 users/roles read-only viewer.
+2. Pick the first unblocked `[ ]` in Scope A only if the user asks for a gate;
+   A3–A10 are blocked on access, tooling or a missing consumer, not effort.
+3. After the work: tick/annotate the row, add the commit SHA and actual effort,
+   and update the header of this file. If a blocker clears, record how.
 4. Commit the update with the work — a backlog that lags the code is just another
-   misleading document.
+   misleading document. The verified pattern is code commit, docs commit with
+   that SHA, then a CI-observation commit; push after each.

@@ -40,9 +40,16 @@ Runs at http://localhost:3002.
 
 The table below is the **target** module list. Screens that exist today are the
 dashboard, onboarding, catalog, orders (+ order detail), price lists, schemes,
-stock, credit, invoices, prescriptions, notification templates and settings. The
-rest are still scope — see [the Phase 2 plan](../docs/19-development-plan-phase2.md)
-and [project status](../docs/00-project-status.md).
+stock, credit, invoices, prescriptions, **payments**, **audit trail**, notification
+templates and settings. The rest are still scope — see
+[the Phase 2 plan](../docs/19-development-plan-phase2.md) and
+[project status](../docs/00-project-status.md).
+
+`/payments` currently offers a filtered/paged list, row detail and a reasoned
+refund of `CAPTURED` rows; reconciliation and offline recording remain target
+scope. `/audit` is deliberately read-only — the trail is append-only and no
+write route exists. Filters on both screens use component state, not URL search
+params (the URL-persistence row below is target convention, not current behaviour).
 
 | Route | Purpose |
 |---|---|
@@ -53,14 +60,14 @@ and [project status](../docs/00-project-status.md).
 | `/orders` | All orders, approval, modification, manual transitions |
 | `/inventory` | Stock, batches, GRN, adjustments, transfers, expiry, reconciliation |
 | `/credit` | Accounts, limits, holds, ageing |
-| `/payments` | Payments, reconciliation, offline recording |
+| `/payments` | Payments (today: list, detail, reasoned refund); reconciliation and offline recording remain target |
 | `/invoices` | Invoices, credit notes, GST |
 | `/logistics` | Shipments, transporters, e-way bills |
 | `/returns` | Return queue, inspection, credit notes |
 | `/prescriptions` | Pharmacist verification queue |
 | `/reports` | Sales, inventory, outstanding, GST, custom builder |
 | `/users`, `/roles` | Staff and buyer account management |
-| `/audit-logs` | Full audit trail with before/after diffs |
+| `/audit` | Full audit trail with before/after diffs (read-only) |
 | `/jobs` | Background queue monitor, dead letters, retry |
 | `/settings` | **Runtime configuration: AI providers, payment gateways, notifications, feature flags** |
 | `/support` | Tickets |
