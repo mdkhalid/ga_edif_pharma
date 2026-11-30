@@ -130,3 +130,8 @@ export {
   type PaymentsApi,
   type RefundPaymentRequest,
 } from './endpoints/payments';
+export {
+  createAuditApi,
+  type AuditApi,
+  type ListAuditLogOptions,
+} from './endpoints/audit';

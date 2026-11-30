@@ -7,6 +7,7 @@
  * they do in the website, admin portal and mobile app.
  */
 import {
+  createAuditApi,
   createCatalogApi,
   createCreditApi,
   createInvoicesApi,
@@ -61,6 +62,7 @@ const pagedRoutes: ReadonlyArray<{
     path: '/api/v1/payments',
     list: (c) => createPaymentsApi(c).list(),
   },
+  { name: 'audit.list', path: '/api/v1/audit/logs', list: (c) => createAuditApi(c).list() },
 ];
 
 describe('paged endpoints', () => {
@@ -88,6 +90,29 @@ describe('paged endpoints', () => {
     expect(url?.searchParams.get('pageSize')).toBe('1');
     expect(url?.searchParams.get('search')).toBe('dolo');
     expect(url?.searchParams.get('schedule')).toBe('OTC');
+  });
+
+  it('serialises every audit filter the viewer offers', async () => {
+    const harness = createHarness(() => jsonResponse(pageBody()));
+    await createAuditApi(harness.client).list({
+      action: 'auth.login.failed',
+      entity: 'Order',
+      outcome: 'FAILURE',
+      actorId: '22222222-2222-2222-2222-222222222222',
+      correlationId: 'corr-1',
+      page: 2,
+      pageSize: 10,
+    });
+
+    const url = harness.requests[0]?.url;
+    expect(url?.pathname).toBe('/api/v1/audit/logs');
+    expect(url?.searchParams.get('action')).toBe('auth.login.failed');
+    expect(url?.searchParams.get('entity')).toBe('Order');
+    expect(url?.searchParams.get('outcome')).toBe('FAILURE');
+    expect(url?.searchParams.get('actorId')).toBe('22222222-2222-2222-2222-222222222222');
+    expect(url?.searchParams.get('correlationId')).toBe('corr-1');
+    expect(url?.searchParams.get('page')).toBe('2');
+    expect(url?.searchParams.get('pageSize')).toBe('10');
   });
 });
 
