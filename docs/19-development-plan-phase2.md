@@ -57,7 +57,10 @@
   ✅ (204 files), api-client **78/78** incl. two new audit contract cases,
   admin typecheck/lint ✅ and `next build` ✅ — 24 routes. **Not verified:** no
   DB-backed suite (Docker unavailable), no browser render, no live API call.
-  CI status must be checked on the newest run; none is claimed here.
+  CI run 67 (head `50d476d`) passed *Lint · Typecheck · Boundaries* ✅ and
+  *Tests + coverage* ✅ (so the new unit and contract tests and the coverage
+  gate pass on a runner); *Security scans* ❌ and *Mobile auth (live API)* ❌
+  are the known A9/A4 gates, and *Build* was still running at the last check.
 
 - **2026-11-30 — B2 admin payments screen.** Code commit `206eb9d`; this docs
   update follows. The finance viewer at
