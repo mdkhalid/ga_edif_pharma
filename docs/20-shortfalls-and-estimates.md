@@ -1,6 +1,6 @@
 # 20 — Shortfalls, Estimates and Future Work
 
-> **Last updated:** 2026-11-30 · **Branch:** `main` (check `git log -1`; A1, A2, A11 and A12 closed; B2 payments screen landed `206eb9d`) ·
+> **Last updated:** 2026-11-30 · **Branch:** `main` (check `git log -1`; A1, A2, A11 and A12 closed; B2 payments `206eb9d` and audit trail `6596f38` landed) ·
 > **Purpose:** the honest backlog for work that is *not done yet*. This file
 > records gaps found during the 2026-11-25 pass, rough estimates, blockers, and
 > the order I recommend taking them in.
@@ -95,10 +95,10 @@ silently folded into "finish the design".
 | Item | What remains | Estimate | Status |
 |---|---|---:|---|
 | **B1 — Mobile P12** | Remaining: push, barcode scan, prescription upload (native modules absent). Landed 2026-11-26: catalogue browse, salt search, product detail, cart quantity/remove and checkout; order history + reorder predates it. Typecheck/lint and 11 pure cart-quantity tests pass; no device render | 8–15 d (partial) | [ ] — partially closed (`0a211b3`) |
-| **B2 — Admin modules** | Remaining: logistics, returns, reports, users/roles, audit logs, jobs, support, pricing simulator. Landed 2026-11-30 (`206eb9d`): finance payments screen — filtered/paged list, row detail and a reasoned refund of `CAPTURED` payments behind `payment:refund`, plus a nav entry behind `payment:read`; closes the follow-up named in A11. Landed 2026-11-26 (`b67f63b`): pharmacist prescriptions queue (filter, approve/reject with reason) via a new typed client factory; fixing its Swagger DTO types also repaired a real contract defect (`Record<string, never>` → `string | null`). 76 api-client contract tests pass; admin typecheck/lint/build (23 routes) green. **Not verified:** no browser render, no live API | 9–18 d (partial) | [ ] — partially closed (`b67f63b`, `206eb9d`) |
+| **B2 — Admin modules** | Remaining: logistics, returns, reports, users/roles, jobs, support, pricing simulator. Landed 2026-11-30 (`6596f38`): read-only audit trail — `GET /audit/logs` behind `audit:read` with no write route, tenant filtered twice, deterministic ordering, typed client and an admin viewer with an expandable diff. Landed 2026-11-30 (`206eb9d`): finance payments screen — filtered/paged list, row detail and a reasoned refund of `CAPTURED` payments behind `payment:refund`, plus a nav entry behind `payment:read`; closes the follow-up named in A11. Landed 2026-11-26 (`b67f63b`): pharmacist prescriptions queue (filter, approve/reject with reason) via a new typed client factory; fixing its Swagger DTO types also repaired a real contract defect (`Record<string, never>` → `string | null`). 78 api-client tests pass; admin typecheck/lint/build (24 routes) green. **Not verified:** no browser render, no live API, no DB-backed suite | 8–17 d (partial) | [ ] — partially closed (`b67f63b`, `206eb9d`, `6596f38`) |
 | **B3 — Phases 3–6** | Fulfilment & Finance, Scale & Mobile GA, Intelligence, Compliance & Multi-tenant | Not estimated — whole phases, not shortfalls | [ ] |
 
-**Combined view:** Scope A ≈ 8–18 d; Scope B (B1+B2) ≈ 18–35 d; Phases 3–6
+**Combined view:** Scope A ≈ 8–18 d; Scope B (B1+B2) ≈ 16–32 d; Phases 3–6
 are a separate programme and are deliberately not estimated here.
 
 ---

@@ -43,6 +43,22 @@
 
 ## Where we are (session log)
 
+- **2026-11-30 — B2 audit trail: read-only API + admin viewer.** Code commit
+  `6596f38`; this docs update follows. `GET /audit/logs` is a tenant-scoped,
+  filtered and paged read behind `audit:read`, with **no write route** to match
+  the append-only table. The tenant is filtered both by the Prisma scoping
+  extension and explicitly in the query service, and ordering is
+  `createdAt desc, id desc` so pages cannot repeat rows with equal timestamps.
+  New shared `AuditLogSummary`/`AuditLogPage`, `createAuditApi`, and an admin
+  screen with action/entity/outcome/correlation filters and an expandable diff
+  (`/audit`, nav behind `audit:read`). Contract regenerated: 66 paths / 32
+  schemas. Verified locally: backend typecheck ✅, unit **476/476** (4 new
+  audit-query cases), backend lint ✅ (21-warning baseline), module boundaries
+  ✅ (204 files), api-client **78/78** incl. two new audit contract cases,
+  admin typecheck/lint ✅ and `next build` ✅ — 24 routes. **Not verified:** no
+  DB-backed suite (Docker unavailable), no browser render, no live API call.
+  CI status must be checked on the newest run; none is claimed here.
+
 - **2026-11-30 — B2 admin payments screen.** Code commit `206eb9d`; this docs
   update follows. The finance viewer at
   `admin-portal/src/features/payments/components/payments-screen.tsx` reads
