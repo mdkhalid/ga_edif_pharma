@@ -1,6 +1,6 @@
 # 19 — Development Plan (Phase 2 — Commercial Engine)
 
-> **Last updated:** 2026-11-27 · **Branch:** `main` (pushed on 2026-11-27; check `git log -1` for the current head) ·
+> **Last updated:** 2026-11-30 · **Branch:** `main` (check `git log -1` for the current head) ·
 > **Status: P1–P11 delivered in the plan, including P6 Payments end to end
 > (A11 closed 2026-11-27); P12 Mobile has order history/reorder, catalogue,
 > salt search, product detail, cart and checkout; B2 admin has a prescriptions
@@ -42,6 +42,21 @@
 > against, and it is pure/testable with zero infrastructure.
 
 ## Where we are (session log)
+
+- **2026-11-30 — B2 admin payments screen.** Code commit `206eb9d`; this docs
+  update follows. The finance viewer at
+  `admin-portal/src/features/payments/components/payments-screen.tsx` reads
+  `GET /payments` with status/organisation/order filters and paging, expands a
+  row through `GET /payments/{id}`, and offers `POST /payments/{id}/refund`
+  only to staff holding `payment:refund` and only for `CAPTURED` rows, with a
+  required reason. Malformed UUID filters are rejected client-side so they
+  cannot turn into a 400; the capability check hides the control, while the API
+  remains the authority on every request. `/payments` is in the RBAC-aware nav
+  behind `payment:read`. This closes the one explicit B2 follow-up named in A11.
+  Verified locally: admin typecheck ✅, eslint ✅ (0 problems), `next build` ✅
+  — 23 routes, including `/payments`; `git diff --check` clean. **Not verified:**
+  no browser render, no call against a live API, no DB-backed suite (Docker
+  unavailable here), and the newest CI run was not checked.
 
 - **2026-11-27 — closed A11: P6 Payments end to end.** Code commit `926b287`.
   The earlier `[x]` was false — the module held only its two pure domain files.

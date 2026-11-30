@@ -1,6 +1,6 @@
 # 20 — Shortfalls, Estimates and Future Work
 
-> **Last updated:** 2026-11-27 · **Branch:** `main` (pushed on 2026-11-27; A1, A2, A11 and A12 closed) ·
+> **Last updated:** 2026-11-30 · **Branch:** `main` (check `git log -1`; A1, A2, A11 and A12 closed; B2 payments screen landed `206eb9d`) ·
 > **Purpose:** the honest backlog for work that is *not done yet*. This file
 > records gaps found during the 2026-11-25 pass, rough estimates, blockers, and
 > the order I recommend taking them in.
@@ -95,7 +95,7 @@ silently folded into "finish the design".
 | Item | What remains | Estimate | Status |
 |---|---|---:|---|
 | **B1 — Mobile P12** | Remaining: push, barcode scan, prescription upload (native modules absent). Landed 2026-11-26: catalogue browse, salt search, product detail, cart quantity/remove and checkout; order history + reorder predates it. Typecheck/lint and 11 pure cart-quantity tests pass; no device render | 8–15 d (partial) | [ ] — partially closed (`0a211b3`) |
-| **B2 — Admin modules** | Remaining: payments screen (backend landed 2026-11-27 via A11), logistics, returns, reports, users/roles, audit logs, jobs, support, pricing simulator. Landed 2026-11-26: pharmacist prescriptions queue (filter, approve/reject with reason) via a new typed client factory; fixing its Swagger DTO types also repaired a real contract defect (`Record<string, never>` → `string | null`). 63 api-client contract tests pass; admin typecheck/lint/build (22 routes) green | 10–20 d (partial) | [ ] — partially closed (`b67f63b`) |
+| **B2 — Admin modules** | Remaining: logistics, returns, reports, users/roles, audit logs, jobs, support, pricing simulator. Landed 2026-11-30 (`206eb9d`): finance payments screen — filtered/paged list, row detail and a reasoned refund of `CAPTURED` payments behind `payment:refund`, plus a nav entry behind `payment:read`; closes the follow-up named in A11. Landed 2026-11-26 (`b67f63b`): pharmacist prescriptions queue (filter, approve/reject with reason) via a new typed client factory; fixing its Swagger DTO types also repaired a real contract defect (`Record<string, never>` → `string | null`). 76 api-client contract tests pass; admin typecheck/lint/build (23 routes) green. **Not verified:** no browser render, no live API | 9–18 d (partial) | [ ] — partially closed (`b67f63b`, `206eb9d`) |
 | **B3 — Phases 3–6** | Fulfilment & Finance, Scale & Mobile GA, Intelligence, Compliance & Multi-tenant | Not estimated — whole phases, not shortfalls | [ ] |
 
 **Combined view:** Scope A ≈ 8–18 d; Scope B (B1+B2) ≈ 18–35 d; Phases 3–6
