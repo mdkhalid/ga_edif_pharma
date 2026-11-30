@@ -43,6 +43,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { href: '/stock', label: 'Stock', capability: Capability.INVENTORY_READ },
   { href: '/credit', label: 'Credit', capability: Capability.CREDIT_READ },
   { href: '/invoices', label: 'Invoices', capability: Capability.INVOICE_READ },
+  { href: '/payments', label: 'Payments', capability: Capability.PAYMENT_READ },
   { href: '/prescriptions', label: 'Prescriptions', capability: Capability.PRESCRIPTION_READ },
   { href: '/orders', label: 'Orders', capability: Capability.ORDER_READ },
   { href: '/notifications/templates', label: 'Notifications', capability: Capability.SETTINGS_READ },
