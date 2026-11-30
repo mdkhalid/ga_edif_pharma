@@ -54,9 +54,12 @@
   remains the authority on every request. `/payments` is in the RBAC-aware nav
   behind `payment:read`. This closes the one explicit B2 follow-up named in A11.
   Verified locally: admin typecheck ✅, eslint ✅ (0 problems), `next build` ✅
-  — 23 routes, including `/payments`; `git diff --check` clean. **Not verified:**
-  no browser render, no call against a live API, no DB-backed suite (Docker
-  unavailable here), and the newest CI run was not checked.
+  — 23 routes, including `/payments`; `git diff --check` clean. In CI, **run 65**
+  (head `19f63b7`) passed *Lint · Typecheck · Boundaries* ✅ and *Tests +
+  coverage* ✅; *Security scans* ❌ and *Mobile auth (live API)* ❌ are the known
+  A9/A4 failures, and *Build* was still running at the last check. **Not
+  verified:** no browser render, no call against a live API, and no DB-backed
+  suite (Docker unavailable here).
 
 - **2026-11-27 — closed A11: P6 Payments end to end.** Code commit `926b287`.
   The earlier `[x]` was false — the module held only its two pure domain files.
