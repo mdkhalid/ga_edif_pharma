@@ -157,3 +157,8 @@ export {
   createPricingApi,
   type PricingApi,
 } from './endpoints/pricing';
+export {
+  createReturnsApi,
+  type ReturnsApi,
+  type ListReturnsOptions,
+} from './endpoints/returns';

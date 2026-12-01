@@ -1279,6 +1279,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List return requests for the current tenant */
+        get: operations["returnsList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3550,6 +3567,29 @@ export interface operations {
                 status?: "PENDING" | "PROCESSING" | "PUBLISHED" | "FAILED" | "DEAD";
                 eventType?: string;
                 aggregateType?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    returnsList: {
+        parameters: {
+            query?: {
+                status?: "REQUESTED" | "APPROVED" | "REJECTED" | "RECEIVED" | "CREDITED" | "CANCELLED";
+                organisationId?: string;
+                reason?: string;
                 page?: number;
                 pageSize?: number;
             };

@@ -99,6 +99,7 @@ model Tenant {
   invoiceLines  InvoiceLine[]
   invoiceSequences InvoiceSequence[]
   prescriptions Prescription[]
+  returnRequests ReturnRequest[]
   notifications Notification[]
   notificationPreferences NotificationPreference[]
   notificationTemplates NotificationTemplate[]
@@ -158,6 +159,7 @@ model Organisation {
   invoices Invoice[]
   prescriptions Prescription[]
   payments Payment[]
+  returnRequests ReturnRequest[]
 
   @@unique([tenantId, gstin])
   @@index([tenantId, status])
@@ -797,7 +799,7 @@ model CustomerOrder {
   invoices Invoice[]
   payments Payment[]
   prescription Prescription? @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
-
+  returnRequests ReturnRequest[]
   tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
 
@@ -1103,6 +1105,7 @@ model Invoice {
   cancelReason String?   @map("cancel_reason") @db.VarChar(200)
 
   lines InvoiceLine[]
+  returnRequests ReturnRequest[]
 
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   organisation Organisation  @relation(fields: [organisationId], references: [id], onDelete: Restrict)
@@ -1303,4 +1306,37 @@ model PaymentEvent {
   @@unique([gatewayEventId])
   @@index([tenantId, paymentId, createdAt])
   @@map("payment_event")
+}
+
+/// A buyer's request to return goods from a delivered order (Phase 3 scope,
+/// surfaced early as a read-only admin viewer in B2).
+model ReturnRequest {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  organisationId String    @map("organisation_id") @db.Uuid
+
+  orderId   String? @map("order_id") @db.Uuid
+  invoiceId String? @map("invoice_id") @db.Uuid
+
+  reason String @db.VarChar(64)
+  status String @default("REQUESTED") @db.VarChar(32)
+
+  notes          String?   @db.Text
+  requestedAt    DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
+  decidedAt      DateTime? @map("decided_at") @db.Timestamptz(6)
+  decidedBy      String?   @map("decided_by") @db.Uuid
+  decisionReason String?   @map("decision_reason") @db.VarChar(500)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  organisation   Organisation   @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  order          CustomerOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  invoice        Invoice?       @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, status])
+  @@index([tenantId, organisationId])
+  @@index([tenantId, requestedAt])
+  @@map("return_request")
 }

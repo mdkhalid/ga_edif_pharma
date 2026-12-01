@@ -23,6 +23,7 @@ import {
   createReportsApi,
   createJobsApi,
   createPricingApi,
+  createReturnsApi,
   ApiError,
   type MediChainClient,
 } from '../src';
@@ -71,6 +72,7 @@ const pagedRoutes: ReadonlyArray<{
   { name: 'users.list', path: '/api/v1/users', list: (c) => createUsersApi(c).list() },
   { name: 'roles.list', path: '/api/v1/roles', list: (c) => createRolesApi(c).list() },
   { name: 'jobs.list', path: '/api/v1/jobs', list: (c) => createJobsApi(c).list() },
+  { name: 'returns.list', path: '/api/v1/returns', list: (c) => createReturnsApi(c).list() },
 ];
 
 describe('paged endpoints', () => {
@@ -170,6 +172,25 @@ describe('paged endpoints', () => {
     expect(url?.searchParams.get('status')).toBe('DEAD');
     expect(url?.searchParams.get('eventType')).toBe('order.placed');
     expect(url?.searchParams.get('aggregateType')).toBe('CustomerOrder');
+    expect(url?.searchParams.get('page')).toBe('2');
+    expect(url?.searchParams.get('pageSize')).toBe('10');
+  });
+
+  it('serialises every return filter the viewer offers', async () => {
+    const harness = createHarness(() => jsonResponse(pageBody()));
+    await createReturnsApi(harness.client).list({
+      status: 'REQUESTED',
+      organisationId: '22222222-2222-2222-2222-222222222222',
+      reason: 'DAMAGED',
+      page: 2,
+      pageSize: 10,
+    });
+
+    const url = harness.requests[0]?.url;
+    expect(url?.pathname).toBe('/api/v1/returns');
+    expect(url?.searchParams.get('status')).toBe('REQUESTED');
+    expect(url?.searchParams.get('organisationId')).toBe('22222222-2222-2222-2222-222222222222');
+    expect(url?.searchParams.get('reason')).toBe('DAMAGED');
     expect(url?.searchParams.get('page')).toBe('2');
     expect(url?.searchParams.get('pageSize')).toBe('10');
   });

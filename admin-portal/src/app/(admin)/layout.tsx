@@ -50,6 +50,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { href: '/orders', label: 'Orders', capability: Capability.ORDER_READ },
   { href: '/audit', label: 'Audit trail', capability: Capability.AUDIT_READ },
   { href: '/reports', label: 'Reports', capability: Capability.REPORT_READ },
+  { href: '/returns', label: 'Returns', capability: Capability.RETURN_READ },
   { href: '/jobs', label: 'Jobs', capability: Capability.JOB_MANAGE },
   {
     href: '/users',

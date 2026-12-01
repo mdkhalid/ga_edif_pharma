@@ -37,6 +37,7 @@ import { OrdersModule } from './modules/orders';
 import { PaymentsModule } from './modules/payments';
 import { PrescriptionsModule } from './modules/prescriptions';
 import { PricingModule } from './modules/pricing';
+import { ReturnsModule } from './modules/returns';
 import { ReportingModule } from './modules/reporting';
 import { SaltEngineModule } from './modules/salt-engine';
 import { SearchModule } from './modules/search';
@@ -113,6 +114,7 @@ import { SearchModule } from './modules/search';
     InvoicingModule,
     ReportingModule,
     JobsModule,
+    ReturnsModule,
   ],
   providers: [
     // ---------------------------------------------------------------- pipes
