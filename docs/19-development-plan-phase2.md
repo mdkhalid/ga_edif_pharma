@@ -1,10 +1,11 @@
 # 19 — Development Plan (Phase 2 — Commercial Engine)
 
-> **Last updated:** 2026-11-30 · **Branch:** `main` (check `git log -1` for the current head) ·
+> **Last updated:** 2026-12-01 · **Branch:** `main` (check `git log -1` for the current head) ·
 > **Status: P1–P11 delivered in the plan, including P6 Payments end to end
 > (A11 closed 2026-11-27); P12 Mobile has order history/reorder, catalogue,
 > salt search, product detail, cart and checkout; B2 admin has a prescriptions
-> queue, a payments viewer and a read-only audit trail (both 2026-11-30). A12 is
+> queue, a payments viewer, a read-only audit trail (both 2026-11-30) and a
+> read-only users/roles directory (2026-12-01). A12 is
 > closed too. **Resume at the remaining B2 screens, not at the blocked Scope A
 > gates — see [Resume point](#resume-point).**
 >
@@ -44,6 +45,25 @@
 > against, and it is pure/testable with zero infrastructure.
 
 ## Where we are (session log)
+
+- **2026-12-01 — B2 users/roles: read-only API + admin viewer.** Code commit
+  `ad1eb25`; this docs update follows. `GET /users` (`user:read`) and
+  `GET /roles` (`role:read`) are tenant-scoped, filtered and paged reads with
+  **no write route**. Both query services select only the columns they map:
+  password hashes, TOTP secrets, recovery-code digests and lockout counters never
+  leave the server. New shared `UserSummary`/`RoleSummary` and page types,
+  `createUsersApi`/`createRolesApi`, and a `/users` screen with Users/Roles tabs
+  — each query gated by its own capability and each nav entry visible via
+  `canAny`. The nav item type now accepts a capability array. Contract
+  regenerated: 68 paths / 32 schemas. Verified locally: backend typecheck ✅,
+  unit **486/486** (11 new users/roles cases), backend lint ✅ (21-warning
+  baseline, 0 errors), module boundaries ✅ (209 files), api-client **81/81**
+  incl. two new endpoint cases, admin typecheck/lint ✅ and `next build` ✅ —
+  25 routes incl. `/users`, `git diff --check` clean. CI at head `98e5f3a`
+  (run 69, before this slice): *Tests + coverage* ✅ and *Lint · Typecheck ·
+  Boundaries* ✅; *Security scans*, *Mobile auth* and *Build* ❌ — the latter
+  has not been diagnosed here. **Not verified:** no browser render, no live API
+  call, no DB-backed suite (Docker unavailable).
 
 - **2026-11-30 — B2 audit trail: read-only API + admin viewer.** Code commit
   `6596f38`; this docs update follows. `GET /audit/logs` is a tenant-scoped,
@@ -830,37 +850,35 @@ library Prisma wraps as `Decimal`); domain must stay pure, so it imports
 
 ## Resume point
 
-### Next session — start here (2026-12-01)
+### Next session — start here (after the 2026-12-01 slice)
 
-Everything through the 2026-11-30 handoff commits is pushed on `main`; check
-`git log -1` for the actual head before doing anything else. Pick up in this order:
+Check `git log -1` for the actual head before doing anything else. Pick up in
+this order:
 
 1. **Check CI first, and never inherit green from a file.** Public list endpoint:
    `https://api.github.com/repos/mdkhalid/ga_edif_pharma/actions/runs?per_page=5`
    — add a cache-busting query parameter if the response looks stale. Per-job
    conclusions need no token either:
    `https://api.github.com/repos/mdkhalid/ga_edif_pharma/commits/<head-sha>/check-runs?per_page=20`.
-   At the handoff, run 68 had *Tests + coverage* ✅ and *Security scans* ❌;
-   the two jobs this work can affect passed on runs 65–68. The mobile, audit
-   and dependency gates remain red/blocked — see `docs/20` A4/A9/A10.
-2. **First unblocked feature task: the B2 users/roles read-only viewer.** Unlike
-   the payments slice, there is no read API yet: `USER_READ` / `ROLE_READ` exist
-   as capabilities and `User`/`Role` are tenant-scoped models, but no controller
-   or typed client factory. Follow the audit-trail slice (`6596f38`) as the
-   end-to-end template: shared response type → query service → controller with
-   `@RequireCapability` → regenerate OpenAPI (build the backend **first**, the
-   generator reads `dist`) → regenerate api-client → endpoint module → `page.tsx`
-   + client component → nav entry in `(admin)/layout.tsx` → tests and docs.
-   Keep it read-only; account creation/deactivation is a separate, higher-risk
-   slice. If the User/Role schema proves larger than one session, stop at a
-   working filtered/paged viewer and record the rest in `docs/20` B2 rather
-   than shipping half a mutation flow.
+   At the handoff, run 69 had *Tests + coverage* ✅ and *Lint · Typecheck ·
+   Boundaries* ✅; *Security scans*, *Mobile auth* and *Build* ❌. The new
+   users/roles slice was verified locally but has not yet been observed in CI.
+   A4/A9/A10 remain red/blocked — see `docs/20`.
+2. **Next unblocked feature work: another B2 admin screen, chosen deliberately.**
+   The users/roles directory is now read-complete. The natural sequel in the
+   same area is a **write slice** — invite/deactivate an account or grant/revoke
+   a capability, with audit recording, session revocation and a recovery path —
+   but it is higher-risk and needs its own design, not an append to the viewer.
+   The other remaining screens (logistics, returns, reports, jobs, support,
+   pricing simulator) are empty placeholders: their `backend/src/modules/*`
+   directories hold only `.gitkeep`, so each needs a model/migration and a read
+   API before a screen exists. Do not claim those are UI-only work.
 3. **Do not re-estimate blocked work as local code.** A4 needs authenticated CI
    logs, A9 registry access for version bumps, A10 a Trivy binary/job log,
    A3 a Playwright runner with a seeded DB and staff fixture, A5 a device, and
    A6–A8 a concrete consumer. The DB-backed payment/audit suites need Docker,
    which was unavailable in this pass.
-4. **After the slice**, update `docs/19` (session log + this section), `docs/20`
+4. **After any slice**, update `docs/19` (session log + this section), `docs/20`
    (B2 row + header), `docs/00` (header, §4, §10 handoff) and the root README
    (§5), then commit code and docs separately, push, and check the run.
 
@@ -869,8 +887,10 @@ Everything through the 2026-11-30 handoff commits is pushed on `main`; check
 A12 and A11 are closed (2026-11-27). P1–P11 are delivered in the plan,
 including the invoice PDF and the payments API. The 2026-11-30 pass added two
 B2 admin slices — a payments viewer with a reasoned refund (`206eb9d`) and a
-read-only audit trail (`6596f38`) — so **the remaining B2 admin modules are
-users/roles, logistics, returns, reports, jobs, support and pricing simulator**.
+read-only audit trail (`6596f38`) — and the 2026-12-01 pass added a read-only
+users/roles directory, so **the remaining B2 admin modules are logistics,
+returns, reports, jobs, support and pricing simulator** (plus the higher-risk
+users/roles write slice).
 The next unblocked Scope A gates (A4/A9/A10) need access or tooling this
 environment does not have.
 

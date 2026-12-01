@@ -1,6 +1,6 @@
 # 20 — Shortfalls, Estimates and Future Work
 
-> **Last updated:** 2026-11-30 · **Branch:** `main` (check `git log -1`; A1, A2, A11 and A12 closed; B2 payments `206eb9d` and audit trail `6596f38` landed) ·
+> **Last updated:** 2026-12-01 · **Branch:** `main` (check `git log -1`; A1, A2, A11 and A12 closed; B2 payments `206eb9d`, audit trail `6596f38` and users/roles `ad1eb25` landed) ·
 > **Purpose:** the honest backlog for work that is *not done yet*. This file
 > records gaps found during the 2026-11-25 pass, rough estimates, blockers, and
 > the order I recommend taking them in.
@@ -96,7 +96,7 @@ silently folded into "finish the design".
 | Item | What remains | Estimate | Status |
 |---|---|---:|---|
 | **B1 — Mobile P12** | Remaining: push, barcode scan, prescription upload (native modules absent). Landed 2026-11-26: catalogue browse, salt search, product detail, cart quantity/remove and checkout; order history + reorder predates it. Typecheck/lint and 11 pure cart-quantity tests pass; no device render | 8–15 d (partial) | [ ] — partially closed (`0a211b3`) |
-| **B2 — Admin modules** | Remaining: logistics, returns, reports, users/roles, jobs, support, pricing simulator. Landed 2026-11-30 (`6596f38`): read-only audit trail — `GET /audit/logs` behind `audit:read` with no write route, tenant filtered twice, deterministic ordering, typed client and an admin viewer with an expandable diff. Landed 2026-11-30 (`206eb9d`): finance payments screen — filtered/paged list, row detail and a reasoned refund of `CAPTURED` payments behind `payment:refund`, plus a nav entry behind `payment:read`; closes the follow-up named in A11. Landed 2026-11-26 (`b67f63b`): pharmacist prescriptions queue (filter, approve/reject with reason) via a new typed client factory; fixing its Swagger DTO types also repaired a real contract defect (`Record<string, never>` → `string | null`). 78 api-client tests pass; admin typecheck/lint/build (24 routes) green. **Not verified:** no browser render, no live API, no DB-backed suite | 8–17 d (partial) | [ ] — partially closed (`b67f63b`, `206eb9d`, `6596f38`) |
+| **B2 — Admin modules** | Remaining: logistics, returns, reports, jobs, support, pricing simulator. Landed 2026-12-01 (`ad1eb25`): read-only users/roles directory — `GET /users` (`user:read`) and `GET /roles` (`role:read`), tenant filtered twice, filtered/paged, secret columns never selected, typed clients and a `/users` screen with capability-gated tabs. Landed 2026-11-30 (`6596f38`): read-only audit trail — `GET /audit/logs` behind `audit:read` with no write route, tenant filtered twice, deterministic ordering, typed client and an admin viewer with an expandable diff. Landed 2026-11-30 (`206eb9d`): finance payments screen — filtered/paged list, row detail and a reasoned refund of `CAPTURED` payments behind `payment:refund`, plus a nav entry behind `payment:read`; closes the follow-up named in A11. Landed 2026-11-26 (`b67f63b`): pharmacist prescriptions queue (filter, approve/reject with reason) via a new typed client factory; fixing its Swagger DTO types also repaired a real contract defect (`Record<string, never>` → `string | null`). 81 api-client tests pass; admin typecheck/lint/build (25 routes) green. **Not verified:** no browser render, no live API, no DB-backed suite | 8–17 d (partial) | [ ] — partially closed (`b67f63b`, `206eb9d`, `6596f38`, `ad1eb25`) |
 | **B3 — Phases 3–6** | Fulfilment & Finance, Scale & Mobile GA, Intelligence, Compliance & Multi-tenant | Not estimated — whole phases, not shortfalls | [ ] |
 
 **Combined view:** Scope A ≈ 8–18 d; Scope B (B1+B2) ≈ 16–32 d; Phases 3–6
@@ -134,8 +134,9 @@ are a separate programme and are deliberately not estimated here.
 ## How to use this file next session
 
 1. Read `19-development-plan-phase2.md` for the *current task*, then this file
-   for what is still owed. On 2026-12-01, start at its **Resume point**: the
-   B2 users/roles read-only viewer.
+   for what is still owed. After the 2026-12-01 users/roles slice, start at its
+   **Resume point**: another B2 screen or the higher-risk users/roles write
+   slice, not the blocked Scope A gates.
 2. Pick the first unblocked `[ ]` in Scope A only if the user asks for a gate;
    A3–A10 are blocked on access, tooling or a missing consumer, not effort.
 3. After the work: tick/annotate the row, add the commit SHA and actual effort,

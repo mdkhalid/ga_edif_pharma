@@ -1,14 +1,15 @@
 # 00 — Project Status
 
-> **Last updated:** 2026-11-30 · **Branch:** `main` (pushed 2026-11-30; check
+> **Last updated:** 2026-12-01 · **Branch:** `main` (check
 > `git log -1` for the current head) ·
 > **Phase in flight:** Phase 2 — **P1–P11 complete, including the invoice PDF;
 > P12 Mobile partial** (order history/reorder, catalogue, salt search, cart and
 > checkout; push, barcode and prescription upload remain).
 > On 2026-11-30 the admin portal gained two B2 slices: a payments viewer with a
-> reasoned refund (`206eb9d`) and a read-only audit trail (`6596f38`). The api-client
-> now has **78 tests** and backend unit tests **476/476**; the contract is
-> **66 paths / 32 schemas**. `test:all` was **568/568 across 49 suites** in the
+> reasoned refund (`206eb9d`) and a read-only audit trail (`6596f38`). On
+> 2026-12-01 it gained a read-only users/roles directory (`ad1eb25`). The
+> api-client now has **81 tests** and backend unit tests **486/486**; the contract
+> is **68 paths / 32 schemas**. `test:all` was **568/568 across 49 suites** in the
 > last DB-backed pass (2026-11-27) and has not been re-run since — Docker was
 > unavailable in this pass. No screen added on 2026-11-30 has been rendered in a
 > browser, and no new endpoint has been exercised against a live API.
@@ -20,13 +21,11 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🔴 **run 68 (the 2026-11-30 handoff docs commit) was in progress at
-> the last check** — *Tests + coverage* ✅, *Security scans* ❌ (the known A9
-> advisories); *Lint · Typecheck · Boundaries* and *Mobile auth (live API)* had
-> not concluded. On runs 65–68, *Tests + coverage* and *Lint · Typecheck ·
-> Boundaries* reported green whenever they completed; several runs were later
-> cancelled by subsequent pushes. **Do not inherit green from any file — check
-> the newest run.**
+> **CI:** 🔴 **run 69 at head `98e5f3a` (before the users/roles slice)** —
+> *Tests + coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; *Security scans*
+> ❌ (known A9 advisories), *Mobile auth (live API)* ❌ (A4) and *Build* ❌ (not
+> yet diagnosed here). Several earlier runs were cancelled by subsequent
+> pushes. **Do not inherit green from any file — check the newest run.**
 > Historically red gates: *Mobile auth (live API)* at *Mobile auth flow*
 > (pre-existing since run 36), *Security scans* at *Dependency audit* (23 blocking
 > advisories locally, beyond the three accepted `multer` entries), and *Build* at
@@ -267,6 +266,24 @@ something that matters:
 Not performed here: any browser render, any live-API call, and any DB-backed
 suite — Docker was unavailable. These are stated rather than inferred from a
 green build.
+
+### 2026-12-01 — B2 users/roles directory (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **486/486**, incl. 11 new users/roles cases |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; 209 files |
+| Contract | `npm run openapi:generate`, `npm run generate --workspace=@medichain/api-client` | **68 paths / 32 schemas** |
+| Api-client | `npm run typecheck`, `npm test --workspace=@medichain/api-client` | **81/81** incl. two new endpoint cases |
+| Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 25 routes incl. `/users` |
+| Diff hygiene | `git diff --check` | clean |
+| CI | public check-runs API | run 69 at the pre-slice head: tests + lint/typecheck/boundaries ✅; see header for the red gates |
+
+Not performed here: any browser render, any live-API call, and any DB-backed
+suite — Docker was unavailable. The new slice has not yet been observed in a CI
+run; do not infer its result from the pre-slice run above.
 
 ---
 
@@ -651,10 +668,11 @@ These are baked into the design and cheap to change now, expensive later:
 
 ---
 
-## 10. Handoff to the next session (2026-12-01)
+## 10. Handoff to the next session (after 2026-12-01)
 
-Everything through the 2026-11-30 handoff commits is pushed on `main`. Check
-`git log -1` and the newest CI run before trusting any status line in this file.
+Everything through the users/roles slice is on `main` once its commits are
+pushed. Check `git log -1` and the newest CI run before trusting any status line
+in this file.
 
 1. **Read** [the current plan](19-development-plan-phase2.md) → its *Resume
    point*, then [the backlog](20-shortfalls-and-estimates.md). Those two files
@@ -662,11 +680,15 @@ Everything through the 2026-11-30 handoff commits is pushed on `main`. Check
 2. **Do not start with a red CI gate.** A4 needs an authenticated GitHub log
    artifact, A9 registry access for version bumps, A10 a Trivy binary or job log.
    They are blocked by access/tooling, not by local code.
-3. **Recommended first task:** the B2 users/roles read-only viewer. The
-   `USER_READ` / `ROLE_READ` capabilities and tenant-scoped `User`/`Role` models
-   exist; the read API and typed client factory do not. Follow the audit-trail
-   slice (`6596f38`) for the pattern: query service → controller → shared type →
-   regenerated contract → endpoint module → admin screen → nav entry → docs.
+3. **Recommended next task:** not the Scope A gates. The B2 users/roles read
+   viewer is done. Either take its write sequel (invite/deactivate, grant/revoke
+   — needs an explicit design with audit and session revocation), or pick one of
+   the still-empty B2 modules (logistics, returns, reports, jobs, support,
+   pricing simulator) knowing each needs a model/migration and a read API first.
+   The audit-trail slice (`6596f38`) and this slice are the patterns to follow:
+   shared type → query service → controller → regenerate OpenAPI (build the
+   backend first) → regenerate api-client → endpoint module → admin screen → nav
+   entry → docs.
 4. **Gates for any slice:** `npm run build:shared` after changing shared types,
    `openapi:generate` **after** a backend build (the generator reads `dist`), then
    `api-client:generate`, typecheck/lint/build for every affected workspace, and

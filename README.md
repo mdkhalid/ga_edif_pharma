@@ -182,13 +182,14 @@ What the clients implement today: the **application shell and the full auth flow
 in, register, verify a contact, reset a password, silent token refresh, RBAC-aware admin
 navigation), plus catalogue browse, salt search, cart, checkout and order history on the
 website. The admin portal has viewers for onboarding, catalogue, orders (+ detail),
-price lists, schemes, stock, credit, invoices, prescriptions, **payments** and the
-**audit trail**. None of these screens has been rendered in a browser here; every claim
+price lists, schemes, stock, credit, invoices, prescriptions, **payments**, the
+**audit trail** and a read-only **users/roles** directory. None of these screens has been rendered in a browser here; every claim
 rests on typecheck, lint and `next build`. See [the roadmap](docs/05-phases-roadmap.md)
 and [Project Status](docs/00-project-status.md) for what was executed rather than merely
 written.
 
-**Next session (2026-12-01): start at the "Resume point" in
+**Next session: start at the "Resume point" in
 [docs/19-development-plan-phase2.md](docs/19-development-plan-phase2.md#resume-point).**
-The recommended first task is the B2 users/roles read-only viewer; the three red CI
-gates stay blocked on access, not local code.
+The B2 users/roles reader landed on 2026-12-01; the remaining B2 screens need
+their own read APIs, and the three red CI gates stay blocked on access, not local
+code.
