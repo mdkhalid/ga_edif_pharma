@@ -47,6 +47,13 @@
 
 ## Where we are (session log)
 
+- **2026-12-01 — users/roles viewer: no-access guard.** Code commit `7159845`.
+  A direct `/users` visit by staff with neither `user:read` nor `role:read` left
+  both tab queries disabled and rendered an endless skeleton. The screen now
+  shows an explicit no-access card; the API still 403s and remains the control.
+  Verified locally: admin typecheck ✅, lint ✅ and `next build` ✅ (25 routes);
+  `git diff --check` clean. Not verified in a browser.
+
 - **2026-12-01 — B2 users/roles: read-only API + admin viewer.** Code commit
   `ad1eb25`; this docs update follows. `GET /users` (`user:read`) and
   `GET /roles` (`role:read`) are tenant-scoped, filtered and paged reads with

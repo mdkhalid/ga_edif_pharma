@@ -279,6 +279,7 @@ green build.
 | Contract | `npm run openapi:generate`, `npm run generate --workspace=@medichain/api-client` | **68 paths / 32 schemas** |
 | Api-client | `npm run typecheck`, `npm test --workspace=@medichain/api-client` | **81/81** incl. two new endpoint cases |
 | Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 25 routes incl. `/users` |
+| Admin no-access guard (`7159845`) | same three admin commands | pass — the disabled-query skeleton now renders a card; `git diff --check` clean |
 | Diff hygiene | `git diff --check` | clean |
 | CI | public check-runs API | run 70 at head `413b16d`: tests + lint/typecheck/boundaries ✅; see header for the red gates |
 
