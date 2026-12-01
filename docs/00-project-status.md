@@ -22,7 +22,7 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🔴 **run 70 at head `413b16d`** — *Tests + coverage* ✅ and
+> **CI:** 🔴 **run 73 at head `8e26c6f`** — *Tests + coverage* ✅ and
 > *Lint · Typecheck · Boundaries* ✅; *Security scans* ❌ (known A9 advisories),
 > *Mobile auth (live API)* ❌ (A4) and *Build* ❌ (Build also failed at the
 > pre-slice run 69; not diagnosed here). Several earlier runs were cancelled by
@@ -301,8 +301,9 @@ run 70, not a claim that this document is current for later runs.
 | Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 26 routes incl. `/reports` |
 | Diff hygiene | `git diff --check` | clean |
 
-Not performed here: browser render, live API call, DB-backed suite. CI for
-this slice had not been observed when these lines were written.
+Not performed here: browser render, live API call, DB-backed suite. CI run 73
+at head `8e26c6f` had *Tests + coverage* ✅ and *Lint · Typecheck · Boundaries*
+✅; the three known gates stayed red (Build also failed at the pre-slice runs).
 
 ---
 

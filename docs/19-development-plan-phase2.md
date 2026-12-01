@@ -21,7 +21,7 @@
 > round-off assertion), all fixed; `test:all` was **539/539 across 39 suites** and
 > the coverage gate passed there.
 >
-> **CI: 🔴 — run 70 at the users/roles head `413b16d` had *Tests + coverage* ✅
+> **CI: 🔴 — run 73 at the reports head `8e26c6f` had *Tests + coverage* ✅
 > and *Lint · Typecheck · Boundaries* ✅; *Security scans*, *Mobile auth (live
 > API)* and *Build* ❌.** Build also failed at run 69, before this slice, so its
 > cause is not the users/roles code; it has not been diagnosed here. The
@@ -63,8 +63,9 @@
   object. Verified locally: backend typecheck ✅, unit **491/491** (5 new report
   cases), lint ✅ (21-warning baseline), boundaries ✅ (214 files), api-client
   **82/82**, admin typecheck/lint/build ✅ — 26 routes incl. `/reports`,
-  `git diff --check` clean. **Not verified:** no browser render, live API or
-  DB-backed suite.
+  `git diff --check` clean. CI run 73: *Tests + coverage* ✅ and *Lint ·
+  Typecheck · Boundaries* ✅; the known gates stayed red. **Not verified:** no
+  browser render, live API or DB-backed suite.
 
 - **2026-12-01 — users/roles viewer: no-access guard.** Code commit `7159845`.
   A direct `/users` visit by staff with neither `user:read` nor `role:read` left
@@ -887,9 +888,9 @@ this order:
    — add a cache-busting query parameter if the response looks stale. Per-job
    conclusions need no token either:
    `https://api.github.com/repos/mdkhalid/ga_edif_pharma/commits/<head-sha>/check-runs?per_page=20`.
-   Run 70 at the users/roles head `413b16d` had *Tests + coverage* ✅ and
+   Run 73 at the reports head `8e26c6f` had *Tests + coverage* ✅ and
    *Lint · Typecheck · Boundaries* ✅; *Security scans*, *Mobile auth* and
-   *Build* ❌ (Build also failed at the pre-slice run 69). A4/A9/A10 remain
+   *Build* ❌ (Build also failed at the pre-slice runs). A4/A9/A10 remain
    red/blocked — see `docs/20`.
 2. **Next unblocked feature work: another B2 admin screen, chosen deliberately.**
    The users/roles directory is now read-complete. The natural sequel in the
