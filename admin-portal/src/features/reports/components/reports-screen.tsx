@@ -1,0 +1,197 @@
+'use client';
+
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ApiError, createReportsApi } from '@medichain/api-client';
+import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import type { ReportSummary } from '@medichain/shared-types';
+
+import { callAuthed } from '@/features/auth/api';
+
+/** A date input is local and date-only; the API wants inclusive ISO bounds. */
+function toIso(value: string, endOfDay: boolean): string | undefined {
+  if (value === '') return undefined;
+  return `${value}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`;
+}
+
+function formatMoney(value: string): string {
+  return new Intl.NumberFormat('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(Number(value));
+}
+
+/**
+ * Read-only management summary (B2).
+ *
+ * There is no export button: that is a separate capability with a different
+ * bulk-disclosure risk, and it has not been built. Every figure here is a
+ * database aggregate from this tenant only; the API is the authority on the
+ * capability, so this screen simply avoids offering a request that would 403.
+ */
+export function ReportsScreen() {
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+
+  const report = useQuery({
+    queryKey: ['reports', 'summary', from, to],
+    queryFn: () =>
+      callAuthed((client) =>
+        createReportsApi(client).summary({
+          from: toIso(from, false),
+          to: toIso(to, true),
+        }),
+      ),
+  });
+
+  if (report.isPending) {
+    return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+  }
+
+  if (report.isError || report.data === undefined) {
+    const forbidden = report.error instanceof ApiError && report.error.isForbidden;
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Could not load the report</CardTitle>
+          <CardDescription>
+            {forbidden
+              ? 'Your role needs the report:read capability.'
+              : 'Check the date window below; signing in again may also fix it.'}
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold text-slate-900">Reports</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Aggregates from this tenant&apos;s persisted orders, payments, invoices and
+          prescriptions. Money is stored as exact decimals; the formatting below is for
+          display only.
+        </p>
+      </div>
+
+      <form
+        className="flex flex-wrap items-end gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          setFrom(String(form.get('from') ?? ''));
+          setTo(String(form.get('to') ?? ''));
+        }}
+      >
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium text-slate-700" htmlFor="report-from">
+            From
+          </label>
+          <input
+            id="report-from"
+            name="from"
+            type="date"
+            defaultValue={from}
+            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium text-slate-700" htmlFor="report-to">
+            To
+          </label>
+          <input
+            id="report-to"
+            name="to"
+            type="date"
+            defaultValue={to}
+            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+          />
+        </div>
+        <Button size="sm" type="submit">
+          Apply
+        </Button>
+      </form>
+
+      <Summary data={report.data} />
+    </div>
+  );
+}
+
+function Summary({ data }: { data: ReportSummary }) {
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Metric label="Orders" value={String(data.orders.total)} />
+        <Metric label="Captured payments" value={String(data.payments.capturedCount)} />
+        <Metric label="Issued invoices" value={String(data.invoices.issuedCount)} />
+        <Metric label="Pending prescriptions" value={String(data.prescriptions.pendingCount)} />
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle>Order value</CardTitle>
+            <CardDescription>Total across all orders in the window</CardDescription>
+          </CardHeader>
+          <p className="px-6 pb-6 text-xl font-semibold text-slate-900">
+            {formatMoney(data.orders.totalValue)}
+          </p>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Captured</CardTitle>
+            <CardDescription>Payments captured, less refunds</CardDescription>
+          </CardHeader>
+          <p className="px-6 pb-6 text-xl font-semibold text-slate-900">
+            {formatMoney(data.payments.capturedTotal)}
+          </p>
+          <p className="px-6 pb-6 text-sm text-slate-500">
+            Refunded: {formatMoney(data.payments.refundedTotal)}
+          </p>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Invoiced</CardTitle>
+            <CardDescription>Total of issued tax invoices</CardDescription>
+          </CardHeader>
+          <p className="px-6 pb-6 text-xl font-semibold text-slate-900">
+            {formatMoney(data.invoices.issuedTotal)}
+          </p>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Orders by status</CardTitle>
+          <CardDescription>Counts are grouped in the database, not in the browser</CardDescription>
+        </CardHeader>
+        <div className="flex flex-wrap gap-2 px-6 pb-6">
+          {Object.entries(data.orders.byStatus).length === 0 ? (
+            <p className="text-sm text-slate-500">No orders in this window.</p>
+          ) : (
+            Object.entries(data.orders.byStatus).map(([status, count]) => (
+              <span
+                key={status}
+                className="rounded bg-slate-100 px-2 py-1 font-mono text-xs text-slate-700"
+              >
+                {status}: {count}
+              </span>
+            ))
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardDescription>{label}</CardDescription>
+      </CardHeader>
+      <p className="px-6 pb-6 text-2xl font-semibold text-slate-900">{value}</p>
+    </Card>
+  );
+}

@@ -24,3 +24,4 @@ export * from './prescriptions';
 export * from './payments';
 export * from './audit';
 export * from './users-roles';
+export * from './reports';

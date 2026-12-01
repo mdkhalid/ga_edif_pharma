@@ -20,6 +20,7 @@ import {
   createStockApi,
   createUsersApi,
   createRolesApi,
+  createReportsApi,
   ApiError,
   type MediChainClient,
 } from '../src';
@@ -215,6 +216,25 @@ describe('single-resource endpoints', () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).code).toBe('NOT_FOUND');
+  });
+});
+
+describe('reports.summary', () => {
+  it('unwraps the summary from the envelope and serialises the date window', async () => {
+    const harness = createHarness(() =>
+      jsonResponse({ data: { period: { from: null, to: null }, orders: { total: 0 } } }),
+    );
+    const summary = await createReportsApi(harness.client).summary({
+      from: '2026-12-01T00:00:00.000Z',
+      to: '2026-12-31T23:59:59.999Z',
+    });
+
+    expect(summary).toEqual({ period: { from: null, to: null }, orders: { total: 0 } });
+    const request = harness.requests[0];
+    expect(request?.method).toBe('GET');
+    expect(request?.url.pathname).toBe('/api/v1/reports/summary');
+    expect(request?.url.searchParams.get('from')).toBe('2026-12-01T00:00:00.000Z');
+    expect(request?.url.searchParams.get('to')).toBe('2026-12-31T23:59:59.999Z');
   });
 });
 

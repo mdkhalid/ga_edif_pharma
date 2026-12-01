@@ -143,3 +143,8 @@ export {
   type ListUsersOptions,
   type ListRolesOptions,
 } from './endpoints/users-roles';
+export {
+  createReportsApi,
+  type ReportsApi,
+  type SummaryReportOptions,
+} from './endpoints/reports';
