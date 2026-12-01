@@ -65,6 +65,7 @@ const TENANT_ADMIN: readonly Capability[] = [
   Capability.SETTINGS_WRITE,
   Capability.FEATURE_FLAG_WRITE,
   Capability.SUPPORT_MANAGE,
+  Capability.JOB_MANAGE,
 ];
 
 /**

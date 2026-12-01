@@ -21,6 +21,7 @@ import {
   createUsersApi,
   createRolesApi,
   createReportsApi,
+  createJobsApi,
   ApiError,
   type MediChainClient,
 } from '../src';
@@ -68,6 +69,7 @@ const pagedRoutes: ReadonlyArray<{
   { name: 'audit.list', path: '/api/v1/audit/logs', list: (c) => createAuditApi(c).list() },
   { name: 'users.list', path: '/api/v1/users', list: (c) => createUsersApi(c).list() },
   { name: 'roles.list', path: '/api/v1/roles', list: (c) => createRolesApi(c).list() },
+  { name: 'jobs.list', path: '/api/v1/jobs', list: (c) => createJobsApi(c).list() },
 ];
 
 describe('paged endpoints', () => {
@@ -150,6 +152,25 @@ describe('paged endpoints', () => {
     expect(roleUrl?.searchParams.get('search')).toBe('manager');
     expect(roleUrl?.searchParams.get('page')).toBe('3');
     expect(roleUrl?.searchParams.get('pageSize')).toBe('5');
+  });
+
+  it('serialises every job filter the viewer offers', async () => {
+    const harness = createHarness(() => jsonResponse(pageBody()));
+    await createJobsApi(harness.client).list({
+      status: 'DEAD',
+      eventType: 'order.placed',
+      aggregateType: 'CustomerOrder',
+      page: 2,
+      pageSize: 10,
+    });
+
+    const url = harness.requests[0]?.url;
+    expect(url?.pathname).toBe('/api/v1/jobs');
+    expect(url?.searchParams.get('status')).toBe('DEAD');
+    expect(url?.searchParams.get('eventType')).toBe('order.placed');
+    expect(url?.searchParams.get('aggregateType')).toBe('CustomerOrder');
+    expect(url?.searchParams.get('page')).toBe('2');
+    expect(url?.searchParams.get('pageSize')).toBe('10');
   });
 });
 

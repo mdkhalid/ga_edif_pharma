@@ -26,6 +26,7 @@ import { CartModule } from './modules/cart';
 import { CatalogModule } from './modules/catalog';
 import { HealthModule } from './modules/health';
 import { IamModule } from './modules/iam';
+import { JobsModule } from './modules/jobs';
 import { InvoicingModule } from './modules/invoicing';
 import { CreditModule } from './modules/credit';
 import { InventoryModule } from './modules/inventory';
@@ -111,6 +112,7 @@ import { SearchModule } from './modules/search';
     PrescriptionsModule,
     InvoicingModule,
     ReportingModule,
+    JobsModule,
   ],
   providers: [
     // ---------------------------------------------------------------- pipes

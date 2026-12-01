@@ -148,3 +148,8 @@ export {
   type ReportsApi,
   type SummaryReportOptions,
 } from './endpoints/reports';
+export {
+  createJobsApi,
+  type JobsApi,
+  type ListJobsOptions,
+} from './endpoints/jobs';
