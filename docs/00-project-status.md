@@ -24,7 +24,7 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🔴 **run 75 at head `cd7f4fb`** — *Tests + coverage* ✅ and
+> **CI:** 🔴 **run 77 at head `dd5b5fe`** — *Tests + coverage* ✅ and
 > *Lint · Typecheck · Boundaries* ✅; *Security scans* ❌ (known A9 advisories),
 > *Mobile auth (live API)* ❌ (A4) and *Build* ❌ (Build also failed at the
 > pre-slice run 69; not diagnosed here). Several earlier runs were cancelled by
@@ -340,8 +340,8 @@ Boundaries* ✅; the known gates stayed red.
 
 This slice also fixed the reports controller to return `{ data }`, matching the
 single-resource convention the client's `unwrap` expects; the reports contract
-test already mocked that envelope. CI for this slice had not been observed when
-these lines were written.
+test already mocked that envelope. CI run 77 at head `dd5b5fe` had *Tests +
+coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; the known gates stayed red.
 
 ---
 
