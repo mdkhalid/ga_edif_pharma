@@ -7,9 +7,10 @@
 > checkout; push, barcode and prescription upload remain).
 > On 2026-11-30 the admin portal gained two B2 slices: a payments viewer with a
 > reasoned refund (`206eb9d`) and a read-only audit trail (`6596f38`). On
-> 2026-12-01 it gained a read-only users/roles directory (`ad1eb25`). The
-> api-client now has **81 tests** and backend unit tests **486/486**; the contract
-> is **68 paths / 32 schemas**. `test:all` was **568/568 across 49 suites** in the
+> 2026-12-01 it gained a read-only users/roles directory (`ad1eb25`), a
+> no-access guard (`7159845`) and a reports summary (`1842a43`). The api-client
+> now has **82 tests** and backend unit tests **491/491**; the contract is
+> **69 paths / 32 schemas**. `test:all` was **568/568 across 49 suites** in the
 > last DB-backed pass (2026-11-27) and has not been re-run since — Docker was
 > unavailable in this pass. No screen added on 2026-11-30 has been rendered in a
 > browser, and no new endpoint has been exercised against a live API.
@@ -286,6 +287,22 @@ green build.
 Not performed here: any browser render, any live-API call, and any DB-backed
 suite — Docker was unavailable. The CI conclusions above are observations of
 run 70, not a claim that this document is current for later runs.
+
+### 2026-12-01 — B2 reports summary (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **491/491**, incl. 5 new report cases; one failed first on a real dropped-lower-bound bug, fixed before commit |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; 214 files |
+| Contract | `npm run openapi:generate`, `npm run generate --workspace=@medichain/api-client` | **69 paths / 32 schemas** |
+| Api-client | `npm run build`, `typecheck`, `test --workspace=@medichain/api-client` | **82/82** incl. one new endpoint case |
+| Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 26 routes incl. `/reports` |
+| Diff hygiene | `git diff --check` | clean |
+
+Not performed here: browser render, live API call, DB-backed suite. CI for
+this slice had not been observed when these lines were written.
 
 ---
 
@@ -683,10 +700,11 @@ in this file.
    artifact, A9 registry access for version bumps, A10 a Trivy binary or job log.
    They are blocked by access/tooling, not by local code.
 3. **Recommended next task:** not the Scope A gates. The B2 users/roles read
-   viewer is done. Either take its write sequel (invite/deactivate, grant/revoke
-   — needs an explicit design with audit and session revocation), or pick one of
-   the still-empty B2 modules (logistics, returns, reports, jobs, support,
-   pricing simulator) knowing each needs a model/migration and a read API first.
+   viewer and the reports summary are done. Either take the users/roles write
+   sequel (invite/deactivate, grant/revoke — needs an explicit design with audit
+   and session revocation), or pick one of the still-empty B2 modules
+   (logistics, returns, jobs, support, pricing simulator) knowing each needs a
+   model/migration and a read API first.
    The audit-trail slice (`6596f38`) and this slice are the patterns to follow:
    shared type → query service → controller → regenerate OpenAPI (build the
    backend first) → regenerate api-client → endpoint module → admin screen → nav

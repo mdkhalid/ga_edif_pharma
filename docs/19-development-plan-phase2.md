@@ -5,7 +5,7 @@
 > (A11 closed 2026-11-27); P12 Mobile has order history/reorder, catalogue,
 > salt search, product detail, cart and checkout; B2 admin has a prescriptions
 > queue, a payments viewer, a read-only audit trail (both 2026-11-30) and a
-> read-only users/roles directory (2026-12-01). A12 is
+> read-only users/roles directory and a reports summary (both 2026-12-01). A12 is
 > closed too. **Resume at the remaining B2 screens, not at the blocked Scope A
 > gates — see [Resume point](#resume-point).**
 >
@@ -46,6 +46,25 @@
 > against, and it is pure/testable with zero infrastructure.
 
 ## Where we are (session log)
+
+- **2026-12-01 — B2 reports: read-only summary API + admin screen.** Code commit
+  `1842a43`; this docs update follows. `GET /reports/summary` is behind
+  `report:read`, tenant-scoped, and accepts an optional inclusive ISO window.
+  It aggregates existing tables in the database — orders by status and total,
+  captured/refunded payments, issued invoices and pending prescriptions — so no
+  new model or migration was needed. Decimal sums are rendered from Prisma's
+  `Decimal.toString()`, never a JS float. There is no export route:
+  `report:export` is a separate capability with a different bulk-disclosure
+  risk. New shared `ReportSummary` types, `createReportsApi`, contract
+  regenerated to 69 paths / 32 schemas, unit and contract tests, and a `/reports`
+  screen with the date window and a nav entry. **A real bug was caught here:**
+  spreading two objects keyed `createdAt` dropped the lower bound whenever `to`
+  was supplied; the unit test failed first, and the bounds are now built as one
+  object. Verified locally: backend typecheck ✅, unit **491/491** (5 new report
+  cases), lint ✅ (21-warning baseline), boundaries ✅ (214 files), api-client
+  **82/82**, admin typecheck/lint/build ✅ — 26 routes incl. `/reports`,
+  `git diff --check` clean. **Not verified:** no browser render, live API or
+  DB-backed suite.
 
 - **2026-12-01 — users/roles viewer: no-access guard.** Code commit `7159845`.
   A direct `/users` visit by staff with neither `user:read` nor `role:read` left
@@ -877,8 +896,8 @@ this order:
    same area is a **write slice** — invite/deactivate an account or grant/revoke
    a capability, with audit recording, session revocation and a recovery path —
    but it is higher-risk and needs its own design, not an append to the viewer.
-   The other remaining screens (logistics, returns, reports, jobs, support,
-   pricing simulator) are empty placeholders: their `backend/src/modules/*`
+   The other remaining screens (logistics, returns, jobs, support, pricing
+   simulator) are empty placeholders: their `backend/src/modules/*`
    directories hold only `.gitkeep`, so each needs a model/migration and a read
    API before a screen exists. Do not claim those are UI-only work.
 3. **Do not re-estimate blocked work as local code.** A4 needs authenticated CI
@@ -896,8 +915,8 @@ A12 and A11 are closed (2026-11-27). P1–P11 are delivered in the plan,
 including the invoice PDF and the payments API. The 2026-11-30 pass added two
 B2 admin slices — a payments viewer with a reasoned refund (`206eb9d`) and a
 read-only audit trail (`6596f38`) — and the 2026-12-01 pass added a read-only
-users/roles directory, so **the remaining B2 admin modules are logistics,
-returns, reports, jobs, support and pricing simulator** (plus the higher-risk
+users/roles directory and a reports summary, so **the remaining B2 admin modules
+are logistics, returns, jobs, support and pricing simulator** (plus the higher-risk
 users/roles write slice).
 The next unblocked Scope A gates (A4/A9/A10) need access or tooling this
 environment does not have.
