@@ -88,6 +88,23 @@ export function UsersRolesScreen() {
     setPage(1);
   }
 
+  // A direct URL is reachable even when the nav hides this screen. With neither
+  // capability both queries stay disabled (and therefore "pending" forever), so
+  // say so plainly instead of rendering an endless skeleton. The API is still
+  // the authority: it would 403 either way.
+  if (!canReadUsers && !canReadRoles) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>No access to the directory</CardTitle>
+          <CardDescription>
+            Your role needs user:read or role:read to view accounts and roles.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div>
