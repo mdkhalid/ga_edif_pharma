@@ -26,7 +26,7 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🔴 **run 77 at head `dd5b5fe`** — *Tests + coverage* ✅ and
+> **CI:** 🔴 **run 79 at head `ec7e553`** — *Tests + coverage* ✅ and
 > *Lint · Typecheck · Boundaries* ✅; *Security scans* ❌ (known A9 advisories),
 > *Mobile auth (live API)* ❌ (A4) and *Build* ❌ (Build also failed at the
 > pre-slice run 69; not diagnosed here). Several earlier runs were cancelled by
@@ -359,8 +359,8 @@ coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; the known gates stayed 
 | Diff hygiene | `git diff --check` | clean |
 
 Not performed here: browser render, live API call, DB-backed suite, or a
-migration applied to a real database. CI for this slice had not been observed
-when these lines were written.
+migration applied to a real database. CI run 79 at head `ec7e553` had *Tests +
+coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; the known gates stayed red.
 
 ---
 
