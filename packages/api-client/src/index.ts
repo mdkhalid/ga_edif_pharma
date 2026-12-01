@@ -153,3 +153,7 @@ export {
   type JobsApi,
   type ListJobsOptions,
 } from './endpoints/jobs';
+export {
+  createPricingApi,
+  type PricingApi,
+} from './endpoints/pricing';

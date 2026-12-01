@@ -1692,6 +1692,36 @@
         ]
       }
     },
+    "/pricing/simulate": {
+      "post": {
+        "operationId": "pricingSimulatorSimulate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulatePriceRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Simulate pricing for a set of lines",
+        "tags": [
+          "pricing"
+        ]
+      }
+    },
     "/inventory/stock": {
       "get": {
         "operationId": "stockList",
@@ -3604,6 +3634,55 @@
             "type": "number"
           }
         }
+      },
+      "SimulatePriceLineDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "categoryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string",
+            "example": "10"
+          },
+          "baseUnitPrice": {
+            "type": "string",
+            "example": "12.50"
+          }
+        },
+        "required": [
+          "productId",
+          "quantity",
+          "baseUnitPrice"
+        ]
+      },
+      "SimulatePriceRequestDto": {
+        "type": "object",
+        "properties": {
+          "organisationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SimulatePriceLineDto"
+            }
+          }
+        },
+        "required": [
+          "organisationId",
+          "lines"
+        ]
       },
       "AddItemDto": {
         "type": "object",

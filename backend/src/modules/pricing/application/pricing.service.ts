@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import type { PriceSimulationRequest, PriceSimulationResult } from '@medichain/shared-types';
 import { Scheme } from '../domain/scheme.types';
 import { priceLines, type PriceLineInput, type PricingResult } from '../domain/price-engine';
+import { Money } from '../domain/money.vo';
 import { PRICING_REPOSITORY, type PricingRepository, type PricingLineKey } from './pricing.repository.port';
 import { SCHEME_REPOSITORY, type SchemeRepository } from './scheme.repository.port';
 
@@ -53,6 +55,52 @@ export class PricingService {
       schemes: [...schemes],
       priceOverrides,
     });
+  }
+
+  /**
+   * Preview path: runs the same engine the cart and invoice use, against the
+   * caller's supplied base prices and (optionally) the organisation's real
+   * price-list overrides, and returns the priced lines without writing
+   * anything. The result is a plain transport shape rather than the engine's
+   * Money-typed one, so it can cross the wire unchanged.
+   */
+  async simulate(request: PriceSimulationRequest, tenantId: string): Promise<PriceSimulationResult> {
+    const asOf = request.asOf === undefined ? new Date() : new Date(request.asOf);
+
+    const result: PricingResult = await this.priceLines({
+      tenantId,
+      organisationId: request.organisationId,
+      asOf,
+      lines: request.lines.map((line) => ({
+        productId: line.productId,
+        categoryId: line.categoryId,
+        quantity: line.quantity,
+        baseUnitPrice: new Money(line.baseUnitPrice),
+      })),
+    });
+
+    return {
+      lines: result.lines.map((line) => ({
+        productId: line.productId,
+        quantity: line.quantity,
+        baseUnitPrice: line.baseUnitPrice,
+        effectiveUnitPrice: line.effectiveUnitPrice,
+        lineTotal: line.lineTotal,
+        baseLineTotal: line.baseLineTotal,
+        discountTotal: line.discountTotal,
+        discounts: line.discounts.map((discount) => ({
+          schemeId: discount.schemeId,
+          kind: discount.kind,
+          amount: discount.amount.toString(),
+          reason: discount.reason,
+        })),
+        ...(line.freeQuantity === undefined ? {} : { freeQuantity: line.freeQuantity }),
+      })),
+      subtotal: result.subtotal,
+      totalDiscount: result.totalDiscount,
+      ...(result.orderDiscount === undefined ? {} : { orderDiscount: result.orderDiscount }),
+      grandTotal: result.grandTotal,
+    };
   }
 
   private async resolveSchemes(request: PriceLinesRequest): Promise<Scheme[]> {

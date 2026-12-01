@@ -41,6 +41,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { href: '/catalog', label: 'Catalogue', capability: Capability.CATALOG_READ },
   { href: '/schemes', label: 'Schemes', capability: Capability.SCHEME_WRITE },
   { href: '/price-lists', label: 'Price lists', capability: Capability.PRICING_READ },
+  { href: '/pricing', label: 'Pricing simulator', capability: Capability.PRICING_READ },
   { href: '/stock', label: 'Stock', capability: Capability.INVENTORY_READ },
   { href: '/credit', label: 'Credit', capability: Capability.CREDIT_READ },
   { href: '/invoices', label: 'Invoices', capability: Capability.INVOICE_READ },

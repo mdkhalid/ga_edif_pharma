@@ -26,7 +26,7 @@ export class ReportsController {
   async summary(
     @CurrentTenant() tenantId: string,
     @Query() query: SummaryReportQuery,
-  ): Promise<ReportSummary> {
-    return this.reports.summary(tenantId, query);
+  ): Promise<{ data: ReportSummary }> {
+    return { data: await this.reports.summary(tenantId, query) };
   }
 }

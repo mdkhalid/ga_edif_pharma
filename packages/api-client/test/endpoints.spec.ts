@@ -22,6 +22,7 @@ import {
   createRolesApi,
   createReportsApi,
   createJobsApi,
+  createPricingApi,
   ApiError,
   type MediChainClient,
 } from '../src';
@@ -256,6 +257,28 @@ describe('reports.summary', () => {
     expect(request?.url.pathname).toBe('/api/v1/reports/summary');
     expect(request?.url.searchParams.get('from')).toBe('2026-12-01T00:00:00.000Z');
     expect(request?.url.searchParams.get('to')).toBe('2026-12-31T23:59:59.999Z');
+  });
+});
+
+describe('pricing.simulate', () => {
+  it('posts the lines and unwraps the result', async () => {
+    const harness = createHarness(() =>
+      jsonResponse({
+        data: { lines: [], subtotal: '0.00', totalDiscount: '0.00', grandTotal: '0.00' },
+      }),
+    );
+    const result = await createPricingApi(harness.client).simulate({
+      organisationId: '22222222-2222-2222-2222-222222222222',
+      lines: [{ productId: 'p-1', quantity: '10', baseUnitPrice: '12.50' }],
+    });
+
+    expect(result.grandTotal).toBe('0.00');
+    const request = harness.requests[0];
+    expect(request?.method).toBe('POST');
+    expect(request?.url.pathname).toBe('/api/v1/pricing/simulate');
+    expect(JSON.parse(request?.body ?? '{}')).toMatchObject({
+      organisationId: '22222222-2222-2222-2222-222222222222',
+    });
   });
 });
 

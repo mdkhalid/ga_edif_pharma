@@ -766,6 +766,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pricing/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simulate pricing for a set of lines */
+        post: operations["pricingSimulatorSimulate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/inventory/stock": {
         parameters: {
             query?: never;
@@ -1510,6 +1527,23 @@ export interface components {
             validTo?: string;
             stackable?: boolean;
             priority?: number;
+        };
+        SimulatePriceLineDto: {
+            /** Format: uuid */
+            productId: string;
+            /** Format: uuid */
+            categoryId?: string;
+            /** @example 10 */
+            quantity: string;
+            /** @example 12.50 */
+            baseUnitPrice: string;
+        };
+        SimulatePriceRequestDto: {
+            /** Format: uuid */
+            organisationId: string;
+            /** Format: date-time */
+            asOf?: string;
+            lines: components["schemas"]["SimulatePriceLineDto"][];
         };
         AddItemDto: {
             /** @example 3fa85f64-5717-4562-b3fc-2c963f66afa6 */
@@ -2796,6 +2830,27 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pricingSimulatorSimulate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimulatePriceRequestDto"];
+            };
+        };
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

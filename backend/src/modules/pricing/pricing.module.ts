@@ -11,6 +11,7 @@ import { PrismaPricingRepository } from './infra/pricing.repository.prisma';
 import { PrismaSchemeRepository } from './infra/scheme.repository.prisma';
 import { SchemeController } from './api/scheme.controller';
 import { PriceListController } from './api/price-list.controller';
+import { PricingSimulatorController } from './api/pricing-simulator.controller';
 
 /**
  * Pricing bounded context.
@@ -24,7 +25,7 @@ import { PriceListController } from './api/price-list.controller';
  */
 @Module({
   imports: [DatabaseModule, AuditModule],
-  controllers: [SchemeController, PriceListController],
+  controllers: [SchemeController, PriceListController, PricingSimulatorController],
   providers: [
     PricingService,
     SchemeManagementService,
