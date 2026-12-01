@@ -11,6 +11,10 @@ import {
 import { AuditModule } from '../audit';
 import { NotificationsModule } from '../notifications';
 import { AuthController } from './api/auth.controller';
+import { RolesController } from './api/roles.controller';
+import { UsersController } from './api/users.controller';
+import { RoleQueryService } from './application/role-query.service';
+import { UserQueryService } from './application/user-query.service';
 import { AuthService } from './application/services/auth.service';
 import { ContactVerificationService } from './application/services/contact-verification.service';
 import { MfaService } from './application/services/mfa.service';
@@ -76,8 +80,12 @@ import { TokenService } from './application/services/token.service';
       }),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, UsersController, RolesController],
   providers: [
+    // B2 read-only directory. Kept private to this module: the viewer reaches
+    // them over HTTP, so no other module needs to import the query services.
+    UserQueryService,
+    RoleQueryService,
     PasswordService,
     TokenService,
     RoleResolver,

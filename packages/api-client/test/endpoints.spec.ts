@@ -18,6 +18,8 @@ import {
   createSchemesApi,
   createSearchApi,
   createStockApi,
+  createUsersApi,
+  createRolesApi,
   ApiError,
   type MediChainClient,
 } from '../src';
@@ -63,6 +65,8 @@ const pagedRoutes: ReadonlyArray<{
     list: (c) => createPaymentsApi(c).list(),
   },
   { name: 'audit.list', path: '/api/v1/audit/logs', list: (c) => createAuditApi(c).list() },
+  { name: 'users.list', path: '/api/v1/users', list: (c) => createUsersApi(c).list() },
+  { name: 'roles.list', path: '/api/v1/roles', list: (c) => createRolesApi(c).list() },
 ];
 
 describe('paged endpoints', () => {
@@ -113,6 +117,38 @@ describe('paged endpoints', () => {
     expect(url?.searchParams.get('correlationId')).toBe('corr-1');
     expect(url?.searchParams.get('page')).toBe('2');
     expect(url?.searchParams.get('pageSize')).toBe('10');
+  });
+
+  it('serialises every users and roles filter the viewer offers', async () => {
+    const users = createHarness(() => jsonResponse(pageBody()));
+    await createUsersApi(users.client).list({
+      search: 'asha',
+      status: 'ACTIVE',
+      role: 'PHARMACIST',
+      organisationId: '22222222-2222-2222-2222-222222222222',
+      page: 2,
+      pageSize: 10,
+    });
+
+    const userUrl = users.requests[0]?.url;
+    expect(userUrl?.pathname).toBe('/api/v1/users');
+    expect(userUrl?.searchParams.get('search')).toBe('asha');
+    expect(userUrl?.searchParams.get('status')).toBe('ACTIVE');
+    expect(userUrl?.searchParams.get('role')).toBe('PHARMACIST');
+    expect(userUrl?.searchParams.get('organisationId')).toBe(
+      '22222222-2222-2222-2222-222222222222',
+    );
+    expect(userUrl?.searchParams.get('page')).toBe('2');
+    expect(userUrl?.searchParams.get('pageSize')).toBe('10');
+
+    const roles = createHarness(() => jsonResponse(pageBody()));
+    await createRolesApi(roles.client).list({ search: 'manager', page: 3, pageSize: 5 });
+
+    const roleUrl = roles.requests[0]?.url;
+    expect(roleUrl?.pathname).toBe('/api/v1/roles');
+    expect(roleUrl?.searchParams.get('search')).toBe('manager');
+    expect(roleUrl?.searchParams.get('page')).toBe('3');
+    expect(roleUrl?.searchParams.get('pageSize')).toBe('5');
   });
 });
 

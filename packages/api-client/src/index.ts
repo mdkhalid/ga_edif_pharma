@@ -135,3 +135,11 @@ export {
   type AuditApi,
   type ListAuditLogOptions,
 } from './endpoints/audit';
+export {
+  createUsersApi,
+  createRolesApi,
+  type UsersApi,
+  type RolesApi,
+  type ListUsersOptions,
+  type ListRolesOptions,
+} from './endpoints/users-roles';

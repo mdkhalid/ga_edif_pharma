@@ -30,8 +30,9 @@ import { usePermission } from '@/features/auth/use-permission';
 interface NavItem {
   readonly href: string;
   readonly label: string;
-  /** `null` for entries every authenticated staff member may see. */
-  readonly capability: Capability | null;
+  /** `null` for entries every authenticated staff member may see; an array for
+   * a screen with tabs guarded by different capabilities. */
+  readonly capability: Capability | Capability[] | null;
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
@@ -47,6 +48,11 @@ const NAV_ITEMS: readonly NavItem[] = [
   { href: '/prescriptions', label: 'Prescriptions', capability: Capability.PRESCRIPTION_READ },
   { href: '/orders', label: 'Orders', capability: Capability.ORDER_READ },
   { href: '/audit', label: 'Audit trail', capability: Capability.AUDIT_READ },
+  {
+    href: '/users',
+    label: 'Users & roles',
+    capability: [Capability.USER_READ, Capability.ROLE_READ],
+  },
   { href: '/notifications/templates', label: 'Notifications', capability: Capability.SETTINGS_READ },
   { href: '/settings', label: 'Settings', capability: Capability.SETTINGS_READ },
 ];
@@ -55,7 +61,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { status, user } = useAuth();
-  const { can } = usePermission();
+  const { can, canAny } = usePermission();
 
   useEffect(() => {
     if (status === 'anonymous') router.replace('/login');
@@ -72,7 +78,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  const visible = NAV_ITEMS.filter((item) => item.capability === null || can(item.capability));
+  const visible = NAV_ITEMS.filter((item) => {
+    if (item.capability === null) return true;
+    return Array.isArray(item.capability)
+      ? canAny(item.capability)
+      : can(item.capability);
+  });
 
   return (
     <div className="flex min-h-dvh">
