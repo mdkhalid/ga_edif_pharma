@@ -9,10 +9,12 @@
 > reasoned refund (`206eb9d`) and a read-only audit trail (`6596f38`). On
 > 2026-12-01 it gained a read-only users/roles directory (`ad1eb25`), a
 > no-access guard (`7159845`), a reports summary (`1842a43`), an outbox job
-> viewer (`c720217`) and a pricing simulator (`d18a84b`). The api-client now has
-> **85 tests** and backend unit tests **497/497**; the contract is **71 paths /
-> 34 schemas**. The jobs slice adds `job:manage` to `TENANT_ADMIN` in the seed —
-> existing databases need a re-seed. `test:all` was **568/568 across 49 suites** in the
+> viewer (`c720217`), a pricing simulator (`d18a84b`) and a returns viewer
+> (`38288f2`). The api-client now has **87 tests** and backend unit tests
+> **502/502**; the contract is **72 paths / 34 schemas**. The jobs slice adds
+> `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
+> the returns slice adds the `return_request` table — existing databases need
+> `migrate deploy`. `test:all` was **568/568 across 49 suites** in the
 > last DB-backed pass (2026-11-27) and has not been re-run since — Docker was
 > unavailable in this pass. No screen added on 2026-11-30 has been rendered in a
 > browser, and no new endpoint has been exercised against a live API.
@@ -342,6 +344,23 @@ This slice also fixed the reports controller to return `{ data }`, matching the
 single-resource convention the client's `unwrap` expects; the reports contract
 test already mocked that envelope. CI run 77 at head `dd5b5fe` had *Tests +
 coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; the known gates stayed red.
+
+### 2026-12-01 — B2 returns viewer (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **502/502**, incl. 5 new return cases |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; 226 files |
+| Contract | `npm run openapi:generate`, `npm run generate --workspace=@medichain/api-client` | **72 paths / 34 schemas** |
+| Api-client | `npm run build`, `typecheck`, `test --workspace=@medichain/api-client` | **87/87** incl. one new endpoint case |
+| Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 29 routes incl. `/returns` |
+| Diff hygiene | `git diff --check` | clean |
+
+Not performed here: browser render, live API call, DB-backed suite, or a
+migration applied to a real database. CI for this slice had not been observed
+when these lines were written.
 
 ---
 
@@ -739,12 +758,12 @@ in this file.
    artifact, A9 registry access for version bumps, A10 a Trivy binary or job log.
    They are blocked by access/tooling, not by local code.
 3. **Recommended next task:** not the Scope A gates. The B2 users/roles,
-   reports, jobs and pricing viewers are done. Either take the users/roles write
-   sequel (invite/deactivate, grant/revoke — needs an explicit design with audit
-   and session revocation), or pick one of the still-empty B2 modules
-   (logistics, returns, support) knowing each needs a model/migration and a read
+   reports, jobs, pricing and returns viewers are done. Either take the
+   users/roles write sequel (invite/deactivate, grant/revoke — needs an explicit
+   design with audit and session revocation), or pick one of the still-empty B2
+   modules (logistics, support) knowing each needs a model/migration and a read
    API first. Re-seed any database where the new `job:manage` grant must
-   appear.
+   appear; run `migrate deploy` for `return_request`.
    The audit-trail slice (`6596f38`) and this slice are the patterns to follow:
    shared type → query service → controller → regenerate OpenAPI (build the
    backend first) → regenerate api-client → endpoint module → admin screen → nav
