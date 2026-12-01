@@ -21,11 +21,12 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🔴 **run 69 at head `98e5f3a` (before the users/roles slice)** —
-> *Tests + coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; *Security scans*
-> ❌ (known A9 advisories), *Mobile auth (live API)* ❌ (A4) and *Build* ❌ (not
-> yet diagnosed here). Several earlier runs were cancelled by subsequent
-> pushes. **Do not inherit green from any file — check the newest run.**
+> **CI:** 🔴 **run 70 at head `413b16d`** — *Tests + coverage* ✅ and
+> *Lint · Typecheck · Boundaries* ✅; *Security scans* ❌ (known A9 advisories),
+> *Mobile auth (live API)* ❌ (A4) and *Build* ❌ (Build also failed at the
+> pre-slice run 69; not diagnosed here). Several earlier runs were cancelled by
+> subsequent pushes. **Do not inherit green from any file — check the newest
+> run.**
 > Historically red gates: *Mobile auth (live API)* at *Mobile auth flow*
 > (pre-existing since run 36), *Security scans* at *Dependency audit* (23 blocking
 > advisories locally, beyond the three accepted `multer` entries), and *Build* at
@@ -279,11 +280,11 @@ green build.
 | Api-client | `npm run typecheck`, `npm test --workspace=@medichain/api-client` | **81/81** incl. two new endpoint cases |
 | Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 25 routes incl. `/users` |
 | Diff hygiene | `git diff --check` | clean |
-| CI | public check-runs API | run 69 at the pre-slice head: tests + lint/typecheck/boundaries ✅; see header for the red gates |
+| CI | public check-runs API | run 70 at head `413b16d`: tests + lint/typecheck/boundaries ✅; see header for the red gates |
 
 Not performed here: any browser render, any live-API call, and any DB-backed
-suite — Docker was unavailable. The new slice has not yet been observed in a CI
-run; do not infer its result from the pre-slice run above.
+suite — Docker was unavailable. The CI conclusions above are observations of
+run 70, not a claim that this document is current for later runs.
 
 ---
 

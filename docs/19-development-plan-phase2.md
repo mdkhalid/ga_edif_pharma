@@ -21,15 +21,16 @@
 > round-off assertion), all fixed; `test:all` was **539/539 across 39 suites** and
 > the coverage gate passed there.
 >
-> **CI: 🔴 — at the 2026-11-30 handoff, run 68 had *Tests + coverage*
-> ✅ and *Security scans* ❌; lint/boundaries and mobile auth were still running.**
-> Runs 65–67 passed the two jobs this work can affect before later pushes
-> cancelled them. The persistent red steps are *Mobile auth flow* (pre-existing
-> since run 36, needs an authenticated log artifact), *Dependency audit* (23
-> advisories locally) and *Container scan (Trivy)* — A4/A9/A10 in
+> **CI: 🔴 — run 70 at the users/roles head `413b16d` had *Tests + coverage* ✅
+> and *Lint · Typecheck · Boundaries* ✅; *Security scans*, *Mobile auth (live
+> API)* and *Build* ❌.** Build also failed at run 69, before this slice, so its
+> cause is not the users/roles code; it has not been diagnosed here. The
+> persistent red steps are *Mobile auth flow* (pre-existing since run 36, needs
+> an authenticated log artifact), *Dependency audit* (23 advisories locally)
+> and *Container scan (Trivy)* — A4/A9/A10 in
 > [20-shortfalls-and-estimates.md](20-shortfalls-and-estimates.md). No dependency
-> or Dockerfile changed in the 2026-11-30 passes. Do not inherit green from a
-> document; check the newest run.
+> or Dockerfile changed in the 2026-11-30 or 2026-12-01 passes. Do not inherit
+> green from a document; check the newest run.
 >
 > Working plan for Phase 2. Phase 1 backend is landed and verified; the remaining
 > Phase 1 UI (website storefront, onboarding wizard/upload, mobile) is tracked in
@@ -59,11 +60,11 @@
   unit **486/486** (11 new users/roles cases), backend lint ✅ (21-warning
   baseline, 0 errors), module boundaries ✅ (209 files), api-client **81/81**
   incl. two new endpoint cases, admin typecheck/lint ✅ and `next build` ✅ —
-  25 routes incl. `/users`, `git diff --check` clean. CI at head `98e5f3a`
-  (run 69, before this slice): *Tests + coverage* ✅ and *Lint · Typecheck ·
-  Boundaries* ✅; *Security scans*, *Mobile auth* and *Build* ❌ — the latter
-  has not been diagnosed here. **Not verified:** no browser render, no live API
-  call, no DB-backed suite (Docker unavailable).
+  25 routes incl. `/users`, `git diff --check` clean. CI at head `413b16d`
+  (run 70): *Tests + coverage* ✅ and *Lint · Typecheck · Boundaries* ✅;
+  *Security scans*, *Mobile auth* and *Build* ❌ — Build also failed at run 69
+  before this slice and has not been diagnosed here. **Not verified:** no browser
+  render, no live API call, no DB-backed suite (Docker unavailable).
 
 - **2026-11-30 — B2 audit trail: read-only API + admin viewer.** Code commit
   `6596f38`; this docs update follows. `GET /audit/logs` is a tenant-scoped,
@@ -860,10 +861,10 @@ this order:
    — add a cache-busting query parameter if the response looks stale. Per-job
    conclusions need no token either:
    `https://api.github.com/repos/mdkhalid/ga_edif_pharma/commits/<head-sha>/check-runs?per_page=20`.
-   At the handoff, run 69 had *Tests + coverage* ✅ and *Lint · Typecheck ·
-   Boundaries* ✅; *Security scans*, *Mobile auth* and *Build* ❌. The new
-   users/roles slice was verified locally but has not yet been observed in CI.
-   A4/A9/A10 remain red/blocked — see `docs/20`.
+   Run 70 at the users/roles head `413b16d` had *Tests + coverage* ✅ and
+   *Lint · Typecheck · Boundaries* ✅; *Security scans*, *Mobile auth* and
+   *Build* ❌ (Build also failed at the pre-slice run 69). A4/A9/A10 remain
+   red/blocked — see `docs/20`.
 2. **Next unblocked feature work: another B2 admin screen, chosen deliberately.**
    The users/roles directory is now read-complete. The natural sequel in the
    same area is a **write slice** — invite/deactivate an account or grant/revoke
