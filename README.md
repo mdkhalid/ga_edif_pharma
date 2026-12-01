@@ -183,13 +183,14 @@ in, register, verify a contact, reset a password, silent token refresh, RBAC-awa
 navigation), plus catalogue browse, salt search, cart, checkout and order history on the
 website. The admin portal has viewers for onboarding, catalogue, orders (+ detail),
 price lists, schemes, stock, credit, invoices, prescriptions, **payments**, the
-**audit trail**, a read-only **users/roles** directory and a **reports** summary. None of these screens has been rendered in a browser here; every claim
+**audit trail**, a read-only **users/roles** directory, a **reports** summary and an
+outbox **jobs** viewer. None of these screens has been rendered in a browser here; every claim
 rests on typecheck, lint and `next build`. See [the roadmap](docs/05-phases-roadmap.md)
 and [Project Status](docs/00-project-status.md) for what was executed rather than merely
 written.
 
 **Next session: start at the "Resume point" in
 [docs/19-development-plan-phase2.md](docs/19-development-plan-phase2.md#resume-point).**
-The B2 users/roles reader and reports summary landed on 2026-12-01; the remaining
+The B2 users/roles reader, reports summary and jobs viewer landed on 2026-12-01; the remaining
 B2 screens need their own read APIs, and the three red CI gates stay blocked on
 access, not local code.

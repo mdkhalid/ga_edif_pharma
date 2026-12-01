@@ -5,8 +5,8 @@
 > (A11 closed 2026-11-27); P12 Mobile has order history/reorder, catalogue,
 > salt search, product detail, cart and checkout; B2 admin has a prescriptions
 > queue, a payments viewer, a read-only audit trail (both 2026-11-30) and a
-> read-only users/roles directory and a reports summary (both 2026-12-01). A12 is
-> closed too. **Resume at the remaining B2 screens, not at the blocked Scope A
+> read-only users/roles directory, a reports summary and an outbox job viewer
+> (all 2026-12-01). A12 is closed too. **Resume at the remaining B2 screens, not at the blocked Scope A
 > gates — see [Resume point](#resume-point).**
 >
 > What changed on 2026-11-26: A1 reconciled the docs with the implementation;
@@ -46,6 +46,21 @@
 > against, and it is pure/testable with zero infrastructure.
 
 ## Where we are (session log)
+
+- **2026-12-01 — B2 jobs: read-only outbox viewer.** Code commit `c720217`;
+  this docs update follows. `GET /jobs` is behind `job:manage`, tenant-scoped,
+  filtered by status/event type/aggregate type and paged. It reads the existing
+  `OutboxEvent` table — no new queue, no new migration — and never selects the
+  `payload` column, which can hold order and organisation data. There is no
+  retry or purge route: both change delivery and need an audited write slice.
+  `job:manage` was absent from every seeded role, so it was added to
+  `TENANT_ADMIN`; the seed reconciles system-role capabilities, but **an existing
+  database must be re-seeded** before the nav entry appears. Contract regenerated
+  to 70 paths / 32 schemas. Verified locally: backend typecheck ✅, unit
+  **497/497** (6 new job cases), lint ✅ (21-warning baseline), boundaries ✅
+  (219 files), api-client **84/84**, admin typecheck/lint/build ✅ — 27 routes
+  incl. `/jobs`, `git diff --check` clean. **Not verified:** no browser render,
+  live API, DB-backed suite, or re-seed of an existing database.
 
 - **2026-12-01 — B2 reports: read-only summary API + admin screen.** Code commit
   `1842a43`; this docs update follows. `GET /reports/summary` is behind
@@ -897,8 +912,8 @@ this order:
    same area is a **write slice** — invite/deactivate an account or grant/revoke
    a capability, with audit recording, session revocation and a recovery path —
    but it is higher-risk and needs its own design, not an append to the viewer.
-   The other remaining screens (logistics, returns, jobs, support, pricing
-   simulator) are empty placeholders: their `backend/src/modules/*`
+   The other remaining screens (logistics, returns, support, pricing simulator)
+   are empty placeholders: their `backend/src/modules/*`
    directories hold only `.gitkeep`, so each needs a model/migration and a read
    API before a screen exists. Do not claim those are UI-only work.
 3. **Do not re-estimate blocked work as local code.** A4 needs authenticated CI
@@ -916,8 +931,8 @@ A12 and A11 are closed (2026-11-27). P1–P11 are delivered in the plan,
 including the invoice PDF and the payments API. The 2026-11-30 pass added two
 B2 admin slices — a payments viewer with a reasoned refund (`206eb9d`) and a
 read-only audit trail (`6596f38`) — and the 2026-12-01 pass added a read-only
-users/roles directory and a reports summary, so **the remaining B2 admin modules
-are logistics, returns, jobs, support and pricing simulator** (plus the higher-risk
+users/roles directory, a reports summary and a jobs viewer, so **the remaining
+B2 admin modules are logistics, returns, support and pricing simulator** (plus the higher-risk
 users/roles write slice).
 The next unblocked Scope A gates (A4/A9/A10) need access or tooling this
 environment does not have.
