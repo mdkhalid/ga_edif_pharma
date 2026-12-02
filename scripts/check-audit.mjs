@@ -9,9 +9,10 @@
  *   - A high advisory arrives in a transitive dependency with **no fix
  *     available**. The gate goes red through no fault of the change under
  *     review, so it gets ignored, then disabled.
- *   - The only "fix" npm offers is nonsense. For the `multer` advisories below,
- *     `npm audit` recommends downgrading `@nestjs/core` to **7.5.5** — four
- *     majors back. Following that advice would be far worse than the finding.
+ *   - The only "fix" npm offers is nonsense. `npm audit` has recommended
+ *     downgrading `@nestjs/core` to **7.5.5** — four majors back — to clear a
+ *     `multer` advisory. Following that advice would be far worse than the
+ *     finding.
  *
  * So the threshold stays high, and exceptions become **explicit, justified and
  * time-boxed** instead of implicit. An allow-list entry that has passed its
@@ -29,32 +30,7 @@ import { spawnSync } from 'node:child_process';
  * Every entry MUST carry a reason and a review date. Remove an entry the moment
  * its fix lands — this list should trend toward empty.
  */
-const ACCEPTED = [
-  {
-    package: 'multer',
-    advisory: 'GHSA-wc9g-mqfw-jrwm',
-    reason:
-      'DoS via crafted multipart field names. Reached only through ' +
-      '@nestjs/platform-express, which pins multer to the vulnerable 2.2.0 exactly; ' +
-      'patched in 2.3.0. There are no multipart/upload routes in the codebase yet ' +
-      '(Phase 0), so the parser is never invoked. Fix lands with the first upload ' +
-      'endpoint (prescriptions / KYC documents, Phase 1) by bumping ' +
-      '@nestjs/platform-express once it widens its pin, or by vendoring multer.',
-    reviewBy: '2027-03-01',
-  },
-  {
-    package: 'multer',
-    advisory: 'GHSA-qfvm-cv95-jqjf',
-    reason: 'File-descriptor leak on aborted uploads. Same reachability as above: no upload routes exist.',
-    reviewBy: '2027-03-01',
-  },
-  {
-    package: 'multer',
-    advisory: 'GHSA-535w-7cp7-47q4',
-    reason: 'DoS via oversized array index in field names. Same reachability as above: no upload routes exist.',
-    reviewBy: '2027-03-01',
-  },
-];
+const ACCEPTED = [];
 
 const BLOCKING_SEVERITIES = new Set(['high', 'critical']);
 
