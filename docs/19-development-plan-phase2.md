@@ -7,8 +7,9 @@
 > queue, a payments viewer, a read-only audit trail (both 2026-11-30), a
 > read-only users/roles directory, a reports summary, an outbox job viewer, a
 > pricing simulator and returns viewer (all 2026-12-01), plus read-only
-> logistics and support viewers and the users/roles write surface — deactivate,
-> reactivate, invite and role assignment (2026-12-02). A12 is closed too.
+> logistics and support viewers, the users/roles write surface — deactivate,
+> reactivate, invite and role assignment — and support assignment/status writes
+> (2026-12-02). A12 is closed too.
 > **Resume at the remaining audited write halves, not at the blocked Scope A
 > gates — see [Resume point](#resume-point).**
 >
@@ -45,6 +46,22 @@
 > against, and it is pure/testable with zero infrastructure.
 
 ## Where we are (session log)
+
+- **2026-12-02 — B2 support: assignment and status writes.** Code commit
+  `c59e79d`; this docs update follows. `POST /support/tickets/:id/assign`
+  (`support:manage`) locks the ticket, refuses a closed ticket, and requires an
+  active tenant user; an `OPEN` ticket becomes `IN_PROGRESS`. `POST
+  /support/tickets/:id/status` enforces the shared `SUPPORT_TICKET_TRANSITIONS`
+  map (`CLOSED` terminal, `RESOLVED → OPEN` a deliberate reopen), sets
+  `resolvedAt`/`closedAt` from the transition, and records from/to plus an
+  optional note on the audit row. The admin screen now offers a per-ticket
+  assignee picker (or a user-id input without `user:read`) and only the allowed
+  next statuses. Contract **83 paths / 39 schemas**. Verified locally: backend
+  typecheck ✅, unit **544/544** (9 new), lint ✅ (21-warning baseline),
+  boundaries ✅ (242 files), api-client **100/100** (2 new), admin
+  typecheck/lint/build ✅ — 31 routes, `git diff --check` clean. **Not verified:**
+  no browser render, live API or DB-backed suite. Buyer-side ticket raising and
+  threading remain a separate surface.
 
 - **2026-12-02 — B2 users/roles: invite and role assignment.** Code commit
   `9219f99`; this docs update follows. `POST /users/invite` (`user:write`)
@@ -1028,13 +1045,14 @@ this order:
    gates ❌. **Run 86 at `26cfdba` is green on all four**: *Tests + coverage*,
    *Lint · Typecheck · Boundaries*, *Security scans* and *Build* ✅. The only red
    job left is *Mobile auth (live API)* (A4) — see `docs/20`. Run 88 at the
-   invite/role docs head `8d29e23` repeated that shape.
+   invite/role docs head `8d29e23` repeated that shape. The support-write head
+   is `c59e79d`; its run has not been observed here.
 2. **Next unblocked feature work: the next audited write slice.** The users/roles
-   write surface is now complete: deactivate/reactivate and role capability
-   grant/revoke (`fdb354e`), then invite and role assignment (`9219f99`). The
-   other B2 modules (returns, logistics, support) still lack their audited write
-   halves — returns approve/receive/credit, logistics dispatch/delivery, support
-   raise/assign/resolve — and each needs a deliberate design first.
+   write surface is complete (deactivate/reactivate, capability grants, invite,
+   role assignment) and support assignment/status landed (`c59e79d`). What
+   remains is returns approve/receive/credit and logistics dispatch/delivery —
+   each changes stock and money, so each needs a deliberate design — plus the
+   buyer-facing support surface (raise, reply) and a logistics create route.
 3. **Do not re-estimate blocked work as local code.** A4 needs authenticated CI
    logs, A3 a Playwright runner with a seeded DB and staff fixture, A5 a device,
    and A6–A8 a concrete consumer. The DB-backed payment/audit suites need
@@ -1053,8 +1071,9 @@ users/roles directory, a reports summary and a jobs viewer. The 2026-12-02 pass
 added read-only logistics (`6472ac6`) and support (`422c3f2`) viewers, so **every
 B2 admin read screen now exists**. The users/roles write surface followed the
 same day: deactivate/reactivate and role capability grant/revoke (`fdb354e`),
-then invite and role assignment (`9219f99`). The remaining B2 work is the other
-modules' audited write halves. A9 (dependency audit) and A10 (container scan)
+then invite and role assignment (`9219f99`), then support assignment/status
+(`c59e79d`). The remaining B2 work is returns and logistics writes, plus the
+buyer-facing support surface. A9 (dependency audit) and A10 (container scan)
 are closed; the only remaining red CI job is A4, which needs an authenticated
 log artifact this environment does not have.
 
