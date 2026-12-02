@@ -36,9 +36,18 @@ export class CatalogService {
     actorId?: string,
   ): Promise<{ id: string }> {
     const product = await this.uow.transaction(async (tx) => {
+      if (dto.categoryId !== undefined) {
+        const category = await tx.category.findFirst({
+          where: { id: dto.categoryId, tenantId },
+          select: { id: true },
+        });
+        if (category === null) throw new NotFoundError('Category not found.');
+      }
+
       const created = await tx.product.create({
         data: {
           tenantId,
+          categoryId: dto.categoryId ?? null,
           name: dto.name,
           description: dto.description ?? null,
           schedule: dto.schedule,
@@ -152,6 +161,7 @@ export class CatalogService {
       schedule: string;
       price: string;
       status: string;
+      categoryId: string | null;
     }>;
     meta: { page: number; pageSize: number; total: number; totalPages: number; hasNext: boolean; hasPrev: boolean };
   }> {
@@ -162,6 +172,7 @@ export class CatalogService {
 
     const where: Prisma.ProductWhereInput = {
       ...(query.schedule ? { schedule: query.schedule } : {}),
+      ...(query.categoryId ? { categoryId: query.categoryId } : {}),
       ...(query.search
         ? { name: { contains: query.search, mode: 'insensitive' } }
         : {}),
@@ -172,7 +183,7 @@ export class CatalogService {
     const [rows, total] = await Promise.all([
       this.prisma.product.findMany({
         where,
-        select: { id: true, name: true, schedule: true, price: true, status: true },
+        select: { id: true, name: true, schedule: true, price: true, status: true, categoryId: true },
         orderBy,
         skip: resolved.skip,
         take: resolved.take,
@@ -187,6 +198,7 @@ export class CatalogService {
         schedule: r.schedule,
         price: r.price.toString(),
         status: r.status,
+        categoryId: r.categoryId,
       })),
       meta: buildOffsetMeta(total, resolved),
     };
@@ -199,12 +211,21 @@ export class CatalogService {
     price: string;
     status: string;
     strength: string | null;
+    categoryId: string | null;
   } | null> {
     // findFirst, not findUnique: the scoping extension adds `tenantId` to the
     // filter, and Prisma rejects a non-unique `where` on findUnique/update.
     const row = await this.prisma.product.findFirst({
       where: { id },
-      select: { id: true, name: true, schedule: true, price: true, status: true, strength: true },
+      select: {
+        id: true,
+        name: true,
+        schedule: true,
+        price: true,
+        status: true,
+        strength: true,
+        categoryId: true,
+      },
     });
     if (!row) return null;
     return {
@@ -214,6 +235,7 @@ export class CatalogService {
       price: row.price.toString(),
       status: row.status,
       strength: row.strength,
+      categoryId: row.categoryId,
     };
   }
 
@@ -227,11 +249,20 @@ export class CatalogService {
       );
       if (!existing) throw new NotFoundError('Product not found.');
 
+      if (dto.categoryId !== undefined && dto.categoryId !== null) {
+        const category = await tx.category.findFirst({
+          where: { id: dto.categoryId, tenantId },
+          select: { id: true },
+        });
+        if (category === null) throw new NotFoundError('Category not found.');
+      }
+
       // updateMany for the same Prisma-unique-where reason; ownership is
       // proven by the row lock above.
       await tx.product.updateMany({
         where: { id },
         data: {
+          ...(dto.categoryId !== undefined ? { categoryId: dto.categoryId } : {}),
           ...(dto.name !== undefined ? { name: dto.name } : {}),
           ...(dto.price !== undefined ? { price: new Prisma.Decimal(dto.price) } : {}),
           ...(dto.gstRate !== undefined ? { gstRate: new Prisma.Decimal(dto.gstRate) } : {}),

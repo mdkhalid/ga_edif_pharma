@@ -77,6 +77,8 @@ export const TENANT_SCOPED_MODELS = [
   'PaymentEvent',
   // Phase 2 prescriptions (P8).
   'Prescription',
+  // Catalogue grouping. Non-null tenant_id, so the extension filters directly.
+  'Category',
   // B2 returns (read-only viewer first; writes are a separate slice).
   'ReturnRequest',
   // B2 logistics (read-only viewer first; dispatch/delivery writes are a

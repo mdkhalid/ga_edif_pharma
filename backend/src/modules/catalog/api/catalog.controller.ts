@@ -62,7 +62,14 @@ export class CatalogController {
   @ApiOperation({ summary: 'Browse products' })
   @ApiResponse({ status: 200, description: 'Paginated product list.' })
   async list(@Query() query: ListProductsQuery): Promise<{
-    data: Array<{ id: string; name: string; schedule: string; price: string; status: string }>;
+    data: Array<{
+      id: string;
+      name: string;
+      schedule: string;
+      price: string;
+      status: string;
+      categoryId: string | null;
+    }>;
     meta: { page: number; pageSize: number; total: number; totalPages: number; hasNext: boolean; hasPrev: boolean };
   }> {
     return this.catalog.list(query);
@@ -73,7 +80,15 @@ export class CatalogController {
   @ApiOperation({ summary: 'Get a product by id' })
   @ApiResponse({ status: 200, description: 'The product.' })
   async getById(@Param('id', uuidParam('id')) id: string): Promise<{
-    data: { id: string; name: string; schedule: string; price: string; status: string; strength: string | null };
+    data: {
+      id: string;
+      name: string;
+      schedule: string;
+      price: string;
+      status: string;
+      strength: string | null;
+      categoryId: string | null;
+    };
   }> {
     const row = await this.catalog.getById(id);
     if (!row) throw new NotFoundError('Product not found.');

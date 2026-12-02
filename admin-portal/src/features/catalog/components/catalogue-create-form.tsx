@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Label } from '@medichain/ui';
 import { createCatalogApi } from '@medichain/api-client';
-import { ScheduleClass } from '@medichain/shared-types';
+import { ScheduleClass, type CategorySummary } from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
 
@@ -24,11 +24,18 @@ const SCHEDULES: readonly ScheduleClass[] = [
  * split on submit. The idempotency key is generated per submit, so a double-click
  * or a retried request cannot create a second product.
  */
-export function CatalogueCreateForm({ onDone }: { onDone?: () => void }) {
+export function CatalogueCreateForm({
+  categories,
+  onDone,
+}: {
+  categories: readonly CategorySummary[];
+  onDone?: () => void;
+}) {
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [schedule, setSchedule] = useState<ScheduleClass>(ScheduleClass.OTC);
+  const [categoryId, setCategoryId] = useState('');
   const [hsnCode, setHsnCode] = useState('');
   const [strength, setStrength] = useState('');
   const [packSize, setPackSize] = useState('');
@@ -46,6 +53,7 @@ export function CatalogueCreateForm({ onDone }: { onDone?: () => void }) {
             name: name.trim(),
             description: description.trim() || undefined,
             schedule,
+            ...(categoryId === '' ? {} : { categoryId }),
             hsnCode: hsnCode.trim() || undefined,
             strength: strength.trim() || undefined,
             packSize: packSize.trim() === '' ? undefined : Number(packSize),
@@ -107,6 +115,22 @@ export function CatalogueCreateForm({ onDone }: { onDone?: () => void }) {
             {SCHEDULES.map((s) => (
               <option key={s} value={s}>
                 {s}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="product-category">Category</Label>
+          <select
+            id="product-category"
+            className="h-10 w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+          >
+            <option value="">Uncategorised</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
               </option>
             ))}
           </select>

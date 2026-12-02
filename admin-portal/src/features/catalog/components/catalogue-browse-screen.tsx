@@ -8,6 +8,7 @@ import { Capability, ProductStatus, ScheduleClass } from '@medichain/shared-type
 
 import { callAuthed } from '@/features/auth/api';
 import { usePermission } from '@/features/auth/use-permission';
+import { CatalogueCategoriesPanel } from './catalogue-categories-panel';
 import { CatalogueCreateForm } from './catalogue-create-form';
 import { CatalogueImportForm } from './catalogue-import-form';
 import { ProductEditDialog } from './product-edit-dialog';
@@ -45,15 +46,30 @@ export function CatalogueBrowseScreen() {
   const [page, setPage] = useState(1);
   const [showCreate, setShowCreate] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showCategories, setShowCategories] = useState(false);
+  const [categoryId, setCategoryId] = useState('ALL');
   const [editingId, setEditingId] = useState<string | null>(null);
   const { can } = usePermission();
   const canWrite = can(Capability.CATALOG_WRITE);
   const canImport = can(Capability.CATALOG_IMPORT);
 
-  const products = useQuery({
-    queryKey: ['catalog', 'browse', search, page],
+  const categories = useQuery({
+    queryKey: ['catalog', 'categories', 'options'],
     queryFn: () =>
-      callAuthed((client) => createCatalogApi(client).list({ search: search || undefined, page, pageSize: 25 })),
+      callAuthed((client) => createCatalogApi(client).listCategories({ pageSize: 100 })),
+  });
+
+  const products = useQuery({
+    queryKey: ['catalog', 'browse', search, categoryId, page],
+    queryFn: () =>
+      callAuthed((client) =>
+        createCatalogApi(client).list({
+          search: search || undefined,
+          categoryId: categoryId === 'ALL' ? undefined : categoryId,
+          page,
+          pageSize: 25,
+        }),
+      ),
   });
 
   if (products.isPending) {
@@ -84,6 +100,15 @@ export function CatalogueBrowseScreen() {
           </p>
         </div>
         <div className="flex gap-2">
+          {canWrite && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setShowCategories((open) => !open)}
+            >
+              {showCategories ? 'Hide categories' : 'Categories'}
+            </Button>
+          )}
           {canImport && (
             <Button size="sm" variant="secondary" onClick={() => setShowImport((open) => !open)}>
               {showImport ? 'Hide import' : 'Import CSV'}
@@ -97,8 +122,11 @@ export function CatalogueBrowseScreen() {
         </div>
       </div>
 
+      {canWrite && showCategories && <CatalogueCategoriesPanel />}
+
       {canWrite && showCreate && (
         <CatalogueCreateForm
+          categories={categories.data?.data ?? []}
           onDone={() => {
             setShowCreate(false);
             setPage(1);
@@ -108,17 +136,38 @@ export function CatalogueBrowseScreen() {
 
       {canImport && showImport && <CatalogueImportForm onImported={() => setPage(1)} />}
 
-      <div className="max-w-sm space-y-1.5">
-        <Label htmlFor="catalog-search">Search by name</Label>
-        <Input
-          id="catalog-search"
-          value={search}
-          placeholder="e.g. Paracetamol"
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setPage(1);
-          }}
-        />
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="max-w-sm space-y-1.5">
+          <Label htmlFor="catalog-search">Search by name</Label>
+          <Input
+            id="catalog-search"
+            value={search}
+            placeholder="e.g. Paracetamol"
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="catalog-category">Category</Label>
+          <select
+            id="catalog-category"
+            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+            value={categoryId}
+            onChange={(event) => {
+              setCategoryId(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="ALL">All</option>
+            {(categories.data?.data ?? []).map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {rows.length === 0 ? (
@@ -139,6 +188,7 @@ export function CatalogueBrowseScreen() {
                 <tr className="border-b border-slate-200">
                   <th className="p-3 text-left text-sm font-medium text-slate-600">Name</th>
                   <th className="p-3 text-left text-sm font-medium text-slate-600">Schedule</th>
+                  <th className="p-3 text-left text-sm font-medium text-slate-600">Category</th>
                   <th className="p-3 text-left text-sm font-medium text-slate-600">Price</th>
                   <th className="p-3 text-left text-sm font-medium text-slate-600">Status</th>
                   {canWrite && <th className="p-3 text-left text-sm font-medium text-slate-600">Actions</th>}
@@ -150,6 +200,11 @@ export function CatalogueBrowseScreen() {
                     <td className="p-3 text-sm font-medium text-slate-900">{product.name}</td>
                     <td className="p-3 text-sm text-slate-500">
                       {SCHEDULE_LABELS[product.schedule] ?? product.schedule}
+                    </td>
+                    <td className="p-3 text-sm text-slate-500">
+                      {product.categoryId === null
+                        ? '—'
+                        : categories.data?.data.find((c) => c.id === product.categoryId)?.name ?? '—'}
                     </td>
                     <td className="p-3 text-sm text-slate-500">₹{product.price.toString()}</td>
                     <td className="p-3">
@@ -179,7 +234,13 @@ export function CatalogueBrowseScreen() {
       {canWrite && editingId !== null && rows.length > 0 && (() => {
         const product = rows.find((p) => p.id === editingId);
         if (product === undefined) return null;
-        return <ProductEditDialog product={product} onClose={() => setEditingId(null)} />;
+        return (
+          <ProductEditDialog
+            product={product}
+            categories={categories.data?.data ?? []}
+            onClose={() => setEditingId(null)}
+          />
+        );
       })()}
 
       <div className="flex items-center justify-between text-sm text-slate-500">

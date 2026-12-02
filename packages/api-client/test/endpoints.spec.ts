@@ -419,6 +419,50 @@ describe('payments', () => {
   });
 });
 
+describe('catalogue categories', () => {
+  it('lists categories with the search and page', async () => {
+    const harness = createHarness(() => jsonResponse(pageBody()));
+    await createCatalogApi(harness.client).listCategories({ search: 'analg', page: 2, pageSize: 10 });
+
+    const url = harness.requests[0]?.url;
+    expect(url?.pathname).toBe('/api/v1/catalog/categories');
+    expect(url?.searchParams.get('search')).toBe('analg');
+    expect(url?.searchParams.get('page')).toBe('2');
+  });
+
+  it('creates and updates a category', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 'c-1', name: 'Analgesics' } }));
+    const api = createCatalogApi(harness.client);
+
+    await api.createCategory({ name: 'Analgesics', description: 'Pain relief' });
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/catalog/categories');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({
+      name: 'Analgesics',
+      description: 'Pain relief',
+    });
+
+    await api.updateCategory('c-1', { name: 'Pain relief' });
+    expect(harness.requests[1]?.method).toBe('PATCH');
+    expect(harness.requests[1]?.url.pathname).toBe('/api/v1/catalog/categories/c-1');
+  });
+
+  it('deletes a category', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 'c-1' } }));
+    await createCatalogApi(harness.client).deleteCategory('c-1');
+
+    expect(harness.requests[0]?.method).toBe('DELETE');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/catalog/categories/c-1');
+  });
+
+  it('sends the category filter with the product list', async () => {
+    const harness = createHarness(() => jsonResponse(pageBody()));
+    await createCatalogApi(harness.client).list({ categoryId: 'c-1' });
+
+    expect(harness.requests[0]?.url.searchParams.get('categoryId')).toBe('c-1');
+  });
+});
+
 describe('catalogue import', () => {
   it('POSTs the CSV and dry-run flag and unwraps the result', async () => {
     const harness = createHarness(() =>

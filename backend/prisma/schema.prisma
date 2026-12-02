@@ -103,6 +103,7 @@ model Tenant {
   shipments      Shipment[]
   supportTickets SupportTicket[]
   supportMessages SupportMessage[]
+  categories     Category[]
   notifications Notification[]
   notificationPreferences NotificationPreference[]
   notificationTemplates NotificationTemplate[]
@@ -681,6 +682,7 @@ model Product {
   id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenantId       String            @map("tenant_id") @db.Uuid
   organisationId String?           @map("organisation_id") @db.Uuid
+  categoryId     String?           @map("category_id") @db.Uuid
   name           String            @db.VarChar(300)
   description    String?           @db.Text
   // OTC|H|H1|X|NARCOTIC
@@ -714,13 +716,36 @@ model Product {
 
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   organisation Organisation? @relation(fields: [organisationId], references: [id], onDelete: SetNull)
+  category     Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([tenantId, schedule])
   @@index([tenantId, status])
+  @@index([tenantId, categoryId])
   @@map("product")
+}
+
+/// A catalogue grouping. Deliberately flat: the existing product browse and
+/// import are name-first, and a hierarchy would need a tree query and ordering
+/// rules that nothing consumes yet. `parentId` can be added when a screen needs
+/// it, without rewriting the rows.
+model Category {
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId String  @map("tenant_id") @db.Uuid
+  name     String  @db.VarChar(120)
+  description String? @db.VarChar(500)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  products Product[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId, name])
+  @@map("category")
 }
 
 /// Warehouse stock level for a product.

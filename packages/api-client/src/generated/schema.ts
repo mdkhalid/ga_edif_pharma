@@ -814,6 +814,42 @@ export interface paths {
         patch: operations["catalogUpdate"];
         trace?: never;
     };
+    "/catalog/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List catalogue categories */
+        get: operations["categoryList"];
+        put?: never;
+        /** Create a catalogue category */
+        post: operations["categoryCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog/categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a category; its products become uncategorised */
+        delete: operations["categoryRemove"];
+        options?: never;
+        head?: never;
+        /** Rename a category or change its description */
+        patch: operations["categoryUpdate"];
+        trace?: never;
+    };
     "/search/products": {
         parameters: {
             query?: never;
@@ -1871,6 +1907,8 @@ export interface components {
             reason?: string;
         };
         CreateProductDto: {
+            /** Format: uuid */
+            categoryId?: string;
             /** @example Paracetamol 650mg Strip of 15 */
             name: string;
             /** @example Fever and pain relief */
@@ -1908,6 +1946,8 @@ export interface components {
             dryRun: boolean;
         };
         UpdateProductDto: {
+            /** Format: uuid */
+            categoryId?: string | null;
             /** @example Paracetamol 650mg Strip of 15 */
             name?: string;
             /** @example 45 */
@@ -1916,6 +1956,18 @@ export interface components {
             gstRate?: number;
             /** @enum {string} */
             status?: "ACTIVE" | "INACTIVE" | "ARCHIVED";
+        };
+        CreateCategoryDto: {
+            /** @example Analgesics */
+            name: string;
+            /** @example Pain and fever relief */
+            description?: string;
+        };
+        UpdateCategoryDto: {
+            /** @example Analgesics */
+            name?: string;
+            /** @example Pain and fever relief */
+            description?: string;
         };
         CreateSchemeDto: {
             name: string;
@@ -3212,6 +3264,7 @@ export interface operations {
                 pageSize?: number;
                 search?: string;
                 schedule?: "OTC" | "H" | "H1" | "X" | "NARCOTIC";
+                categoryId?: string;
                 sort?: string;
             };
             header?: never;
@@ -3312,6 +3365,90 @@ export interface operations {
         };
         responses: {
             /** @description Product updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    categoryList: {
+        parameters: {
+            query?: {
+                search?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    categoryCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCategoryDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    categoryRemove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    categoryUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCategoryDto"];
+            };
+        };
+        responses: {
             200: {
                 headers: {
                     [name: string]: unknown;

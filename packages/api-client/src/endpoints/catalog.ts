@@ -1,12 +1,16 @@
 import type {
+  CategoryPage,
+  CategorySummary,
+  CreateCategoryRequest,
   ImportProductsResult,
   ProductDetail,
   ProductMutationResult,
   ProductPage,
   ScheduleClass,
+  UpdateCategoryRequest,
 } from '@medichain/shared-types';
 
-import { unwrap, unwrapPage, type MediChainClient } from '../client';
+import { unwrap, unwrapPage, unwrapVoid, type MediChainClient } from '../client';
 import type { components } from '../generated/schema';
 
 /**
@@ -30,6 +34,13 @@ export interface ListProductsOptions {
   readonly schedule?: ScheduleClass;
   /** Sort expression over `name`, `price` or `createdAt`; `-price` sorts descending. */
   readonly sort?: string;
+  readonly categoryId?: string;
+}
+
+export interface ListCategoriesOptions {
+  readonly search?: string;
+  readonly page?: number;
+  readonly pageSize?: number;
 }
 
 export interface CatalogApi {
@@ -41,6 +52,11 @@ export interface CatalogApi {
   update(id: string, body: UpdateProductRequest): Promise<ProductMutationResult>;
   /** Validates (dryRun) or applies a CSV; an apply with any error writes nothing. */
   importProducts(input: { csv: string; dryRun?: boolean }): Promise<ImportProductsResult>;
+
+  listCategories(options?: ListCategoriesOptions): Promise<CategoryPage>;
+  createCategory(body: CreateCategoryRequest): Promise<CategorySummary>;
+  updateCategory(id: string, body: UpdateCategoryRequest): Promise<CategorySummary>;
+  deleteCategory(id: string): Promise<void>;
 }
 
 export function createCatalogApi(client: MediChainClient): CatalogApi {
@@ -77,6 +93,41 @@ export function createCatalogApi(client: MediChainClient): CatalogApi {
         await client.POST('/catalog/products/import', {
           body: { csv: input.csv, dryRun: input.dryRun ?? false },
         }),
+      );
+    },
+
+    async listCategories(options = {}) {
+      return unwrapPage<CategoryPage>(
+        await client.GET('/catalog/categories', { params: { query: options } }),
+      );
+    },
+
+    async createCategory(body) {
+      return unwrap<CategorySummary>(
+        await client.POST('/catalog/categories', {
+          body: {
+            name: body.name,
+            ...(body.description === undefined ? {} : { description: body.description }),
+          },
+        }),
+      );
+    },
+
+    async updateCategory(id, body) {
+      return unwrap<CategorySummary>(
+        await client.PATCH('/catalog/categories/{id}', {
+          params: { path: { id } },
+          body: {
+            ...(body.name === undefined ? {} : { name: body.name }),
+            ...(body.description === undefined ? {} : { description: body.description }),
+          },
+        }),
+      );
+    },
+
+    async deleteCategory(id) {
+      return unwrapVoid(
+        await client.DELETE('/catalog/categories/{id}', { params: { path: { id } } }),
       );
     },
   };

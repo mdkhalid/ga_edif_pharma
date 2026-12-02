@@ -1514,6 +1514,15 @@
             }
           },
           {
+            "name": "categoryId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "sort",
             "required": false,
             "in": "query",
@@ -1630,6 +1639,148 @@
           }
         ],
         "summary": "Update a product",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/catalog/categories": {
+      "get": {
+        "operationId": "categoryList",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "analg",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List catalogue categories",
+        "tags": [
+          "catalog"
+        ]
+      },
+      "post": {
+        "operationId": "categoryCreate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCategoryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a catalogue category",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/catalog/categories/{id}": {
+      "patch": {
+        "operationId": "categoryUpdate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCategoryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rename a category or change its description",
+        "tags": [
+          "catalog"
+        ]
+      },
+      "delete": {
+        "operationId": "categoryRemove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete a category; its products become uncategorised",
         "tags": [
           "catalog"
         ]
@@ -4547,6 +4698,10 @@
       "CreateProductDto": {
         "type": "object",
         "properties": {
+          "categoryId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "name": {
             "type": "string",
             "example": "Paracetamol 650mg Strip of 15"
@@ -4629,6 +4784,11 @@
       "UpdateProductDto": {
         "type": "object",
         "properties": {
+          "categoryId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
           "name": {
             "type": "string",
             "example": "Paracetamol 650mg Strip of 15"
@@ -4648,6 +4808,35 @@
               "INACTIVE",
               "ARCHIVED"
             ]
+          }
+        }
+      },
+      "CreateCategoryDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Analgesics"
+          },
+          "description": {
+            "type": "string",
+            "example": "Pain and fever relief"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateCategoryDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Analgesics"
+          },
+          "description": {
+            "type": "string",
+            "example": "Pain and fever relief"
           }
         }
       },

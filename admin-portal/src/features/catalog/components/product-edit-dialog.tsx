@@ -4,7 +4,11 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Label } from '@medichain/ui';
 import { createCatalogApi } from '@medichain/api-client';
-import { ProductStatus, type ProductSummary } from '@medichain/shared-types';
+import {
+  ProductStatus,
+  type CategorySummary,
+  type ProductSummary,
+} from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
 
@@ -25,14 +29,17 @@ const STATUSES: readonly ProductStatus[] = [
  */
 export function ProductEditDialog({
   product,
+  categories,
   onClose,
 }: {
   product: ProductSummary;
+  categories: readonly CategorySummary[];
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
   const [price, setPrice] = useState(product.price.toString());
   const [status, setStatus] = useState<ProductStatus>(product.status);
+  const [categoryId, setCategoryId] = useState(product.categoryId ?? '');
   const [error, setError] = useState<string | null>(null);
 
   const update = useMutation({
@@ -41,6 +48,7 @@ export function ProductEditDialog({
         createCatalogApi(client).update(product.id, {
           price: Number(price),
           status,
+          categoryId: categoryId === '' ? null : categoryId,
         }),
       ),
     onSuccess: () => {
@@ -68,6 +76,22 @@ export function ProductEditDialog({
         <div className="space-y-1.5">
           <Label htmlFor="edit-price">Price (₹)</Label>
           <Input id="edit-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="edit-category">Category</Label>
+          <select
+            id="edit-category"
+            className="h-10 w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+          >
+            <option value="">Uncategorised</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="edit-status">Status</Label>

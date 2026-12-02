@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
   Max,
   MaxLength,
@@ -18,6 +19,11 @@ import { Type } from 'class-transformer';
  * live in the service/domain.
  */
 export class CreateProductDto {
+  @ApiPropertyOptional({ type: String, format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  categoryId?: string;
+
   @ApiProperty({ example: 'Paracetamol 650mg Strip of 15' })
   @IsString()
   @Length(2, 300)
@@ -81,6 +87,12 @@ export class CreateProductDto {
 }
 
 export class UpdateProductDto {
+  /** `null` clears the category; omit to leave it unchanged. */
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
+  @IsOptional()
+  @IsUUID()
+  categoryId?: string | null;
+
   @ApiPropertyOptional({ example: 'Paracetamol 650mg Strip of 15' })
   @IsOptional()
   @IsString()
@@ -131,6 +143,11 @@ export class ListProductsQuery {
   @IsOptional()
   @IsIn(['OTC', 'H', 'H1', 'X', 'NARCOTIC'])
   schedule?: string;
+
+  @ApiPropertyOptional({ type: String, format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  categoryId?: string;
 
   @ApiPropertyOptional({ example: 'name' })
   @IsOptional()

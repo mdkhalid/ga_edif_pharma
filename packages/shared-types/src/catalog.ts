@@ -20,6 +20,8 @@ export interface ProductSummary {
   readonly schedule: ScheduleClass;
   readonly price: DecimalString;
   readonly status: ProductStatus;
+  /** Catalogue grouping, or null when uncategorised. */
+  readonly categoryId: string | null;
 }
 
 /** A product with the fields browse does not need. */
@@ -56,4 +58,27 @@ export interface ImportProductsResult {
   readonly validRows: number;
   readonly created: number;
   readonly errors: readonly ImportProductError[];
+}
+
+/** A catalogue grouping with the number of products assigned to it. */
+export interface CategorySummary {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly productCount: number;
+  /** ISO 8601. */
+  readonly createdAt: string;
+}
+
+export type CategoryPage = OffsetPaginated<CategorySummary>;
+
+export interface CreateCategoryRequest {
+  readonly name: string;
+  readonly description?: string;
+}
+
+export interface UpdateCategoryRequest {
+  readonly name?: string;
+  readonly description?: string;
 }
