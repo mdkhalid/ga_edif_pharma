@@ -9,8 +9,8 @@
 > pricing simulator and returns viewer (all 2026-12-01), plus read-only
 > logistics and support viewers, the users/roles write surface — deactivate,
 > reactivate, invite and role assignment — plus support assignment/status,
-> logistics create/dispatch/status, returns approve/reject and manual order
-> status transitions in the admin order detail (2026-12-02). A12 is closed too.
+> logistics create/dispatch/status, returns approve/reject, manual order status
+> transitions and reports CSV export (2026-12-02). A12 is closed too.
 > **Resume at the remaining audited write halves, not at the blocked Scope A
 > gates — see [Resume point](#resume-point).**
 >
@@ -47,6 +47,20 @@
 > against, and it is pure/testable with zero infrastructure.
 
 ## Where we are (session log)
+
+- **2026-12-02 — Reports: CSV export.** Code commit `f4b86c3`; this docs update
+  follows. `report:export` had a capability and no consumer. `GET
+  /reports/summary/export` now returns the same aggregates as the dashboard as
+  `text/csv`, bounded by the same ISO window, behind `report:export`.
+  `summaryToCsv` is a pure, unit-tested serialiser; every value is RFC 4180
+  quoted, including caller-supplied period bounds, so a crafted `to` cannot
+  inject a cell. The api-client gained `unwrapText` (used with
+  `parseAs: 'text'`) and `exportCsv()`, and the admin Reports screen shows an
+  Export CSV button only when the capability is held. Contract **88 paths / 44
+  schemas**. Verified locally: backend typecheck ✅, unit **564/564** (4 new),
+  lint ✅ (21-warning baseline), boundaries ✅ (247 files), api-client **106/106**
+  (1 new), admin typecheck/lint/build ✅ — 31 routes, `git diff --check` clean.
+  **Not verified:** no browser render or live API.
 
 - **2026-12-02 — Admin: manual order status transitions.** Code commit `699dc1a`;
   this docs update follows. The backend and typed client already exposed
@@ -1099,8 +1113,8 @@ this order:
    job left is *Mobile auth (live API)* (A4) — see `docs/20`. Run 88 at the
    invite/role docs head `8d29e23`, the support-write docs head `e732201` (run
    90), the logistics-write docs head `56e17ab` (run 92), the returns docs head
-   `d5a1296` (run 94) and the order-UI docs head `122c753` (run 96) repeated
-   that shape.
+   `d5a1296` (run 94), the order-UI docs head `122c753` (run 96) and the reports
+   export head `f4b86c3` repeated that shape.
 2. **Next unblocked feature work: the next audited write slice.** The users/roles
    write surface is complete (deactivate/reactivate, capability grants, invite,
    role assignment), support assignment/status (`c59e79d`), logistics
@@ -1129,10 +1143,10 @@ B2 admin read screen now exists**. The users/roles write surface followed the
 same day: deactivate/reactivate and role capability grant/revoke (`fdb354e`),
 then invite and role assignment (`9219f99`), then support assignment/status
 (`c59e79d`), logistics create/dispatch/status (`59c188d`), returns
-approve/reject (`9ede883`) and the admin order-transition UI (`699dc1a`). The
-remaining B2 work is returns receive/credit, plus the buyer-facing support
-surface and order-status propagation. A9 (dependency audit) and A10 (container
-scan)
+approve/reject (`9ede883`), the admin order-transition UI (`699dc1a`) and reports
+CSV export (`f4b86c3`). The remaining B2 work is returns receive/credit, plus the
+buyer-facing support surface and order-status propagation. A9 (dependency audit)
+and A10 (container scan)
 are closed; the only remaining red CI job is A4, which needs an authenticated
 log artifact this environment does not have.
 

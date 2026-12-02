@@ -16,8 +16,9 @@
 > (`9219f99`), support assignment/status (`c59e79d`), logistics
 > create/dispatch/status (`59c188d`) and returns approve/reject (`9ede883`), and
 > the admin order detail now performs the existing manual status transitions
-> (`699dc1a`, UI-only). The api-client now has **105 tests** and backend unit
-> tests **560/560**; the contract is **87 paths / 44 schemas**. The jobs slice adds
+> (`699dc1a`, UI-only), and reports have a CSV export behind `report:export`
+> (`f4b86c3`). The api-client now has **106 tests** and backend unit tests
+> **564/564**; the contract is **88 paths / 44 schemas**. The jobs slice adds
 > `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
 > the returns, logistics and support slices add the `return_request`, `shipment`
 > and `support_ticket` tables — existing databases need `migrate deploy`. `test:all` was **568/568 across 49 suites** in the
@@ -541,6 +542,23 @@ re-run. Not performed here: browser render or live API. CI run 96 at the docs
 head `122c753` had *Tests + coverage*, *Lint · Typecheck · Boundaries*, *Security
 scans* and *Build* ✅; only *Mobile auth* stayed red.
 
+### 2026-12-02 — Reports CSV export (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **564/564**, incl. 4 new CSV cases |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; 247 files |
+| Contract | `npm run openapi:generate`, `npm run generate --workspace=@medichain/api-client` | **88 paths / 44 schemas** |
+| Api-client | `npm run build`, `typecheck`, `test --workspace=@medichain/api-client` | **106/106** incl. 1 CSV case |
+| Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 31 routes |
+| Diff hygiene | `git diff --check` | clean |
+
+No schema change. The export reuses the summary aggregates, so its cost is the
+same bounded database query, not a row scan into Node. Not performed here:
+browser render, live API or a real spreadsheet open. The head is `f4b86c3`.
+
 ---
 
 ## 5. Open items, in priority order
@@ -949,8 +967,8 @@ in this file.
    for `return_request`, `shipment` and `support_ticket`.
    The audit-trail (`6596f38`), returns (`38288f2`), logistics (`6472ac6`),
    support (`422c3f2`), invite/role-assignment (`9219f99`), support-write
-   (`c59e79d`), logistics-write (`59c188d`) and returns-write (`9ede883`)
-   slices are the patterns to follow:
+   (`c59e79d`), logistics-write (`59c188d`), returns-write (`9ede883`) and the
+   reports export (`f4b86c3`) slices are the patterns to follow:
    shared type → query service → controller → regenerate OpenAPI (build the
    backend first) → regenerate api-client → endpoint module → admin screen → nav
    entry → docs.
