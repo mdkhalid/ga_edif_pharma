@@ -16,6 +16,7 @@ import {
 
 import { callAuthed } from '@/features/auth/api';
 import { usePermission } from '@/features/auth/use-permission';
+import { SupportThreadPanel } from './support-thread-panel';
 
 const STATUS_TONE: Record<string, string> = {
   OPEN: 'bg-amber-50 text-amber-700 ring-amber-600/20',
@@ -80,6 +81,7 @@ export function SupportScreen() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [threadTicketId, setThreadTicketId] = useState<string | null>(null);
 
   const tickets = useQuery({
     queryKey: ['support', 'tickets', status, priority, category, organisationId, subject, page],
@@ -194,6 +196,10 @@ export function SupportScreen() {
             <CardDescription>{notice}</CardDescription>
           </CardHeader>
         </Card>
+      ) : null}
+
+      {threadTicketId !== null ? (
+        <SupportThreadPanel ticketId={threadTicketId} onClose={() => setThreadTicketId(null)} />
       ) : null}
 
       <form
@@ -337,6 +343,13 @@ export function SupportScreen() {
                     <td className="p-3">
                       <span className="block font-mono text-xs text-slate-500">{item.ticketNo}</span>
                       <span className="block text-slate-900">{item.subject}</span>
+                      <button
+                        type="button"
+                        onClick={() => setThreadTicketId(item.id)}
+                        className="mt-1 text-xs text-brand-600 hover:underline"
+                      >
+                        Open thread
+                      </button>
                     </td>
                     <td className="p-3 text-slate-500">
                       {item.category.toLowerCase()}

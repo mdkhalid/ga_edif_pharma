@@ -3784,7 +3784,225 @@
             "bearer": []
           }
         ],
-        "summary": "List support tickets for the current tenant",
+        "summary": "List support tickets for the current tenant (staff)",
+        "tags": [
+          "support"
+        ]
+      },
+      "post": {
+        "operationId": "supportTicketsRaise",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSupportTicketDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Raise a support ticket as the caller organisation",
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/support/tickets/mine": {
+      "get": {
+        "operationId": "supportTicketsListMine",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "IN_PROGRESS",
+                "WAITING",
+                "RESOLVED",
+                "CLOSED"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the caller organisation tickets",
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/support/tickets/mine/{id}": {
+      "get": {
+        "operationId": "supportTicketsBuyerThread",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a ticket thread as the buyer (no internal notes)",
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/support/tickets/mine/{id}/messages": {
+      "post": {
+        "operationId": "supportTicketsBuyerReply",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostSupportMessageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reply to a ticket as the buyer",
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/support/tickets/{id}": {
+      "get": {
+        "operationId": "supportTicketsStaffThread",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a ticket thread including internal notes (staff)",
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/support/tickets/{id}/messages": {
+      "post": {
+        "operationId": "supportTicketsStaffReply",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostSupportMessageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reply to a ticket as staff, optionally as an internal note",
         "tags": [
           "support"
         ]
@@ -4931,6 +5149,62 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "CreateSupportTicketDto": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "example": "Short delivery on order #1234"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ORDER",
+              "PAYMENT",
+              "DELIVERY",
+              "ACCOUNT",
+              "PRODUCT",
+              "OTHER"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string",
+            "example": "Two strips were missing from the box."
+          }
+        },
+        "required": [
+          "subject"
+        ]
+      },
+      "PostSupportMessageDto": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "example": "The batch number is on the outer box."
+          },
+          "internal": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "body"
         ]
       },
       "AssignSupportTicketDto": {

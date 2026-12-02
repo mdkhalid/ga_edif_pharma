@@ -523,6 +523,69 @@ describe('logistics writes', () => {
   });
 });
 
+describe('support conversation', () => {
+  it('raises a ticket for the caller organisation', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 't-1', status: 'OPEN' } }));
+    const ticket = await createSupportApi(harness.client).raise({
+      subject: 'Short delivery',
+      category: 'DELIVERY',
+    });
+
+    expect(ticket).toEqual({ id: 't-1', status: 'OPEN' });
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/support/tickets');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({
+      subject: 'Short delivery',
+      category: 'DELIVERY',
+    });
+  });
+
+  it('lists the caller organisation tickets', async () => {
+    const harness = createHarness(() => jsonResponse(pageBody()));
+    await createSupportApi(harness.client).listMine({ status: 'OPEN', page: 2, pageSize: 10 });
+
+    const url = harness.requests[0]?.url;
+    expect(url?.pathname).toBe('/api/v1/support/tickets/mine');
+    expect(url?.searchParams.get('status')).toBe('OPEN');
+    expect(url?.searchParams.get('page')).toBe('2');
+  });
+
+  it('reads a buyer thread and posts a buyer reply', async () => {
+    const harness = createHarness(() =>
+      jsonResponse({ data: { ticket: { id: 't-1' }, messages: [] } }),
+    );
+    const api = createSupportApi(harness.client);
+
+    await api.getMyThread('t-1');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/support/tickets/mine/t-1');
+
+    await api.replyToMine('t-1', 'Still broken');
+    expect(harness.requests[1]?.method).toBe('POST');
+    expect(harness.requests[1]?.url.pathname).toBe('/api/v1/support/tickets/mine/t-1/messages');
+    expect(JSON.parse(harness.requests[1]?.body ?? '{}')).toEqual({
+      body: 'Still broken',
+      internal: false,
+    });
+  });
+
+  it('reads and replies to the staff thread with the internal flag', async () => {
+    const harness = createHarness(() =>
+      jsonResponse({ data: { ticket: { id: 't-1' }, messages: [] } }),
+    );
+    const api = createSupportApi(harness.client);
+
+    await api.getThread('t-1');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/support/tickets/t-1');
+
+    await api.reply('t-1', 'Internal note', true);
+    expect(harness.requests[1]?.url.pathname).toBe('/api/v1/support/tickets/t-1/messages');
+    expect(JSON.parse(harness.requests[1]?.body ?? '{}')).toEqual({
+      body: 'Internal note',
+      internal: true,
+    });
+  });
+});
+
 describe('support writes', () => {
   it('POSTs an assignment and unwraps the ticket', async () => {
     const harness = createHarness(() => jsonResponse({ data: { id: 't-1', status: 'IN_PROGRESS' } }));

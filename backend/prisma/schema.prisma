@@ -102,6 +102,7 @@ model Tenant {
   returnRequests ReturnRequest[]
   shipments      Shipment[]
   supportTickets SupportTicket[]
+  supportMessages SupportMessage[]
   notifications Notification[]
   notificationPreferences NotificationPreference[]
   notificationTemplates NotificationTemplate[]
@@ -1415,6 +1416,7 @@ model SupportTicket {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  messages     SupportMessage[]
   tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   organisation Organisation   @relation(fields: [organisationId], references: [id], onDelete: Cascade)
   order        CustomerOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
@@ -1425,4 +1427,27 @@ model SupportTicket {
   @@index([tenantId, assigneeId])
   @@index([tenantId, createdAt])
   @@map("support_ticket")
+}
+
+/// One message in a support thread.
+///
+/// `isInternal` marks a staff-only note: it is filtered out of every buyer
+/// response, so an internal remark cannot leak by forgetting a role check at the
+/// call site — the exclusion is in the query.
+model SupportMessage {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String  @map("tenant_id") @db.Uuid
+  ticketId   String  @map("ticket_id") @db.Uuid
+  authorId   String? @map("author_id") @db.Uuid
+  authorType String  @map("author_type") @db.VarChar(16)
+  body       String  @db.Text
+  isInternal Boolean @default(false) @map("is_internal")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, ticketId, createdAt])
+  @@map("support_message")
 }

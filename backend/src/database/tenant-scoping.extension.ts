@@ -82,9 +82,10 @@ export const TENANT_SCOPED_MODELS = [
   // B2 logistics (read-only viewer first; dispatch/delivery writes are a
   // separate slice).
   'Shipment',
-  // B2 support (read-only viewer first; raise/assign/respond writes are a
-  // separate slice).
+  // B2 support (viewer, admin writes, then the buyer conversation). Both rows
+  // carry a non-null tenant_id, so the extension can filter them directly.
   'SupportTicket',
+  'SupportMessage',
   // Phase 2 notifications (P9).
   'Notification',
   'NotificationPreference',

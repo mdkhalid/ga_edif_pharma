@@ -1,5 +1,6 @@
 import type { OffsetPaginated } from './common';
 import type {
+  SupportAuthorType,
   SupportTicketCategory,
   SupportTicketPriority,
   SupportTicketStatus,
@@ -44,4 +45,39 @@ export interface AssignSupportTicketRequest {
 export interface ChangeSupportTicketStatusRequest {
   readonly status: SupportTicketStatus;
   readonly note?: string;
+}
+
+/** One message in a ticket thread. */
+export interface SupportMessageSummary {
+  readonly id: string;
+  readonly ticketId: string;
+  /** Null for a system message. */
+  readonly authorId: string | null;
+  readonly authorType: SupportAuthorType;
+  readonly body: string;
+  /** Staff-only note; never returned to the buyer. */
+  readonly isInternal: boolean;
+  /** ISO 8601. */
+  readonly createdAt: string;
+}
+
+/** A ticket with its visible messages. */
+export interface SupportThread {
+  readonly ticket: SupportTicketSummary;
+  readonly messages: readonly SupportMessageSummary[];
+}
+
+/** Raises a ticket for the caller's organisation. */
+export interface CreateSupportTicketRequest {
+  readonly subject: string;
+  readonly category?: SupportTicketCategory;
+  readonly priority?: SupportTicketPriority;
+  readonly orderId?: string;
+  readonly description?: string;
+}
+
+/** Adds a message to a thread. `internal` is honoured for staff only. */
+export interface PostSupportMessageRequest {
+  readonly body: string;
+  readonly internal?: boolean;
 }

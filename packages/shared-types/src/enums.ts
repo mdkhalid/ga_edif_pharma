@@ -500,6 +500,14 @@ export const SupportTicketPriority = {
 } as const;
 export type SupportTicketPriority = (typeof SupportTicketPriority)[keyof typeof SupportTicketPriority];
 
+/** Who wrote a support message. `SYSTEM` is reserved for automated notices. */
+export const SupportAuthorType = {
+  CUSTOMER: 'CUSTOMER',
+  STAFF: 'STAFF',
+  SYSTEM: 'SYSTEM',
+} as const;
+export type SupportAuthorType = (typeof SupportAuthorType)[keyof typeof SupportAuthorType];
+
 export const SupportTicketCategory = {
   ORDER: 'ORDER',
   PAYMENT: 'PAYMENT',
