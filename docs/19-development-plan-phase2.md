@@ -26,7 +26,7 @@
 > round-off assertion), all fixed; `test:all` was **539/539 across 39 suites** and
 > the coverage gate passed there.
 >
-> **CI: 🔴 — run 94 at head `d5a1296` had *Tests + coverage* ✅, *Lint ·
+> **CI: 🔴 — run 96 at head `122c753` had *Tests + coverage* ✅, *Lint ·
 > Typecheck · Boundaries* ✅, *Security scans* ✅ and *Build* ✅.** The only red
 > job is *Mobile auth (live API)* — A4, pre-existing since run 36 and blocked on
 > an authenticated log artifact. A9 (dependency audit) and A10 (container scan)
@@ -57,7 +57,8 @@
   `ORDER_CANCEL` or `ORDER_APPROVE`, an optional reason is recorded, and the
   history refreshes on success. UI-only: no schema, endpoint or contract change
   (still 87 paths / 44 schemas). Verified locally: admin typecheck ✅, lint ✅,
-  `next build` ✅ — 31 routes, `git diff --check` clean. **Not verified:** no
+  `next build` ✅ — 31 routes, `git diff --check` clean. CI run 96 at the docs
+  head `122c753` was green on the four affected jobs. **Not verified:** no
   browser render or live API. The Phase 1 buyer approval queue and catalogue
   CRUD UI remain open.
 
@@ -1098,7 +1099,8 @@ this order:
    job left is *Mobile auth (live API)* (A4) — see `docs/20`. Run 88 at the
    invite/role docs head `8d29e23`, the support-write docs head `e732201` (run
    90), the logistics-write docs head `56e17ab` (run 92), the returns docs head
-   `d5a1296` (run 94) and the order-UI head `699dc1a` repeated that shape.
+   `d5a1296` (run 94) and the order-UI docs head `122c753` (run 96) repeated
+   that shape.
 2. **Next unblocked feature work: the next audited write slice.** The users/roles
    write surface is complete (deactivate/reactivate, capability grants, invite,
    role assignment), support assignment/status (`c59e79d`), logistics
