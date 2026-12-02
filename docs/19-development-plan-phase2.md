@@ -10,7 +10,8 @@
 > logistics and support viewers, the users/roles write surface — deactivate,
 > reactivate, invite and role assignment — plus support assignment/status,
 > logistics create/dispatch/status, returns approve/reject, manual order status
-> transitions and reports CSV export (2026-12-02). A12 is closed too.
+> transitions, reports CSV export and catalogue CSV import (2026-12-02). A12 is
+> closed too.
 > **Resume at the remaining audited write halves, not at the blocked Scope A
 > gates — see [Resume point](#resume-point).**
 >
@@ -47,6 +48,25 @@
 > against, and it is pure/testable with zero infrastructure.
 
 ## Where we are (session log)
+
+- **2026-12-02 — Catalogue: CSV bulk import.** Code commit `b802a1e`; this docs
+  update follows. `POST /catalog/products/import` (`catalog:import`) takes CSV
+  text plus an optional `dryRun`. A pure parser handles quoted cells, doubled
+  quotes, CRLF and a BOM; required columns are `name, schedule, price`, with
+  strength/pack/hsn/gst/composition/salt aliases optional. Every error is
+  collected with its physical line number, duplicates within the file are
+  rejected, and the file is capped at **500 rows**. The dry run and the apply
+  share the parser, so the preview cannot disagree with the write; an apply with
+  any error writes nothing. A valid apply creates every row in one transaction
+  and records one audited `catalog.product.imported` event with the count.
+  Added `importProducts()` to the typed client and an admin Import CSV panel
+  (file or paste, template, dry run, apply, error table). Contract **89 paths /
+  45 schemas**. Verified locally: backend typecheck ✅, unit **576/576** (12
+  new), lint ✅ (21-warning baseline), boundaries ✅ (249 files), api-client
+  **107/107** (1 new), admin typecheck/lint/build ✅ — 31 routes,
+  `git diff --check` clean. **Not verified:** no browser render or live API; XLSX
+  is not accepted, CSV only. The parser's case-insensitive-header bug was found
+  by its own tests before commit.
 
 - **2026-12-02 — Reports: CSV export.** Code commit `f4b86c3`; this docs update
   follows. `report:export` had a capability and no consumer. `GET
@@ -1114,8 +1134,9 @@ this order:
    job left is *Mobile auth (live API)* (A4) — see `docs/20`. Run 88 at the
    invite/role docs head `8d29e23`, the support-write docs head `e732201` (run
    90), the logistics-write docs head `56e17ab` (run 92), the returns docs head
-   `d5a1296` (run 94), the order-UI docs head `122c753` (run 96) and the reports
-   export docs head `7763fac` (run 98) repeated that shape.
+   `d5a1296` (run 94), the order-UI docs head `122c753` (run 96), the reports
+   export docs head `7763fac` (run 98) and the catalogue-import head `b802a1e`
+   repeated that shape.
 2. **Next unblocked feature work: the next audited write slice.** The users/roles
    write surface is complete (deactivate/reactivate, capability grants, invite,
    role assignment), support assignment/status (`c59e79d`), logistics
@@ -1144,10 +1165,10 @@ B2 admin read screen now exists**. The users/roles write surface followed the
 same day: deactivate/reactivate and role capability grant/revoke (`fdb354e`),
 then invite and role assignment (`9219f99`), then support assignment/status
 (`c59e79d`), logistics create/dispatch/status (`59c188d`), returns
-approve/reject (`9ede883`), the admin order-transition UI (`699dc1a`) and reports
-CSV export (`f4b86c3`). The remaining B2 work is returns receive/credit, plus the
-buyer-facing support surface and order-status propagation. A9 (dependency audit)
-and A10 (container scan)
+approve/reject (`9ede883`), the admin order-transition UI (`699dc1a`), reports
+CSV export (`f4b86c3`) and catalogue CSV import (`b802a1e`). The remaining B2
+work is returns receive/credit, plus the buyer-facing support surface and
+order-status propagation. A9 (dependency audit) and A10 (container scan)
 are closed; the only remaining red CI job is A4, which needs an authenticated
 log artifact this environment does not have.
 

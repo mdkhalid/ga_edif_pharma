@@ -16,9 +16,11 @@
 > (`9219f99`), support assignment/status (`c59e79d`), logistics
 > create/dispatch/status (`59c188d`) and returns approve/reject (`9ede883`), and
 > the admin order detail now performs the existing manual status transitions
-> (`699dc1a`, UI-only), and reports have a CSV export behind `report:export`
-> (`f4b86c3`). The api-client now has **106 tests** and backend unit tests
-> **564/564**; the contract is **88 paths / 44 schemas**. The jobs slice adds
+> (`699dc1a`, UI-only), reports have a CSV export behind `report:export`
+> (`f4b86c3`), and the catalogue has CSV bulk import with a dry run behind
+> `catalog:import` (`b802a1e`). The api-client now has **107 tests** and backend
+> unit tests **576/576**; the contract is **89 paths / 45 schemas**. The jobs
+> slice adds
 > `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
 > the returns, logistics and support slices add the `return_request`, `shipment`
 > and `support_ticket` tables — existing databases need `migrate deploy`. `test:all` was **568/568 across 49 suites** in the
@@ -560,6 +562,24 @@ same bounded database query, not a row scan into Node. Not performed here:
 browser render, live API or a real spreadsheet open. CI run 98 at the docs head
 `7763fac` had *Tests + coverage*, *Lint · Typecheck · Boundaries*, *Security
 scans* and *Build* ✅; only *Mobile auth* stayed red.
+
+### 2026-12-02 — Catalogue CSV import (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **576/576**, incl. 12 new parser/service cases |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; 249 files |
+| Contract | `npm run openapi:generate`, `npm run generate --workspace=@medichain/api-client` | **89 paths / 45 schemas** |
+| Api-client | `npm run build`, `typecheck`, `test --workspace=@medichain/api-client` | **107/107** incl. 1 import case |
+| Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 31 routes |
+| Diff hygiene | `git diff --check` | clean |
+
+No schema change. The file is capped at 500 rows and an apply is all-or-nothing,
+so a request cannot become an unbounded write or a partial catalogue. Not
+performed here: browser render or live API; XLSX is not accepted. The head is
+`b802a1e`.
 
 ---
 

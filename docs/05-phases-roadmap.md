@@ -217,7 +217,7 @@ exist and are capability-gated, not that a screen consumes them yet.
 | Module | Deliverable | Status |
 |---|---|---|
 | Onboarding & KYC | Application wizard, document upload, reviewer queue, approval → org + user creation | **Partial** — submit → PENDING, reviewer queue, approve/reject **and org + user creation on approval** landed. Wizard and document upload open |
-| Catalogue | Product master, composition, pack, images, categories, bulk Excel import | **Partial** — create/browse/detail/update landed. Images, categories and bulk import open |
+| Catalogue | Product master, composition, pack, images, categories, bulk Excel import | **Partial** — create/browse/detail/update and **CSV bulk import with dry run** landed (`b802a1e`). Images, categories and XLSX remain open |
 | Salt Engine | Salt master + aliases, composition links, **canonical composition key**, exact and combination search | **Landed** — canonical key (pure, unit-tested), AND combination search with the `exact` flag, and **typo tolerance** via `pg_trgm` |
 | Search | Postgres FTS + `pg_trgm` adapter behind `SearchPort`, autocomplete, filters | **Partial** — `pg_trgm` typo tolerance landed (the 500-row ceiling no longer hides misspellings). FTS, autocomplete and filters open |
 | Cart | Server-side cart, live price/availability, quick order pad, CSV indent upload | **Partial** — backend cart landed. Screen, quick order pad, CSV indent upload open |
