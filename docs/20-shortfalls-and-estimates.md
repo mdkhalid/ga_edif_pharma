@@ -1,6 +1,6 @@
 # 20 — Shortfalls, Estimates and Future Work
 
-> **Last updated:** 2026-12-02 · **Branch:** `main` (check `git log -1`; A1, A2, A11 and A12 closed; B2 payments `206eb9d`, audit trail `6596f38`, users/roles `ad1eb25`, reports `1842a43`, jobs `c720217`, pricing `d18a84b`, returns `38288f2`, logistics `6472ac6`, support `422c3f2` and the first users/roles write slice `fdb354e` landed) ·
+> **Last updated:** 2026-12-02 · **Branch:** `main` (check `git log -1`; A1, A2, A9, A11 and A12 closed; B2 payments `206eb9d`, audit trail `6596f38`, users/roles `ad1eb25`, reports `1842a43`, jobs `c720217`, pricing `d18a84b`, returns `38288f2`, logistics `6472ac6`, support `422c3f2`, the first users/roles write slice `fdb354e` and the A9 dependency upgrade `54f7570` landed) ·
 > **Purpose:** the honest backlog for work that is *not done yet*. This file
 > records gaps found during the 2026-11-25 pass, rough estimates, blockers, and
 > the order I recommend taking them in.
@@ -29,7 +29,7 @@ from scratch every session.
 cycles and waiting on external access. The range grew on 2026-11-25 after CI run
 57 exposed two more red gates (A9, A10), and again on 2026-11-26 when the P6
 payments claim was found to be false (A11) and an unaudited Swagger DTO class of
-defect was recorded (A12). A1, A2, A11 and A12 are closed. Blockers are called out per row;
+defect was recorded (A12). A1, A2, A9, A11 and A12 are closed. Blockers are called out per row;
 a blocked item does not consume effort until unblocked.
 
 | ID | Item | Current state | Why it matters | Estimate | Blocked by | Status |
@@ -42,16 +42,16 @@ a blocked item does not consume effort until unblocked.
 | **A6** | Saga orchestration, one real flow | Listed in `docs/11-design-patterns-and-solid.md` as used; no saga exists | Needed when a multi-step Phase 3 flow (payment + stock + fulfilment) must compensate on failure | 1–2 d | A concrete flow to orchestrate — do not build it speculatively | [ ] |
 | **A7** | Circuit breaker + bulkhead for outbound transports | Email, SMS and push have transports and best-effort/strict paths, but no breaker or resource isolation | Useful only once real providers are reachable; without them this is complexity with no consumer | 1–2 d | A real SMTP/SMS/push provider and defined failure budgets | [ ] |
 | **A8** | Anti-corruption layer for gateway payloads | Raw gateway responses are not translated behind a domain-shaped port | Needed before Razorpay/SMSG91 payload shapes leak into domain code | 1–2 d | A concrete gateway integration to wrap | [ ] |
-| **A9** | Clear the dependency-audit gate | Run 57's *Dependency audit* failed; `npm run check:audit` reports **23 blocking advisories** (Next 16 RCE/SSRF group, node-forge ×8, sharp, zod, grpc-js, shell-quote, source-map-js, systeminformation, proxy-addr, body-parser, decode-uri-component) beyond the three accepted `multer` entries | No completion claim is trustworthy while the gate is red. The last dependency change was months ago, so these are newly published advisories, not this session's code | 1–3 d | Registry access for version bumps; NO `npm install` inside the sandbox — its cleanup is unreliable | [ ] |
+| **A9** | Clear the dependency-audit gate | **Closed 2026-12-02 (`54f7570`)**: `next` 16.3.5 → **16.4.6** (website, admin) and `zod` 3.24.1 → **4.6.7** (all four workspaces; the four call sites compile unchanged). `npm audit fix` lifted the transitive highs within their declared ranges: `@grpc/grpc-js` 1.14.7, `body-parser` 2.4.0, `cross-spawn` 8.0.0, `multer` 2.5.0, `node-forge` 1.4.4, `proxy-addr` 2.0.8, `sharp` 0.35.6, `shell-quote` 1.12.0, `source-map-js` 1.3.0, `systeminformation` 5.33.31, `ws` 8.23.1. `npm run check:audit` reports **0 high/critical**; the three accepted `multer` entries were stale and removed. **20 low/moderate** advisories remain below the gate (expo/minimatch, nestjs-swagger `js-yaml`, nodemailer) and need `--force` breaking upgrades or upstream patches. Verified: backend 525/525, api-client 95/95, typecheck/lint all workspaces, backend + website + admin builds on Next 16.4.6, boundaries, `expo config`. **Not verified:** a CI run with the new lockfile | No completion claim is trustworthy while the gate is red. The last dependency change was months ago, so these were newly published advisories, not this session's code | 1–3 d | — | [x] — same session (`54f7570`) |
 | **A10** | Clear the container-scan gate | Run 57's *Container scan (Trivy)* failed at *Build*, while *Build backend image* itself passed | Same shape as A9: likely newly published base-image CVEs, not a Dockerfile change from this session | 0.5–2 d | Trivy binary or CI job log to see which image/package is flagged; not installed locally | [ ] |
 | **A11** | Re-open the P6 Payments "done" claim | Closed 2026-11-27 (`926b287`): `Payment`/`PaymentEvent` models + hand-written migration, tenant-scoping registration, repository port + Prisma adapter, mock gateway adapter, `PaymentService` (order-priced intent, replay by key, signed webhooks, refund), controller with five routes (`/payments/intents`, `/payments`, `/payments/{id}`, `/payments/{id}/refund`, `/payments/webhooks`), typed `createPaymentsApi`, shared response shapes. Duplicate webhooks are rejected by a unique `gateway_event_id` index inside the same transaction that appends the ledger row; invalid signatures → 400, no DB read. Contract 65 paths / 32 schemas; backend unit 472/472, api-client 76/76; typecheck/lint/build/boundaries green. **Not verified:** no DB-backed suite (Docker daemon unavailable), so the unique-index behaviour is asserted at the service seam only. The admin screen landed 2026-11-30 (`206eb9d`); the DB-backed webhook suite and a live-HTTP exercise remain owed | Payments is a money path — a false "done" is worse than a known gap | 2–4 d to implement end to end; 0.25 d to reconcile the docs if deferred | None for the code, but DB-backed tests need a running Postgres (Docker daemon unavailable here) | [x] — ~1 d actual (`926b287`) |
 | **A12** | Audit Swagger DTOs for untyped optional fields | Closed 2026-11-27: audited all 13 backend DTO files and the whole committed OpenAPI document. No further untyped optional fields: every union/array field already carries an explicit `type`/`nullable`/`enum` (or reflects to a usable array type), and no object or array schema lacks a shape. Two contract tests in `packages/api-client/test/contract.spec.ts` now scan the document and the generated client; both were verified to fail when the defect is reintroduced. api-client 63/63 tests, typecheck ✅ | The same defect makes a typed client unable to send a value, and looks like a client bug rather than an API description bug | 0.5–1 d | — | [x] — ~0.5 d actual (`b7aeedc`) |
 
-**Recommended order:** A1 → A2 → A12 → A11 (done) → **A4/A9/A10** (the three red
-CI gates; unblock first, since they gate every "green" claim) → A3 → A5 → A6–A8
-only when their consumers exist. Everything remaining in Scope A is blocked by
-access, tooling or a missing consumer — do not re-estimate those as local code
-work. The next unblocked *feature* work is B2's admin modules (payments first).
+**Recommended order:** A1 → A2 → A12 → A11 → A9 (all done) → **A4/A10** (the two
+red CI gates that remain; unblock first, since they gate every "green" claim) →
+A3 → A5 → A6–A8 only when their consumers exist. Everything remaining in Scope A
+is blocked by access, tooling or a missing consumer — do not re-estimate those
+as local code work.
 
 **CI at the 2026-11-30 handoff:** run 68 (the handoff docs commit) had *Tests + coverage*
 ✅ and *Security scans* ❌ (dependency audit — 23 blocking advisories confirmed

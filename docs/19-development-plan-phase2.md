@@ -25,14 +25,14 @@
 >
 > **CI: 🔴 — run 84 at the users/roles write docs head `8194563` had *Tests +
 > coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; *Security scans*, *Mobile
-> auth (live API)* and *Build* ❌.** Build also failed at run 69, before this
-> slice, so its cause is not the new code; it has not been diagnosed here. The
-> persistent red steps are *Mobile auth flow* (pre-existing since run 36, needs
-> an authenticated log artifact), *Dependency audit* (23 advisories locally)
-> and *Container scan (Trivy)* — A4/A9/A10 in
-> [20-shortfalls-and-estimates.md](20-shortfalls-and-estimates.md). No dependency
-> or Dockerfile changed in the 2026-11-30/12-01/12-02 passes. Do not inherit
-> green from a document; check the newest run.
+> auth (live API)* and *Build* ❌.** *Security scans* failed on the dependency
+> audit, which **A9 fixed after that run** (`54f7570`: 0 high/critical locally);
+> the next run should clear it. Build also failed at run 69, before this slice,
+> so its cause is not the new code; it has not been diagnosed here. The
+> remaining red steps are *Mobile auth flow* (pre-existing since run 36, needs an
+> authenticated log artifact) and *Container scan (Trivy)* — A4/A10 in
+> [20-shortfalls-and-estimates.md](20-shortfalls-and-estimates.md). Do not
+> inherit green from a document; check the newest run.
 >
 > Working plan for Phase 2. Phase 1 backend is landed and verified; the remaining
 > Phase 1 UI (website storefront, onboarding wizard/upload, mobile) is tracked in
@@ -48,6 +48,21 @@
 > against, and it is pure/testable with zero infrastructure.
 
 ## Where we are (session log)
+
+- **2026-12-02 — A9: dependency-audit gate cleared.** Code commit `54f7570`;
+  this docs update follows. Upgraded `next` 16.3.5 → **16.4.6** (website, admin)
+  and `zod` 3.24.1 → **4.6.7** (backend, website, admin, mobile). The four zod
+  call sites compile unchanged; `@expo/cli` still resolves under the forced 4.x.
+  `npm audit fix` lifted the transitive highs within declared ranges
+  (`@grpc/grpc-js`, `body-parser`, `cross-spawn`, `multer`, `node-forge`,
+  `proxy-addr`, `sharp`, `shell-quote`, `source-map-js`, `systeminformation`,
+  `ws`). `check:audit` now reports **0 high/critical**; the three accepted
+  `multer` entries were stale and removed. 20 low/moderate advisories remain
+  below the gate. Verified: backend unit **525/525**, api-client **95/95**,
+  typecheck + lint for every workspace, backend/website/admin builds on Next
+  16.4.6, boundaries (239 files), `expo config`. **Not verified:** a CI run with
+  the new lockfile. Note the shell's `NODE_ENV=production` makes npm omit dev
+  dependencies — use `npm install --include=dev` or the dev types disappear.
 
 - **2026-12-02 — B2 users/roles: account status and capability writes.** Code
   commit `fdb354e`; this docs update follows. No migration: it writes the
@@ -990,8 +1005,9 @@ this order:
    Run 79 at the returns head `ec7e553` had *Tests + coverage* ✅ and
    *Lint · Typecheck · Boundaries* ✅; *Security scans*, *Mobile auth* and
    *Build* ❌ (Build also failed at the pre-slice runs). Runs 82 and 84 repeated
-   exactly that shape — the two jobs these slices can affect are ✅, the three
-   blocked gates ❌. A4/A9/A10 remain red/blocked — see `docs/20`.
+   exactly that shape — the two jobs these slices can affect are ✅, the blocked
+   gates ❌. A9 was fixed after run 84 (`54f7570`); A4/A10 remain red/blocked —
+   see `docs/20`.
 2. **Next unblocked feature work: the next audited write slice.** The first
    users/roles write slice landed 2026-12-02 (`fdb354e`): account
    deactivate/reactivate and role capability grant/revoke. What remains there is
@@ -999,10 +1015,9 @@ this order:
    flow before code. The other B2 modules (returns, logistics, support) still
    lack their audited write halves; each needs a deliberate design first.
 3. **Do not re-estimate blocked work as local code.** A4 needs authenticated CI
-   logs, A9 registry access for version bumps, A10 a Trivy binary/job log,
-   A3 a Playwright runner with a seeded DB and staff fixture, A5 a device, and
-   A6–A8 a concrete consumer. The DB-backed payment/audit suites need Docker,
-   which was unavailable in this pass.
+   logs, A10 a Trivy binary/job log, A3 a Playwright runner with a seeded DB and
+   staff fixture, A5 a device, and A6–A8 a concrete consumer. The DB-backed
+   payment/audit suites need Docker, which was unavailable in this pass.
 4. **After any slice**, update `docs/19` (session log + this section), `docs/20`
    (B2 row + header), `docs/00` (header, §4, §10 handoff) and the root README
    (§5), then commit code and docs separately, push, and check the run.
@@ -1018,9 +1033,9 @@ added read-only logistics (`6472ac6`) and support (`422c3f2`) viewers, so **ever
 B2 admin read screen now exists**. The first write slice followed the same day:
 account deactivate/reactivate and role capability grant/revoke (`fdb354e`). The
 remaining B2 work is the other modules' audited write halves, plus invite/create
-and role assignment in users/roles.
-The next unblocked Scope A gates (A4/A9/A10) need access or tooling this
-environment does not have.
+and role assignment in users/roles. A9 (the dependency audit) is closed; the
+remaining Scope A gates (A4/A10) need access or tooling this environment does
+not have.
 
 P11's screens are `/schemes`, `/notifications/templates`, `/price-lists`,
 `/stock`, `/credit`, `/invoices`, plus `/prescriptions` (2026-11-26),
@@ -1037,9 +1052,9 @@ audit slices are the templates to follow, in increasing order of completeness.
 
 P12's remaining push, barcode scan and prescription upload are **blocked** on
 native modules that are not installed here. Scope A's remaining gates are also
-blocked: A4 needs authenticated CI logs, A9 registry access for version bumps,
-A10 a Trivy binary or job log, A3 a Playwright runner plus a seeded database and
-staff fixture, A5 a device, and A6–A8 a concrete consumer. Do not re-estimate
+blocked: A4 needs authenticated CI logs, A10 a Trivy binary or job log, A3 a
+Playwright runner plus a seeded database and staff fixture, A5 a device, and
+A6–A8 a concrete consumer. Do not re-estimate
 those as local code work without unblocking them. P11's screens have not been rendered in a
 browser in this environment: every claim above rests on typecheck, lint and
 `next build`, not on a live render against seeded data. The PDF route has not

@@ -30,15 +30,17 @@
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
 > **CI:** 🔴 **run 84 at head `8194563`** — *Tests + coverage* ✅ and
-> *Lint · Typecheck · Boundaries* ✅; *Security scans* ❌ (known A9 advisories),
-> *Mobile auth (live API)* ❌ (A4) and *Build* ❌ (Build also failed at the
-> pre-slice run 69; not diagnosed here). Runs 82 and 83 repeated the same shape;
-> run 81 (the logistics code head) was cancelled by the support push.
+> *Lint · Typecheck · Boundaries* ✅; *Security scans* ❌ (the dependency audit,
+> which **A9 fixed after this run** in `54f7570`), *Mobile auth (live API)* ❌
+> (A4) and *Build* ❌ (Build also failed at the pre-slice run 69; not diagnosed
+> here). Runs 82 and 83 repeated the same shape; run 81 (the logistics code head)
+> was cancelled by the support push.
 > **Do not inherit green from any file — check the newest run.**
 > Historically red gates: *Mobile auth (live API)* at *Mobile auth flow*
 > (pre-existing since run 36), *Security scans* at *Dependency audit* (23 blocking
-> advisories locally, beyond the three accepted `multer` entries), and *Build* at
-> *Container scan (Trivy)*. Trivy is not installed locally. Runs 57–66 were red.
+> advisories at its worst; **cleared by A9 in `54f7570`**, now 0 high/critical),
+> and *Build* at *Container scan (Trivy)*. Trivy is not installed locally. Runs
+> 57–66 were red.
 
 **What the 2026-09-30 pass changed, in one line:** the two claims this file and
 `19-development-plan-phase2.md` had carried for three sessions — that the scheme and
@@ -421,6 +423,26 @@ rows. Not performed here: browser render, live API call, DB-backed suite, or a
 concurrency run on deactivate-vs-reactivate. CI run 84 at the docs head
 `8194563` had *Tests + coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; the
 three known gates stayed red. Invite/create and role assignment remain owed.
+
+### 2026-12-02 — A9 dependency audit cleared (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Dependency audit | `npm run check:audit` | **pass — 0 high/critical** (20 low/moderate remain, below the gate) |
+| Audit fixes | `npm install --include=dev`, `npm audit fix` | next 16.4.6, zod 4.6.7, and the transitive highs lifted |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **525/525** |
+| Api-client tests | `npm test --workspace=@medichain/api-client` | **95/95** |
+| Typecheck | backend, website, admin, mobile | pass |
+| Lint | backend, website, admin, mobile | pass (21-warning backend baseline) |
+| Builds | backend, website, admin (Next 16.4.6) | pass — 17 and 31 routes |
+| Boundaries | `npm run check:module-boundaries` | pass — 239 files |
+| Expo config | `npx expo config --type public` | resolves under forced zod 4 |
+
+No migration and no source change was needed beyond dependency versions and
+removing the stale `multer` allow-list entries. Not verified: a CI run with the
+new lockfile. **Environment note:** this shell has `NODE_ENV=production`, so
+`npm install` omits dev dependencies and `@types/express` disappears; use
+`npm install --include=dev` before typechecking.
 
 ---
 
@@ -815,8 +837,9 @@ in this file.
    point*, then [the backlog](20-shortfalls-and-estimates.md). Those two files
    carry the next task; this file records what has already been verified.
 2. **Do not start with a red CI gate.** A4 needs an authenticated GitHub log
-   artifact, A9 registry access for version bumps, A10 a Trivy binary or job log.
-   They are blocked by access/tooling, not by local code.
+   artifact and A10 a Trivy binary or job log. They are blocked by
+   access/tooling, not by local code. (A9, the dependency audit, is closed —
+   see the 2026-12-02 verification above.)
 3. **Recommended next task:** not the Scope A gates. Every B2 admin read screen
    now exists, and account deactivate/reactivate and role capability grants are
    writable (`fdb354e`). The next write work is invite/create and role assignment
