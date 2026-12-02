@@ -96,6 +96,7 @@ describe('ReturnQueryService', () => {
     expect(Object.getOwnPropertyNames(Object.getPrototypeOf(service))).toEqual([
       'constructor',
       'list',
+      'getById',
     ]);
   });
 });

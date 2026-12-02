@@ -1,12 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, createReturnsApi } from '@medichain/api-client';
 import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
-import type { ReturnStatus } from '@medichain/shared-types';
+import {
+  Capability,
+  type ReturnRequestSummary,
+  type ReturnStatus,
+} from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
+import { usePermission } from '@/features/auth/use-permission';
 
 const STATUS_TONE: Record<string, string> = {
   REQUESTED: 'bg-amber-50 text-amber-700 ring-amber-600/20',
@@ -30,18 +35,29 @@ function formatDate(value: string | null): string {
   return value === null ? '—' : new Date(value).toLocaleString();
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : 'The action failed. Try again.';
+}
+
 /**
- * Read-only return-request viewer (B2).
+ * Return-request queue with approve/reject decisions (B2).
  *
- * Approving, receiving and crediting a return change stock and money, so they
- * are an audited write slice and are not offered here. The API is the authority
- * on `return:read`; this screen only avoids a call that would 403.
+ * Receiving the goods and crediting the buyer are not offered: they change stock
+ * and money and need a line-level return model. The server enforces
+ * `return:approve`; this screen only decides a request that is still open.
  */
 export function ReturnsScreen() {
+  const { can } = usePermission();
+  const queryClient = useQueryClient();
+  const canDecide = can(Capability.RETURN_APPROVE);
+
   const [status, setStatus] = useState<'ALL' | ReturnStatus>('ALL');
   const [organisationId, setOrganisationId] = useState('');
   const [reason, setReason] = useState('');
   const [page, setPage] = useState(1);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
   const returns = useQuery({
     queryKey: ['returns', 'list', status, organisationId, reason, page],
@@ -55,6 +71,42 @@ export function ReturnsScreen() {
           pageSize: 25,
         }),
       ),
+  });
+
+  function refresh(): void {
+    void queryClient.invalidateQueries({ queryKey: ['returns'] });
+  }
+
+  const approve = useMutation({
+    mutationFn: (input: { id: string; reason?: string }) =>
+      callAuthed((client) => createReturnsApi(client).approve(input.id, input.reason)),
+    onMutate: (input) => {
+      setBusy(input.id);
+      setActionError(null);
+      setNotice(null);
+    },
+    onSuccess: () => {
+      refresh();
+      setNotice('Return approved.');
+    },
+    onError: (error) => setActionError(errorMessage(error)),
+    onSettled: () => setBusy(null),
+  });
+
+  const reject = useMutation({
+    mutationFn: (input: { id: string; reason: string }) =>
+      callAuthed((client) => createReturnsApi(client).reject(input.id, input.reason)),
+    onMutate: (input) => {
+      setBusy(input.id);
+      setActionError(null);
+      setNotice(null);
+    },
+    onSuccess: () => {
+      refresh();
+      setNotice('Return rejected.');
+    },
+    onError: (error) => setActionError(errorMessage(error)),
+    onSettled: () => setBusy(null),
   });
 
   if (returns.isPending) {
@@ -85,9 +137,28 @@ export function ReturnsScreen() {
         <h1 className="text-2xl font-semibold text-slate-900">Returns</h1>
         <p className="mt-1 text-sm text-slate-500">
           {pageData.meta.total} return request{pageData.meta.total === 1 ? '' : 's'} in this
-          tenant. Read-only: approval, receipt and crediting are not available here.
+          tenant. Approve or reject a pending request; receipt and crediting are not available
+          here.
         </p>
       </div>
+
+      {actionError !== null ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Action failed</CardTitle>
+            <CardDescription>{actionError}</CardDescription>
+          </CardHeader>
+        </Card>
+      ) : null}
+
+      {notice !== null ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Done</CardTitle>
+            <CardDescription>{notice}</CardDescription>
+          </CardHeader>
+        </Card>
+      ) : null}
 
       <form
         className="flex flex-wrap items-end gap-4"
@@ -143,7 +214,7 @@ export function ReturnsScreen() {
             maxLength={64}
             defaultValue={reason}
             placeholder="e.g. DAMAGED"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+            className="h-10 w-56 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
           />
         </div>
         <Button size="sm" type="submit">
@@ -170,6 +241,7 @@ export function ReturnsScreen() {
                   <th className="p-3">Organisation</th>
                   <th className="p-3">Order / invoice</th>
                   <th className="p-3">Decided</th>
+                  <th className="p-3">Decision</th>
                 </tr>
               </thead>
               <tbody>
@@ -201,6 +273,26 @@ export function ReturnsScreen() {
                         <span className="block text-xs">{item.decisionReason}</span>
                       ) : null}
                     </td>
+                    <td className="p-3">
+                      {canDecide && item.status === 'REQUESTED' ? (
+                        <ReturnDecision
+                          key={item.id}
+                          request={item}
+                          busy={busy === item.id}
+                          onApprove={(decisionReason) =>
+                            approve.mutate({
+                              id: item.id,
+                              ...(decisionReason === '' ? {} : { reason: decisionReason }),
+                            })
+                          }
+                          onReject={(decisionReason) =>
+                            reject.mutate({ id: item.id, reason: decisionReason })
+                          }
+                        />
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -231,6 +323,53 @@ export function ReturnsScreen() {
             Next
           </Button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function ReturnDecision({
+  request,
+  busy,
+  onApprove,
+  onReject,
+}: {
+  request: ReturnRequestSummary;
+  busy: boolean;
+  onApprove: (reason: string) => void;
+  onReject: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState('');
+
+  return (
+    <div className="space-y-1.5">
+      <input
+        aria-label={`Decision reason for ${request.id.slice(0, 8)}`}
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+        maxLength={500}
+        placeholder="reason (required to reject)"
+        className="h-8 w-48 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-xs"
+      />
+      <div className="flex gap-1">
+        <Button
+          size="sm"
+          variant="secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => onApprove(reason.trim())}
+        >
+          Approve
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          type="button"
+          disabled={busy || reason.trim() === ''}
+          onClick={() => onReject(reason.trim())}
+        >
+          Reject
+        </Button>
       </div>
     </div>
   );

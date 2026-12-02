@@ -2,9 +2,27 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import type { ReturnRequestPage, ReturnRequestSummary, ReturnStatus } from '@medichain/shared-types';
 
+import { NotFoundError } from '../../../common/exceptions/domain.exception';
 import { buildOffsetMeta, resolveOffset } from '../../../common/utils/pagination.util';
 import { ExtendedPrismaClient, PRISMA_EXTENDED } from '../../../database/prisma.service';
 import type { ListReturnsQuery } from '../api/dto/return.dto';
+
+/** Shared by the list and the post-write read so the two cannot drift. */
+const RETURN_SUMMARY_SELECT = {
+  id: true,
+  tenantId: true,
+  organisationId: true,
+  orderId: true,
+  invoiceId: true,
+  reason: true,
+  status: true,
+  notes: true,
+  requestedAt: true,
+  decidedAt: true,
+  decidedBy: true,
+  decisionReason: true,
+  createdAt: true,
+} as const;
 
 interface ReturnRow {
   readonly id: string;
@@ -45,26 +63,10 @@ export class ReturnQueryService {
       ...(reason !== '' ? { reason: { contains: reason, mode: 'insensitive' as const } } : {}),
     };
 
-    const select = {
-      id: true,
-      tenantId: true,
-      organisationId: true,
-      orderId: true,
-      invoiceId: true,
-      reason: true,
-      status: true,
-      notes: true,
-      requestedAt: true,
-      decidedAt: true,
-      decidedBy: true,
-      decisionReason: true,
-      createdAt: true,
-    } as const;
-
     const [rows, total] = await Promise.all([
       this.prisma.returnRequest.findMany({
         where,
-        select,
+        select: RETURN_SUMMARY_SELECT,
         orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
         skip: resolved.skip,
         take: resolved.take,
@@ -76,6 +78,17 @@ export class ReturnQueryService {
       data: (rows as unknown as readonly ReturnRow[]).map(toSummary),
       meta: buildOffsetMeta(total, resolved),
     };
+  }
+
+  /** Reads one return request after a write, using the same projection. */
+  async getById(tenantId: string, id: string): Promise<ReturnRequestSummary> {
+    const row = await this.prisma.returnRequest.findFirst({
+      where: { id, tenantId },
+      select: RETURN_SUMMARY_SELECT,
+    });
+
+    if (row === null) throw new NotFoundError('Return request not found.');
+    return toSummary(row as unknown as ReturnRow);
   }
 }
 

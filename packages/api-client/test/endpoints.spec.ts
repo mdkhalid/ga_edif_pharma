@@ -419,6 +419,27 @@ describe('payments', () => {
   });
 });
 
+describe('returns writes', () => {
+  it('POSTs an approval with its optional reason', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 'r-1', status: 'APPROVED' } }));
+    const request = await createReturnsApi(harness.client).approve('r-1', 'within window');
+
+    expect(request).toEqual({ id: 'r-1', status: 'APPROVED' });
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/returns/r-1/approve');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({ reason: 'within window' });
+  });
+
+  it('POSTs a rejection with its reason', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 'r-1', status: 'REJECTED' } }));
+    await createReturnsApi(harness.client).reject('r-1', 'outside window');
+
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/returns/r-1/reject');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({ reason: 'outside window' });
+  });
+});
+
 describe('logistics writes', () => {
   it('POSTs a new shipment and unwraps it', async () => {
     const harness = createHarness(() => jsonResponse({ data: { id: 's-1', status: 'CREATED' } }));

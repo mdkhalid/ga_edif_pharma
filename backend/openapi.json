@@ -3334,6 +3334,84 @@
         ]
       }
     },
+    "/returns/{id}/approve": {
+      "post": {
+        "operationId": "returnsApprove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveReturnDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Approve a pending return request",
+        "tags": [
+          "returns"
+        ]
+      }
+    },
+    "/returns/{id}/reject": {
+      "post": {
+        "operationId": "returnsReject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectReturnDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reject a pending return request with a reason",
+        "tags": [
+          "returns"
+        ]
+      }
+    },
     "/logistics/shipments": {
       "get": {
         "operationId": "shipmentsList",
@@ -4677,6 +4755,27 @@
             "maxLength": 200
           }
         }
+      },
+      "ApproveReturnDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Within the return window"
+          }
+        }
+      },
+      "RejectReturnDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Outside the return window"
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "CreateShipmentDto": {
         "type": "object",

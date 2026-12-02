@@ -28,3 +28,13 @@ export interface ReturnRequestSummary {
 }
 
 export type ReturnRequestPage = OffsetPaginated<ReturnRequestSummary>;
+
+/** Approves a return request, optionally recording a reason. */
+export interface ApproveReturnRequest {
+  readonly reason?: string;
+}
+
+/** Rejects a return request. A reason is required. */
+export interface RejectReturnRequest {
+  readonly reason: string;
+}
