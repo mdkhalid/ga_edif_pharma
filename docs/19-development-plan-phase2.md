@@ -27,7 +27,7 @@
 > round-off assertion), all fixed; `test:all` was **539/539 across 39 suites** and
 > the coverage gate passed there.
 >
-> **CI: 🔴 — run 98 at head `7763fac` had *Tests + coverage* ✅, *Lint ·
+> **CI: 🔴 — run 100 at head `3e4a903` had *Tests + coverage* ✅, *Lint ·
 > Typecheck · Boundaries* ✅, *Security scans* ✅ and *Build* ✅.** The only red
 > job is *Mobile auth (live API)* — A4, pre-existing since run 36 and blocked on
 > an authenticated log artifact. A9 (dependency audit) and A10 (container scan)
@@ -64,7 +64,8 @@
   45 schemas**. Verified locally: backend typecheck ✅, unit **576/576** (12
   new), lint ✅ (21-warning baseline), boundaries ✅ (249 files), api-client
   **107/107** (1 new), admin typecheck/lint/build ✅ — 31 routes,
-  `git diff --check` clean. **Not verified:** no browser render or live API; XLSX
+  `git diff --check` clean. CI run 100 at the docs head `3e4a903` was green on
+  the four affected jobs. **Not verified:** no browser render or live API; XLSX
   is not accepted, CSV only. The parser's case-insensitive-header bug was found
   by its own tests before commit.
 
@@ -1135,8 +1136,8 @@ this order:
    invite/role docs head `8d29e23`, the support-write docs head `e732201` (run
    90), the logistics-write docs head `56e17ab` (run 92), the returns docs head
    `d5a1296` (run 94), the order-UI docs head `122c753` (run 96), the reports
-   export docs head `7763fac` (run 98) and the catalogue-import head `b802a1e`
-   repeated that shape.
+   export docs head `7763fac` (run 98) and the catalogue-import docs head
+   `3e4a903` (run 100) repeated that shape.
 2. **Next unblocked feature work: the next audited write slice.** The users/roles
    write surface is complete (deactivate/reactivate, capability grants, invite,
    role assignment), support assignment/status (`c59e79d`), logistics
