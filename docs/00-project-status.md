@@ -37,9 +37,10 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🔴 **run 100 at head `3e4a903`** — *Tests + coverage* ✅, *Lint ·
-> Typecheck · Boundaries* ✅, *Security scans* ✅ and *Build* ✅; the only red job
-> is *Mobile auth (live API)* (A4, pre-existing since run 36). A9 (dependency
+> **CI:** 🔴 **run 102 at head `b255f6d`** — *Tests + coverage* ✅, *Lint ·
+> Typecheck · Boundaries* ✅, *Security scans* ✅ and *Build* ✅; *Mobile auth
+> (live API)* had not concluded at the last check and has failed every run since
+> 36 (A4). A9 (dependency
 > audit) and A10 (container scan) were cleared by the dependency refresh in
 > `54f7570`.
 > **Do not inherit green from any file — check the newest run.**
@@ -599,10 +600,11 @@ the docs head `3e4a903` had *Tests + coverage*, *Lint · Typecheck · Boundaries
 | Diff hygiene | `git diff --check` | clean |
 
 New migration `20261202020000_support_message_persistence`; it has not been
-applied to a real database here. Internal notes are excluded in the query, and a
-cross-organisation ticket is a 404. Not performed here: browser render, live API
-or DB-backed suite; no notification is sent to the counterparty. The head is
-`561c72d`.
+applied to a real local database, but CI's *Tests + coverage* job applies the
+migrations from scratch against PostgreSQL and passed at run 102. Internal notes
+are excluded in the query, and a cross-organisation ticket is a 404. Not
+performed here: browser render or live API; no notification is sent to the
+counterparty. The docs head is `b255f6d`.
 
 ---
 

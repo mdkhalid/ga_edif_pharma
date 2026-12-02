@@ -27,7 +27,7 @@
 > round-off assertion), all fixed; `test:all` was **539/539 across 39 suites** and
 > the coverage gate passed there.
 >
-> **CI: 🔴 — run 100 at head `3e4a903` had *Tests + coverage* ✅, *Lint ·
+> **CI: 🔴 — run 102 at head `b255f6d` had *Tests + coverage* ✅, *Lint ·
 > Typecheck · Boundaries* ✅, *Security scans* ✅ and *Build* ✅.** The only red
 > job is *Mobile auth (live API)* — A4, pre-existing since run 36 and blocked on
 > an authenticated log artifact. A9 (dependency audit) and A10 (container scan)
@@ -66,8 +66,10 @@
   locally: backend typecheck ✅, unit **586/586** (10 new), lint ✅ (21-warning
   baseline), boundaries ✅ (250 files), api-client **111/111** (4 new), admin
   and website typecheck/lint/build ✅ — 31 and 18 routes, `git diff --check`
-  clean. **Not verified:** no browser render, live API, DB-backed suite or
-  migration applied; no notification is sent to the counterparty.
+  clean. CI run 102 at the docs head `b255f6d` applied the new migration from
+  scratch and was green on *Tests + coverage*, *Lint · Typecheck · Boundaries*,
+  *Security scans* and *Build*. **Not verified:** no browser render or live API;
+  no notification is sent to the counterparty.
 
 - **2026-12-02 — Catalogue: CSV bulk import.** Code commit `b802a1e`; this docs
   update follows. `POST /catalog/products/import` (`catalog:import`) takes CSV
@@ -1157,7 +1159,8 @@ this order:
    90), the logistics-write docs head `56e17ab` (run 92), the returns docs head
    `d5a1296` (run 94), the order-UI docs head `122c753` (run 96), the reports
    export docs head `7763fac` (run 98), the catalogue-import docs head `3e4a903`
-   (run 100) and the support-conversation head `561c72d` repeated that shape.
+   (run 100) and the support-conversation docs head `b255f6d` (run 102) repeated
+   that shape.
 2. **Next unblocked feature work: the next audited write slice.** The users/roles
    write surface is complete (deactivate/reactivate, capability grants, invite,
    role assignment), support assignment/status (`c59e79d`), logistics
