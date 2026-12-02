@@ -27,4 +27,5 @@ export * from './users-roles';
 export * from './reports';
 export * from './jobs';
 export * from './returns';
+export * from './logistics';
 export * from './pricing';

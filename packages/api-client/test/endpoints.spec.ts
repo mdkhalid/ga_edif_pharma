@@ -24,6 +24,7 @@ import {
   createJobsApi,
   createPricingApi,
   createReturnsApi,
+  createLogisticsApi,
   ApiError,
   type MediChainClient,
 } from '../src';
@@ -73,6 +74,11 @@ const pagedRoutes: ReadonlyArray<{
   { name: 'roles.list', path: '/api/v1/roles', list: (c) => createRolesApi(c).list() },
   { name: 'jobs.list', path: '/api/v1/jobs', list: (c) => createJobsApi(c).list() },
   { name: 'returns.list', path: '/api/v1/returns', list: (c) => createReturnsApi(c).list() },
+  {
+    name: 'logistics.list',
+    path: '/api/v1/logistics/shipments',
+    list: (c) => createLogisticsApi(c).list(),
+  },
 ];
 
 describe('paged endpoints', () => {
@@ -191,6 +197,27 @@ describe('paged endpoints', () => {
     expect(url?.searchParams.get('status')).toBe('REQUESTED');
     expect(url?.searchParams.get('organisationId')).toBe('22222222-2222-2222-2222-222222222222');
     expect(url?.searchParams.get('reason')).toBe('DAMAGED');
+    expect(url?.searchParams.get('page')).toBe('2');
+    expect(url?.searchParams.get('pageSize')).toBe('10');
+  });
+
+  it('serialises every shipment filter the viewer offers', async () => {
+    const harness = createHarness(() => jsonResponse(pageBody()));
+    await createLogisticsApi(harness.client).list({
+      status: 'DISPATCHED',
+      organisationId: '22222222-2222-2222-2222-222222222222',
+      orderId: '44444444-4444-4444-4444-444444444444',
+      trackingNumber: 'AWB123',
+      page: 2,
+      pageSize: 10,
+    });
+
+    const url = harness.requests[0]?.url;
+    expect(url?.pathname).toBe('/api/v1/logistics/shipments');
+    expect(url?.searchParams.get('status')).toBe('DISPATCHED');
+    expect(url?.searchParams.get('organisationId')).toBe('22222222-2222-2222-2222-222222222222');
+    expect(url?.searchParams.get('orderId')).toBe('44444444-4444-4444-4444-444444444444');
+    expect(url?.searchParams.get('trackingNumber')).toBe('AWB123');
     expect(url?.searchParams.get('page')).toBe('2');
     expect(url?.searchParams.get('pageSize')).toBe('10');
   });

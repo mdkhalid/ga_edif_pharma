@@ -434,3 +434,22 @@ export const ReturnStatus = {
   CANCELLED: 'CANCELLED',
 } as const;
 export type ReturnStatus = (typeof ReturnStatus)[keyof typeof ReturnStatus];
+
+/**
+ * Shipment lifecycle (B2 read-only viewer first; dispatch/delivery writes are a
+ * separate slice).
+ *
+ * `CREATED` is a shipment recorded against an order but not yet handed to a
+ * transporter. `DELIVERY_FAILED` is recorded rather than deleting the shipment,
+ * because a failed attempt is the evidence a re-dispatch decision is made on.
+ */
+export const ShipmentStatus = {
+  CREATED: 'CREATED',
+  DISPATCHED: 'DISPATCHED',
+  IN_TRANSIT: 'IN_TRANSIT',
+  OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
+  DELIVERED: 'DELIVERED',
+  DELIVERY_FAILED: 'DELIVERY_FAILED',
+  CANCELLED: 'CANCELLED',
+} as const;
+export type ShipmentStatus = (typeof ShipmentStatus)[keyof typeof ShipmentStatus];

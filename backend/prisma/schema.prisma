@@ -100,6 +100,7 @@ model Tenant {
   invoiceSequences InvoiceSequence[]
   prescriptions Prescription[]
   returnRequests ReturnRequest[]
+  shipments      Shipment[]
   notifications Notification[]
   notificationPreferences NotificationPreference[]
   notificationTemplates NotificationTemplate[]
@@ -160,6 +161,7 @@ model Organisation {
   prescriptions Prescription[]
   payments Payment[]
   returnRequests ReturnRequest[]
+  shipments      Shipment[]
 
   @@unique([tenantId, gstin])
   @@index([tenantId, status])
@@ -800,6 +802,7 @@ model CustomerOrder {
   payments Payment[]
   prescription Prescription? @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
   returnRequests ReturnRequest[]
+  shipments      Shipment[]
   tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
 
@@ -1339,4 +1342,43 @@ model ReturnRequest {
   @@index([tenantId, organisationId])
   @@index([tenantId, requestedAt])
   @@map("return_request")
+}
+
+/// A consignment against an order (Phase 3 scope, surfaced early as a read-only
+/// admin viewer in B2).
+///
+/// Dispatch, tracking updates and proof of delivery are audited writes with
+/// order-status consequences; this slice only reads what those writes leave
+/// behind. Transporter master data and serviceability are Phase 3 and are not
+/// modelled here — a shipment carries the transporter's display name so the
+/// viewer can answer "who has it" without a join.
+model Shipment {
+  id             String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String  @map("tenant_id") @db.Uuid
+  organisationId String  @map("organisation_id") @db.Uuid
+  orderId        String? @map("order_id") @db.Uuid
+
+  shipmentNo      String  @map("shipment_no") @db.VarChar(40)
+  transporterName String? @map("transporter_name") @db.VarChar(200)
+  trackingNumber  String? @map("tracking_number") @db.VarChar(120)
+  status          String  @default("CREATED") @db.VarChar(32)
+
+  failureReason      String?   @map("failure_reason") @db.VarChar(500)
+  expectedDeliveryAt DateTime? @map("expected_delivery_at") @db.Timestamptz(6)
+  dispatchedAt       DateTime? @map("dispatched_at") @db.Timestamptz(6)
+  deliveredAt        DateTime? @map("delivered_at") @db.Timestamptz(6)
+  notes              String?   @db.Text
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  organisation   Organisation   @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  order          CustomerOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, shipmentNo])
+  @@index([tenantId, status])
+  @@index([tenantId, organisationId])
+  @@index([tenantId, createdAt])
+  @@map("shipment")
 }

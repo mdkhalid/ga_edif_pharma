@@ -1296,6 +1296,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/logistics/shipments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List shipments for the current tenant */
+        get: operations["shipmentsList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3590,6 +3607,30 @@ export interface operations {
                 status?: "REQUESTED" | "APPROVED" | "REJECTED" | "RECEIVED" | "CREDITED" | "CANCELLED";
                 organisationId?: string;
                 reason?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    shipmentsList: {
+        parameters: {
+            query?: {
+                status?: "CREATED" | "DISPATCHED" | "IN_TRANSIT" | "OUT_FOR_DELIVERY" | "DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
+                organisationId?: string;
+                orderId?: string;
+                trackingNumber?: string;
                 page?: number;
                 pageSize?: number;
             };

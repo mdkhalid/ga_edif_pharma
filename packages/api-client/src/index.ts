@@ -162,3 +162,8 @@ export {
   type ReturnsApi,
   type ListReturnsOptions,
 } from './endpoints/returns';
+export {
+  createLogisticsApi,
+  type LogisticsApi,
+  type ListShipmentsOptions,
+} from './endpoints/logistics';
