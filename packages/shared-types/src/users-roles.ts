@@ -1,5 +1,5 @@
 import type { OffsetPaginated } from './common';
-import type { UserStatus } from './enums';
+import type { Capability, UserStatus } from './enums';
 
 /**
  * Users and roles as they cross the wire (B2, read-only).
@@ -49,3 +49,14 @@ export interface RoleSummary {
 }
 
 export type RolePage = OffsetPaginated<RoleSummary>;
+
+/**
+ * Adds one capability to a tenant-defined role.
+ *
+ * The capability is a `Capability` value rather than a free string so a typo is
+ * rejected before it reaches the database, where an unknown string would grant
+ * nothing and fail silently.
+ */
+export interface GrantCapabilityRequest {
+  readonly capability: Capability;
+}

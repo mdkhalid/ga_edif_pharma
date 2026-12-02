@@ -13,7 +13,9 @@ import { NotificationsModule } from '../notifications';
 import { AuthController } from './api/auth.controller';
 import { RolesController } from './api/roles.controller';
 import { UsersController } from './api/users.controller';
+import { RoleAdminService } from './application/role-admin.service';
 import { RoleQueryService } from './application/role-query.service';
+import { UserAdminService } from './application/user-admin.service';
 import { UserQueryService } from './application/user-query.service';
 import { AuthService } from './application/services/auth.service';
 import { ContactVerificationService } from './application/services/contact-verification.service';
@@ -86,6 +88,10 @@ import { TokenService } from './application/services/token.service';
     // them over HTTP, so no other module needs to import the query services.
     UserQueryService,
     RoleQueryService,
+    // B2 write slice: account lifecycle and role capability grants. They stay
+    // private like the readers; the controllers are the only entry point.
+    UserAdminService,
+    RoleAdminService,
     PasswordService,
     TokenService,
     RoleResolver,

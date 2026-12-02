@@ -2,9 +2,26 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import type { RolePage, RoleSummary } from '@medichain/shared-types';
 
+import { NotFoundError } from '../../../common/exceptions/domain.exception';
 import { buildOffsetMeta, resolveOffset } from '../../../common/utils/pagination.util';
 import { ExtendedPrismaClient, PRISMA_EXTENDED } from '../../../database/prisma.service';
 import type { ListRolesQuery } from '../api/dto/users-roles.dto';
+
+/**
+ * The role projection the reader may expose, shared by list and post-write read
+ * so the two cannot drift apart.
+ */
+const ROLE_SUMMARY_SELECT = {
+  id: true,
+  tenantId: true,
+  code: true,
+  name: true,
+  description: true,
+  isSystem: true,
+  createdAt: true,
+  capabilities: { select: { capability: true } },
+  _count: { select: { users: true } },
+} as const;
 
 interface RoleRow {
   readonly id: string;
@@ -47,22 +64,10 @@ export class RoleQueryService {
         : {}),
     };
 
-    const select = {
-      id: true,
-      tenantId: true,
-      code: true,
-      name: true,
-      description: true,
-      isSystem: true,
-      createdAt: true,
-      capabilities: { select: { capability: true } },
-      _count: { select: { users: true } },
-    } as const;
-
     const [rows, total] = await Promise.all([
       this.prisma.role.findMany({
         where,
-        select,
+        select: ROLE_SUMMARY_SELECT,
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         skip: resolved.skip,
         take: resolved.take,
@@ -74,6 +79,17 @@ export class RoleQueryService {
       data: (rows as unknown as readonly RoleRow[]).map(toSummary),
       meta: buildOffsetMeta(total, resolved),
     };
+  }
+
+  /** Reads one role after a write, using the same projection as the list. */
+  async getById(tenantId: string, id: string): Promise<RoleSummary> {
+    const row = await this.prisma.role.findFirst({
+      where: { id, tenantId },
+      select: ROLE_SUMMARY_SELECT,
+    });
+
+    if (row === null) throw new NotFoundError('Role not found.');
+    return toSummary(row as unknown as RoleRow);
   }
 }
 

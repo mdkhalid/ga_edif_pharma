@@ -419,6 +419,46 @@ describe('payments', () => {
   });
 });
 
+describe('users and roles writes', () => {
+  it('POSTs a deactivation and unwraps the updated user', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 'u-1', status: 'DEACTIVATED' } }));
+    const user = await createUsersApi(harness.client).deactivate('u-1');
+
+    expect(user).toEqual({ id: 'u-1', status: 'DEACTIVATED' });
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/users/u-1/deactivate');
+  });
+
+  it('POSTs a reactivation and unwraps the updated user', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 'u-1', status: 'ACTIVE' } }));
+    const user = await createUsersApi(harness.client).reactivate('u-1');
+
+    expect(user).toEqual({ id: 'u-1', status: 'ACTIVE' });
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/users/u-1/reactivate');
+  });
+
+  it('POSTs a capability grant with the capability in the body', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 'r-1', capabilities: ['report:read'] } }));
+    const role = await createRolesApi(harness.client).grantCapability('r-1', 'report:read');
+
+    expect(role).toEqual({ id: 'r-1', capabilities: ['report:read'] });
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/roles/r-1/capabilities');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({ capability: 'report:read' });
+  });
+
+  it('DELETEs a capability, encoding the colon in the path segment', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 'r-1', capabilities: [] } }));
+    await createRolesApi(harness.client).revokeCapability('r-1', 'report:read');
+
+    expect(harness.requests[0]?.method).toBe('DELETE');
+    expect(decodeURIComponent(harness.requests[0]?.url.pathname ?? '')).toBe(
+      '/api/v1/roles/r-1/capabilities/report:read',
+    );
+  });
+});
+
 describe('invoices.downloadPdf', () => {
   const pdfBytes = '%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF';
 

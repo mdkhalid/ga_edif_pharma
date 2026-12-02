@@ -160,6 +160,7 @@ describe('UserQueryService', () => {
     expect(Object.getOwnPropertyNames(Object.getPrototypeOf(service))).toEqual([
       'constructor',
       'list',
+      'getById',
     ]);
   });
 });
@@ -209,6 +210,7 @@ describe('RoleQueryService', () => {
     expect(Object.getOwnPropertyNames(Object.getPrototypeOf(service))).toEqual([
       'constructor',
       'list',
+      'getById',
     ]);
   });
 });

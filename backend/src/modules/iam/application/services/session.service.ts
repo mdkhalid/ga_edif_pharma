@@ -364,6 +364,31 @@ export class SessionService implements SessionAuthority {
     });
   }
 
+  /**
+   * Drops the cached grant for every active session of the given users.
+   *
+   * Called after a role's capabilities change. `RoleResolver` invalidates its
+   * role-keyed cache, but the grant cache holds a *flattened* copy per session,
+   * so without this a revoked capability would survive until its 5-minute TTL.
+   * The next request for each session re-resolves through the (already
+   * invalidated) role cache and sees the new set.
+   */
+  async invalidateGrantsForUsers(userIds: readonly string[]): Promise<number> {
+    if (userIds.length === 0) return 0;
+
+    return requestContext.withoutTenantScope(async () => {
+      const sessions = await this.prisma.session.findMany({
+        where: { userId: { in: [...userIds] }, revokedAt: null },
+        select: { id: true },
+      });
+
+      await Promise.all(
+        sessions.map((entry) => this.cache.invalidate(sessionGrantCacheKey(entry.id))),
+      );
+      return sessions.length;
+    });
+  }
+
   // -------------------------------------------------------------------------
   // Authoritative access check (SessionAuthority)
   // -------------------------------------------------------------------------

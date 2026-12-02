@@ -1,13 +1,14 @@
-import type { RolePage, UserPage, UserStatus } from '@medichain/shared-types';
+import type { Capability, RolePage, RoleSummary, UserPage, UserStatus, UserSummary } from '@medichain/shared-types';
 
-import { unwrapPage, type MediChainClient } from '../client';
+import { unwrap, unwrapPage, type MediChainClient } from '../client';
 
 /**
- * Read-only users/roles directory client (B2).
+ * Users/roles client.
  *
- * There is deliberately no create, update, deactivate or grant method: the API
- * exposes only filtered lists, and the client's surface stays as narrow as the
- * server's. Account and role mutations are a separate, higher-risk slice.
+ * The reads are the B2 viewer. The writes are a narrow, audited slice: change an
+ * account's status (session revocation is server-side) and grant or revoke a
+ * capability on a tenant-defined role (system roles are refused by the server).
+ * There is deliberately no invite or delete method.
  */
 export interface ListUsersOptions {
   /** Case-insensitive substring of name, email or phone. */
@@ -29,10 +30,16 @@ export interface ListRolesOptions {
 
 export interface UsersApi {
   list(options?: ListUsersOptions): Promise<UserPage>;
+  /** Deactivates the account and revokes its sessions server-side. */
+  deactivate(id: string): Promise<UserSummary>;
+  /** Reactivates a deactivated or suspended account. */
+  reactivate(id: string): Promise<UserSummary>;
 }
 
 export interface RolesApi {
   list(options?: ListRolesOptions): Promise<RolePage>;
+  grantCapability(id: string, capability: Capability): Promise<RoleSummary>;
+  revokeCapability(id: string, capability: Capability): Promise<RoleSummary>;
 }
 
 export function createUsersApi(client: MediChainClient): UsersApi {
@@ -40,6 +47,18 @@ export function createUsersApi(client: MediChainClient): UsersApi {
     async list(options = {}) {
       return unwrapPage<UserPage>(
         await client.GET('/users', { params: { query: options } }),
+      );
+    },
+
+    async deactivate(id) {
+      return unwrap<UserSummary>(
+        await client.POST('/users/{id}/deactivate', { params: { path: { id } } }),
+      );
+    },
+
+    async reactivate(id) {
+      return unwrap<UserSummary>(
+        await client.POST('/users/{id}/reactivate', { params: { path: { id } } }),
       );
     },
   };
@@ -50,6 +69,23 @@ export function createRolesApi(client: MediChainClient): RolesApi {
     async list(options = {}) {
       return unwrapPage<RolePage>(
         await client.GET('/roles', { params: { query: options } }),
+      );
+    },
+
+    async grantCapability(id, capability) {
+      return unwrap<RoleSummary>(
+        await client.POST('/roles/{id}/capabilities', {
+          params: { path: { id } },
+          body: { capability },
+        }),
+      );
+    },
+
+    async revokeCapability(id, capability) {
+      return unwrap<RoleSummary>(
+        await client.DELETE('/roles/{id}/capabilities/{capability}', {
+          params: { path: { id, capability } },
+        }),
       );
     },
   };

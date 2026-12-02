@@ -2,9 +2,31 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import type { UserPage, UserStatus, UserSummary } from '@medichain/shared-types';
 
+import { NotFoundError } from '../../../common/exceptions/domain.exception';
 import { buildOffsetMeta, resolveOffset } from '../../../common/utils/pagination.util';
 import { ExtendedPrismaClient, PRISMA_EXTENDED } from '../../../database/prisma.service';
 import type { ListUsersQuery } from '../api/dto/users-roles.dto';
+
+/**
+ * The identity columns the reader may expose.
+ *
+ * Shared by the list and the post-write single read so the two can never drift:
+ * a column added to one and not the other is how a secret would reach the wire
+ * through the write path while the viewer stayed clean.
+ */
+const USER_SUMMARY_SELECT = {
+  id: true,
+  tenantId: true,
+  email: true,
+  phone: true,
+  fullName: true,
+  status: true,
+  organisationId: true,
+  mfaEnabled: true,
+  lastLoginAt: true,
+  createdAt: true,
+  roles: { select: { role: { select: { code: true } } } },
+} as const;
 
 interface UserRow {
   readonly id: string;
@@ -58,24 +80,10 @@ export class UserQueryService {
       ...(query.organisationId !== undefined ? { organisationId: query.organisationId } : {}),
     };
 
-    const select = {
-      id: true,
-      tenantId: true,
-      email: true,
-      phone: true,
-      fullName: true,
-      status: true,
-      organisationId: true,
-      mfaEnabled: true,
-      lastLoginAt: true,
-      createdAt: true,
-      roles: { select: { role: { select: { code: true } } } },
-    } as const;
-
     const [rows, total] = await Promise.all([
       this.prisma.user.findMany({
         where,
-        select,
+        select: USER_SUMMARY_SELECT,
         // Stable tie-breaker: accounts created in the same transaction can share
         // a timestamp, and an unordered tie would repeat rows across pages.
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -89,6 +97,23 @@ export class UserQueryService {
       data: (rows as unknown as readonly UserRow[]).map(toSummary),
       meta: buildOffsetMeta(total, resolved),
     };
+  }
+
+  /**
+   * Reads one user after a write, using the same projection as the list.
+   *
+   * A missing row is a 404 rather than a null: a caller that just updated the
+   * row and cannot read it back has a tenant mismatch or a concurrent delete,
+   * and both deserve an explicit answer.
+   */
+  async getById(tenantId: string, id: string): Promise<UserSummary> {
+    const row = await this.prisma.user.findFirst({
+      where: { id, tenantId },
+      select: USER_SUMMARY_SELECT,
+    });
+
+    if (row === null) throw new NotFoundError('User not found.');
+    return toSummary(row as unknown as UserRow);
   }
 }
 

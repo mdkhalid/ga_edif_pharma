@@ -1005,6 +1005,64 @@
         ]
       }
     },
+    "/users/{id}/deactivate": {
+      "post": {
+        "operationId": "usersDeactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deactivate an account and revoke its sessions",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/{id}/reactivate": {
+      "post": {
+        "operationId": "usersReactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reactivate a deactivated or suspended account",
+        "tags": [
+          "users"
+        ]
+      }
+    },
     "/roles": {
       "get": {
         "operationId": "rolesList",
@@ -1048,6 +1106,82 @@
           }
         ],
         "summary": "List roles in the current tenant",
+        "tags": [
+          "roles"
+        ]
+      }
+    },
+    "/roles/{id}/capabilities": {
+      "post": {
+        "operationId": "rolesGrantCapability",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantCapabilityDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Grant a capability to a role",
+        "tags": [
+          "roles"
+        ]
+      }
+    },
+    "/roles/{id}/capabilities/{capability}": {
+      "delete": {
+        "operationId": "rolesRevokeCapability",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "capability",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke a capability from a role",
         "tags": [
           "roles"
         ]
@@ -3633,6 +3767,18 @@
           "identifier",
           "code",
           "newPassword"
+        ]
+      },
+      "GrantCapabilityDto": {
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string",
+            "example": "report:read"
+          }
+        },
+        "required": [
+          "capability"
         ]
       },
       "SubmitApplicationDto": {
