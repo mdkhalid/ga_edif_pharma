@@ -10,12 +10,12 @@
 > 2026-12-01 it gained a read-only users/roles directory (`ad1eb25`), a
 > no-access guard (`7159845`), a reports summary (`1842a43`), an outbox job
 > viewer (`c720217`), a pricing simulator (`d18a84b`) and a returns viewer
-> (`38288f2`). On 2026-12-02 it gained a read-only logistics viewer (`6472ac6`).
-> The api-client now has **89 tests** and backend unit tests
-> **507/507**; the contract is **73 paths / 34 schemas**. The jobs slice adds
+> (`38288f2`). On 2026-12-02 it gained read-only logistics (`6472ac6`) and support
+> (`422c3f2`) viewers. The api-client now has **91 tests** and backend unit tests
+> **512/512**; the contract is **74 paths / 34 schemas**. The jobs slice adds
 > `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
-> the returns slice adds the `return_request` table and the logistics slice adds
-> `shipment` — existing databases need `migrate deploy`. `test:all` was **568/568 across 49 suites** in the
+> the returns, logistics and support slices add the `return_request`, `shipment`
+> and `support_ticket` tables — existing databases need `migrate deploy`. `test:all` was **568/568 across 49 suites** in the
 > last DB-backed pass (2026-11-27) and has not been re-run since — Docker was
 > unavailable in this pass. No screen added on 2026-11-30 has been rendered in a
 > browser, and no new endpoint has been exercised against a live API.
@@ -58,7 +58,7 @@ than merely written, and what is still open. Where this file and
 |---|---|---|---|
 | **0** | Foundation | **Complete but for the `dev` deploy, which needs credentials** | ~98% |
 | 1 | Core Commerce MVP | **In flight — six of seven exit criteria met and verified against a real database and a real Redis; admin MFA landed end-to-end; remaining work is UI (wizard, admin screens, mobile storefront) plus the throughput run** | ~80% |
-| 2 | Commercial Engine | **In flight — P1–P11 landed (engine, pricing, schemes, stock ledger, credit, payments, invoicing + PDF, prescriptions, outbox relay, notifications and nine admin screens incl. payments, audit trail and logistics), verified against a real database in the 2026-11-27 pass: `test:all` 568/568, coverage gate passed. The 2026-11-30 and 2026-12-01/02 screens are typecheck/lint/build-verified only** | ~90% |
+| 2 | Commercial Engine | **In flight — P1–P11 landed (engine, pricing, schemes, stock ledger, credit, payments, invoicing + PDF, prescriptions, outbox relay, notifications and ten admin screens incl. payments, audit trail, logistics and support), verified against a real database in the 2026-11-27 pass: `test:all` 568/568, coverage gate passed. The 2026-11-30 and 2026-12-01/02 screens are typecheck/lint/build-verified only** | ~90% |
 | 3 | Fulfilment & Finance | Not started | 0% |
 | 4 | Scale & Mobile GA | Not started | 0% |
 | 5 | Intelligence | Not started | 0% |
@@ -380,6 +380,24 @@ Not performed here: browser render, live API call, DB-backed suite, or a
 migration applied to a real database. The logistics head is `6472ac6`; its CI
 run has not been observed here. Run 79 at the previous head had *Tests +
 coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; the known gates stayed red.
+
+### 2026-12-02 — B2 support viewer (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **512/512**, incl. 5 new support cases |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; 236 files |
+| Contract | `npm run openapi:generate`, `npm run generate --workspace=@medichain/api-client` | **74 paths / 34 schemas** |
+| Api-client | `npm run build`, `typecheck`, `test --workspace=@medichain/api-client` | **91/91** incl. two new endpoint cases |
+| Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 31 routes incl. `/support` |
+| Diff hygiene | `git diff --check` | clean |
+
+Not performed here: browser render, live API call, DB-backed suite, or a
+migration applied to a real database. The support head is `422c3f2`; its CI run
+has not been observed here. Every B2 admin read screen now exists; the remaining
+B2 work is the audited write halves.
 
 ---
 
@@ -766,7 +784,7 @@ These are baked into the design and cheap to change now, expensive later:
 
 ## 10. Handoff to the next session (after 2026-12-02)
 
-Everything through the logistics slice is on `main` once its commits are
+Everything through the support slice is on `main` once its commits are
 pushed. Check `git log -1` and the newest CI run before trusting any status line
 in this file.
 
@@ -776,15 +794,14 @@ in this file.
 2. **Do not start with a red CI gate.** A4 needs an authenticated GitHub log
    artifact, A9 registry access for version bumps, A10 a Trivy binary or job log.
    They are blocked by access/tooling, not by local code.
-3. **Recommended next task:** not the Scope A gates. The B2 users/roles,
-   reports, jobs, pricing, returns and logistics viewers are done. Either take
-   the users/roles write sequel (invite/deactivate, grant/revoke — needs an
-   explicit design with audit and session revocation), or build the last empty B2
-   module (support), knowing it needs a model/migration and a read API first.
-   Re-seed any database where the new `job:manage` grant must appear; run
-   `migrate deploy` for `return_request` and `shipment`.
-   The audit-trail (`6596f38`), returns (`38288f2`) and logistics (`6472ac6`)
-   slices are the patterns to follow:
+3. **Recommended next task:** not the Scope A gates. Every B2 admin read screen
+   now exists (users/roles, reports, jobs, pricing, returns, logistics, support).
+   Take the users/roles write sequel (invite/deactivate, grant/revoke — needs an
+   explicit design with audit and session revocation), or another module's audited
+   write half. Re-seed any database where the new `job:manage` grant must appear;
+   run `migrate deploy` for `return_request`, `shipment` and `support_ticket`.
+   The audit-trail (`6596f38`), returns (`38288f2`), logistics (`6472ac6`) and
+   support (`422c3f2`) slices are the patterns to follow:
    shared type → query service → controller → regenerate OpenAPI (build the
    backend first) → regenerate api-client → endpoint module → admin screen → nav
    entry → docs.

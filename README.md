@@ -184,13 +184,12 @@ navigation), plus catalogue browse, salt search, cart, checkout and order histor
 website. The admin portal has viewers for onboarding, catalogue, orders (+ detail),
 price lists, schemes, stock, credit, invoices, prescriptions, **payments**, the
 **audit trail**, a read-only **users/roles** directory, a **reports** summary, an
-outbox **jobs** viewer, a **pricing** simulator, a **returns** viewer and a **logistics** viewer. None of these screens has been rendered in a browser here; every claim
+outbox **jobs** viewer, a **pricing** simulator, a **returns** viewer, a **logistics** viewer and a **support** viewer. None of these screens has been rendered in a browser here; every claim
 rests on typecheck, lint and `next build`. See [the roadmap](docs/05-phases-roadmap.md)
 and [Project Status](docs/00-project-status.md) for what was executed rather than merely
 written.
 
 **Next session: start at the "Resume point" in
 [docs/19-development-plan-phase2.md](docs/19-development-plan-phase2.md#resume-point).**
-The B2 users/roles reader, reports summary, jobs viewer, pricing simulator and returns viewer landed on 2026-12-01, and the logistics viewer on 2026-12-02; the remaining
-B2 screen (support) needs its own read API, and the three red CI gates stay blocked on
+The B2 users/roles reader, reports summary, jobs viewer, pricing simulator and returns viewer landed on 2026-12-01, and the logistics and support viewers on 2026-12-02, so every B2 read screen exists; the remaining B2 work is the audited write halves, and the three red CI gates stay blocked on
 access, not local code.

@@ -6,9 +6,10 @@
 > salt search, product detail, cart and checkout; B2 admin has a prescriptions
 > queue, a payments viewer, a read-only audit trail (both 2026-11-30), a
 > read-only users/roles directory, a reports summary, an outbox job viewer, a
-> pricing simulator and returns viewer (all 2026-12-01), and a read-only
-> logistics viewer (2026-12-02). A12 is closed too. **Resume at the remaining B2 screens, not at the blocked Scope A
-> gates — see [Resume point](#resume-point).**
+> pricing simulator and returns viewer (all 2026-12-01), plus read-only
+> logistics and support viewers (2026-12-02). A12 is closed too. **Resume at the
+> users/roles write slice, not at the blocked Scope A gates — see
+> [Resume point](#resume-point).**
 >
 > What changed on 2026-11-26: A1 reconciled the docs with the implementation;
 > A2 added 55 contract tests to `@medichain/api-client` (61 after the
@@ -47,6 +48,22 @@
 > against, and it is pure/testable with zero infrastructure.
 
 ## Where we are (session log)
+
+- **2026-12-02 — B2 support: read-only viewer + new model.** Code commit
+  `422c3f2`; this docs update follows. Added the `support_ticket` table (new
+  migration `20261202010000_support_ticket_persistence`) and
+  `GET /support/tickets` behind `support:manage`: tenant-scoped, filtered by
+  status/priority/category/organisation/order/assignee/subject and paged newest
+  first. No raise/assign/resolve route — those notify a counterparty and are an
+  audited write slice. `SupportTicket` is registered in the tenant-scoping
+  extension. New shared `SupportTicketSummary` types and status/priority/category
+  enums, `createSupportApi`, contract regenerated to **74 paths / 34 schemas**,
+  unit and contract tests, and a `/support` screen with a nav entry. Verified
+  locally: backend typecheck ✅, unit **512/512** (5 new support cases), lint ✅
+  (21-warning baseline), boundaries ✅ (236 files), api-client **91/91**, admin
+  typecheck/lint/build ✅ — 31 routes incl. `/support`, `git diff --check` clean.
+  **Not verified:** no browser render, live API, DB-backed suite, or migration
+  applied to a real database.
 
 - **2026-12-02 — B2 logistics: read-only viewer + new model.** Code commit
   `6472ac6`; this docs update follows. Added the `shipment` table (new migration
@@ -951,17 +968,17 @@ this order:
    `https://api.github.com/repos/mdkhalid/ga_edif_pharma/commits/<head-sha>/check-runs?per_page=20`.
    Run 79 at the returns head `ec7e553` had *Tests + coverage* ✅ and
    *Lint · Typecheck · Boundaries* ✅; *Security scans*, *Mobile auth* and
-   *Build* ❌ (Build also failed at the pre-slice runs). The logistics head is
-   `6472ac6`; its run has not been observed here. A4/A9/A10 remain
+   *Build* ❌ (Build also failed at the pre-slice runs). The support head is
+   `422c3f2`; its run has not been observed here. A4/A9/A10 remain
    red/blocked — see `docs/20`.
-2. **Next unblocked feature work: the remaining B2 screen, or the users/roles
-   write slice.** Logistics landed 2026-12-02 (`6472ac6`), leaving **support** as
-   the only empty B2 module: `backend/src/modules/` has no support directory, so
-   it needs a model/migration and a read API before a screen exists. The natural
-   sequel in the users/roles area is a **write slice** — invite/deactivate an
-   account or grant/revoke a capability, with audit recording, session revocation
-   and a recovery path — but it is higher-risk and needs its own design, not an
-   append to the viewer. Do not claim either is UI-only work.
+2. **Next unblocked feature work: the users/roles write slice.** Support landed
+   2026-12-02 (`422c3f2`), so **every B2 admin read screen now exists**. The
+   natural sequel is a **write slice** — invite/deactivate an account or
+   grant/revoke a capability, with audit recording, session revocation and a
+   recovery path — but it is higher-risk and needs its own design, not an append
+   to the viewer. The other B2 modules (returns, logistics, support) likewise
+   still lack their audited write halves; each needs a deliberate design before
+   code.
 3. **Do not re-estimate blocked work as local code.** A4 needs authenticated CI
    logs, A9 registry access for version bumps, A10 a Trivy binary/job log,
    A3 a Playwright runner with a seeded DB and staff fixture, A5 a device, and
@@ -978,8 +995,9 @@ including the invoice PDF and the payments API. The 2026-11-30 pass added two
 B2 admin slices — a payments viewer with a reasoned refund (`206eb9d`) and a
 read-only audit trail (`6596f38`) — and the 2026-12-01 pass added a read-only
 users/roles directory, a reports summary and a jobs viewer. The 2026-12-02 pass
-added a read-only logistics viewer (`6472ac6`), so **the remaining B2 admin
-module is support** (plus the higher-risk users/roles write slice).
+added read-only logistics (`6472ac6`) and support (`422c3f2`) viewers, so **every
+B2 admin read screen now exists**; the remaining B2 work is the audited write
+halves, starting with the higher-risk users/roles write slice.
 The next unblocked Scope A gates (A4/A9/A10) need access or tooling this
 environment does not have.
 
