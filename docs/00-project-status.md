@@ -13,9 +13,10 @@
 > (`38288f2`). On 2026-12-02 it gained read-only logistics (`6472ac6`) and support
 > (`422c3f2`) viewers, the users/roles write slice (`fdb354e`: account
 > deactivate/reactivate, role capability grant/revoke), invite + role assignment
-> (`9219f99`) and support assignment/status (`c59e79d`). The api-client now has
-> **100 tests** and backend unit tests **544/544**; the contract is **83 paths /
-> 39 schemas**. The jobs slice adds
+> (`9219f99`), support assignment/status (`c59e79d`) and logistics
+> create/dispatch/status (`59c188d`). The api-client now has **103 tests** and
+> backend unit tests **554/554**; the contract is **85 paths / 42 schemas**. The
+> jobs slice adds
 > `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
 > the returns, logistics and support slices add the `return_request`, `shipment`
 > and `support_ticket` tables — existing databases need `migrate deploy`. `test:all` was **568/568 across 49 suites** in the
@@ -485,6 +486,24 @@ docs head `e732201` had *Tests + coverage*, *Lint · Typecheck · Boundaries*,
 *Security scans* and *Build* ✅; only *Mobile auth* stayed red. Buyer-side ticket
 raising and threading remain a separate surface.
 
+### 2026-12-02 — B2 logistics create/dispatch/status (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **554/554**, incl. 10 new shipment-write cases |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; 244 files |
+| Contract | `npm run openapi:generate`, `npm run generate --workspace=@medichain/api-client` | **85 paths / 42 schemas** |
+| Api-client | `npm run build`, `typecheck`, `test --workspace=@medichain/api-client` | **103/103** incl. 3 new write cases |
+| Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 31 routes |
+| Diff hygiene | `git diff --check` | clean |
+
+No migration: it writes the existing `shipment` and `customer_order` rows. Order
+status and stock are deliberately untouched. Not performed here: browser render,
+live API or DB-backed suite. The head is `59c188d`; its CI run has not been
+observed here.
+
 ---
 
 ## 5. Open items, in priority order
@@ -883,15 +902,18 @@ in this file.
    2026-12-02 verification above.)
 3. **Recommended next task:** not the Scope A gates. Every B2 admin read screen
    exists, the users/roles write surface is complete — deactivate/reactivate,
-   capability grants (`fdb354e`), invite and role assignment (`9219f99`) — and
-   support assignment/status landed (`c59e79d`). The remaining B2 work is
-   returns approve/receive/credit and logistics dispatch/delivery (both change
-   stock and money), plus a buyer-facing support raise/reply surface. Re-seed any
-   database where the new `job:manage` grant must appear; run `migrate deploy`
-   for `return_request`, `shipment` and `support_ticket`.
+   capability grants (`fdb354e`), invite and role assignment (`9219f99`),
+   support assignment/status (`c59e79d`) and logistics create/dispatch/status
+   (`59c188d`) — the remaining B2 write work is **returns
+   approve/receive/credit**, which changes stock and money and needs a deliberate
+   design, plus a buyer-facing support raise/reply surface and order-status
+   propagation from shipments. Re-seed any database where the new `job:manage`
+   grant must appear; run `migrate deploy` for `return_request`, `shipment` and
+   `support_ticket`.
    The audit-trail (`6596f38`), returns (`38288f2`), logistics (`6472ac6`),
-   support (`422c3f2`), invite/role-assignment (`9219f99`) and support-write
-   (`c59e79d`) slices are the patterns to follow:
+   support (`422c3f2`), invite/role-assignment (`9219f99`), support-write
+   (`c59e79d`) and logistics-write (`59c188d`) slices are the patterns to
+   follow:
    shared type → query service → controller → regenerate OpenAPI (build the
    backend first) → regenerate api-client → endpoint module → admin screen → nav
    entry → docs.
