@@ -29,11 +29,11 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🔴 **run 82 at head `e6e5242`** — *Tests + coverage* ✅ and
+> **CI:** 🔴 **run 84 at head `8194563`** — *Tests + coverage* ✅ and
 > *Lint · Typecheck · Boundaries* ✅; *Security scans* ❌ (known A9 advisories),
 > *Mobile auth (live API)* ❌ (A4) and *Build* ❌ (Build also failed at the
-> pre-slice run 69; not diagnosed here). Run 81 (the logistics code head) was
-> cancelled by the support push; several earlier runs were likewise cancelled.
+> pre-slice run 69; not diagnosed here). Runs 82 and 83 repeated the same shape;
+> run 81 (the logistics code head) was cancelled by the support push.
 > **Do not inherit green from any file — check the newest run.**
 > Historically red gates: *Mobile auth (live API)* at *Mobile auth flow*
 > (pre-existing since run 36), *Security scans* at *Dependency audit* (23 blocking
@@ -418,8 +418,9 @@ remaining B2 work is the audited write halves.
 
 No migration: the slice writes existing `user`, `role_capability` and `session`
 rows. Not performed here: browser render, live API call, DB-backed suite, or a
-concurrency run on deactivate-vs-reactivate. The write head is `fdb354e`; its CI
-run has not been observed here. Invite/create and role assignment remain owed.
+concurrency run on deactivate-vs-reactivate. CI run 84 at the docs head
+`8194563` had *Tests + coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; the
+three known gates stayed red. Invite/create and role assignment remain owed.
 
 ---
 

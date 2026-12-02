@@ -23,12 +23,12 @@
 > round-off assertion), all fixed; `test:all` was **539/539 across 39 suites** and
 > the coverage gate passed there.
 >
-> **CI: 🔴 — run 82 at the support docs head `e6e5242` had *Tests + coverage*
-> ✅ and *Lint · Typecheck · Boundaries* ✅; *Security scans*, *Mobile auth (live
-> API)* and *Build* ❌.** Build also failed at run 69, before this slice, so its
-> cause is not the new code; it has not been diagnosed here. The persistent red
-> steps are *Mobile auth flow* (pre-existing since run 36, needs an
-> authenticated log artifact), *Dependency audit* (23 advisories locally)
+> **CI: 🔴 — run 84 at the users/roles write docs head `8194563` had *Tests +
+> coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; *Security scans*, *Mobile
+> auth (live API)* and *Build* ❌.** Build also failed at run 69, before this
+> slice, so its cause is not the new code; it has not been diagnosed here. The
+> persistent red steps are *Mobile auth flow* (pre-existing since run 36, needs
+> an authenticated log artifact), *Dependency audit* (23 advisories locally)
 > and *Container scan (Trivy)* — A4/A9/A10 in
 > [20-shortfalls-and-estimates.md](20-shortfalls-and-estimates.md). No dependency
 > or Dockerfile changed in the 2026-11-30/12-01/12-02 passes. Do not inherit
@@ -65,9 +65,10 @@
   **78 paths / 35 schemas**. Verified locally: backend typecheck ✅, unit
   **525/525** (13 new cases), lint ✅ (21-warning baseline), boundaries ✅ (239
   files), api-client **95/95** (4 new cases), admin typecheck/lint/build ✅ — 31
-  routes, `git diff --check` clean. **Not verified:** no browser render, live
-  API, DB-backed suite or concurrency test. Invite/create and role assignment
-  remain out of scope.
+  routes, `git diff --check` clean. CI run 84 at the docs head `8194563` had
+  *Tests + coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; the known gates
+  stayed red. **Not verified:** no browser render, live API, DB-backed suite or
+  concurrency test. Invite/create and role assignment remain out of scope.
 
 - **2026-12-02 — B2 support: read-only viewer + new model.** Code commit
   `422c3f2`; this docs update follows. Added the `support_ticket` table (new
@@ -988,11 +989,9 @@ this order:
    `https://api.github.com/repos/mdkhalid/ga_edif_pharma/commits/<head-sha>/check-runs?per_page=20`.
    Run 79 at the returns head `ec7e553` had *Tests + coverage* ✅ and
    *Lint · Typecheck · Boundaries* ✅; *Security scans*, *Mobile auth* and
-   *Build* ❌ (Build also failed at the pre-slice runs). Run 82 at the support
-   docs head `e6e5242` repeated exactly that shape — the two jobs this slice can
-   affect are ✅, the three blocked gates ❌. The users/roles write head is
-   `fdb354e`; its run has not been observed here. A4/A9/A10 remain red/blocked —
-   see `docs/20`.
+   *Build* ❌ (Build also failed at the pre-slice runs). Runs 82 and 84 repeated
+   exactly that shape — the two jobs these slices can affect are ✅, the three
+   blocked gates ❌. A4/A9/A10 remain red/blocked — see `docs/20`.
 2. **Next unblocked feature work: the next audited write slice.** The first
    users/roles write slice landed 2026-12-02 (`fdb354e`): account
    deactivate/reactivate and role capability grant/revoke. What remains there is
