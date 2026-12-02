@@ -26,7 +26,7 @@
 > round-off assertion), all fixed; `test:all` was **539/539 across 39 suites** and
 > the coverage gate passed there.
 >
-> **CI: 🔴 — run 92 at head `56e17ab` had *Tests + coverage* ✅, *Lint ·
+> **CI: 🔴 — run 94 at head `d5a1296` had *Tests + coverage* ✅, *Lint ·
 > Typecheck · Boundaries* ✅, *Security scans* ✅ and *Build* ✅.** The only red
 > job is *Mobile auth (live API)* — A4, pre-existing since run 36 and blocked on
 > an authenticated log artifact. A9 (dependency audit) and A10 (container scan)
@@ -60,8 +60,9 @@
   stock ledger, then a credit note. Contract **87 paths / 44 schemas**. Verified
   locally: backend typecheck ✅, unit **560/560** (6 new), lint ✅ (21-warning
   baseline), boundaries ✅ (246 files), api-client **105/105** (2 new), admin
-  typecheck/lint/build ✅ — 31 routes, `git diff --check` clean. **Not
-  verified:** no browser render, live API or DB-backed suite.
+  typecheck/lint/build ✅ — 31 routes, `git diff --check` clean. CI run 94 at the
+  docs head `d5a1296` was green on the four affected jobs. **Not verified:** no
+  browser render, live API or DB-backed suite.
 
 - **2026-12-02 — B2 logistics: create, dispatch and status writes.** Code commit
   `59c188d`; this docs update follows. `POST /logistics/shipments`
@@ -1083,8 +1084,8 @@ this order:
    *Lint · Typecheck · Boundaries*, *Security scans* and *Build* ✅. The only red
    job left is *Mobile auth (live API)* (A4) — see `docs/20`. Run 88 at the
    invite/role docs head `8d29e23`, the support-write docs head `e732201` (run
-   90), the logistics-write docs head `56e17ab` (run 92) and the returns head
-   `9ede883` repeated that shape.
+   90), the logistics-write docs head `56e17ab` (run 92) and the returns docs
+   head `d5a1296` (run 94) repeated that shape.
 2. **Next unblocked feature work: the next audited write slice.** The users/roles
    write surface is complete (deactivate/reactivate, capability grants, invite,
    role assignment), support assignment/status (`c59e79d`), logistics
