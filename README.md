@@ -182,7 +182,7 @@ Outstanding, stated rather than buried:
 What the clients implement today: the **application shell and the full auth flow** (sign
 in, register, verify a contact, reset a password, silent token refresh, RBAC-aware admin
 navigation), plus catalogue browse, salt search, cart, checkout and order history on the
-website. The admin portal has viewers for onboarding, catalogue (with CSV bulk import), orders (+ detail with manual status transitions),
+website. The admin portal has viewers for onboarding, catalogue (with CSV bulk import, categories and category filtering), orders (+ detail with manual status transitions),
 price lists, schemes, stock, credit, invoices, prescriptions, **payments**, the
 **audit trail**, a **users/roles** directory (invite, deactivate/reactivate, role assignment and capability grants, with audit and session revocation), a **reports** summary with CSV export, an
 outbox **jobs** viewer, a **pricing** simulator, a **returns** queue with approve/reject decisions, a **logistics** queue with shipment create/dispatch/status, and a **support** queue with assignment, threads and status workflow; the website has a matching **Support** page to raise and reply to tickets. None of these screens has been rendered in a browser here; every claim
@@ -192,5 +192,5 @@ written.
 
 **Next session: start at the "Resume point" in
 [docs/19-development-plan-phase2.md](docs/19-development-plan-phase2.md#resume-point).**
-The B2 users/roles reader, reports summary, jobs viewer, pricing simulator and returns viewer landed on 2026-12-01; the logistics and support viewers, the users/roles write surface, support assignment/status, logistics create/dispatch/status and returns approve/reject landed on 2026-12-02, so every B2 read screen exists and users/roles, support, logistics and returns decisions are complete. The remaining B2 write work is returns receive/credit, plus a buyer-facing support surface. The dependency-audit (A9) and container-scan (A10) gates are cleared; the one remaining red CI job (A4) stays blocked on
+The B2 users/roles reader, reports summary, jobs viewer, pricing simulator and returns viewer landed on 2026-12-01; the logistics and support viewers, the users/roles write surface, support assignment/status, logistics create/dispatch/status, returns approve/reject, the buyer support conversation and catalogue categories landed on 2026-12-02, so every B2 read screen exists and users/roles, support, logistics and returns decisions are complete. The remaining B2 write work is returns receive/credit and shipment-to-order status propagation. The dependency-audit (A9) and container-scan (A10) gates are cleared; the one remaining red CI job (A4) stays blocked on
 access, not local code.

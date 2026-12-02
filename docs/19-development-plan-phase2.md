@@ -10,8 +10,8 @@
 > logistics and support viewers, the users/roles write surface — deactivate,
 > reactivate, invite and role assignment — plus support assignment/status,
 > logistics create/dispatch/status, returns approve/reject, manual order status
-> transitions, reports CSV export, catalogue CSV import and the support buyer
-> conversation (2026-12-02). A12 is closed too.
+> transitions, reports CSV export, catalogue CSV import, catalogue categories and
+> the support buyer conversation (2026-12-02). A12 is closed too.
 > **Resume at the remaining audited write halves, not at the blocked Scope A
 > gates — see [Resume point](#resume-point).**
 >
@@ -48,6 +48,24 @@
 > against, and it is pure/testable with zero infrastructure.
 
 ## Where we are (session log)
+
+- **2026-12-02 — Catalogue: categories.** Code commit `092829a`; this docs update
+  follows. New `Category` model + migration
+  (`20261202030000_category_persistence`) and an optional `product.category_id`
+  (`ON DELETE SET NULL`, so deleting a category never deletes products).
+  `GET /catalog/categories` (`catalog:read`) lists with search and paging and
+  product counts; `POST`/`PATCH`/`DELETE` (`catalog:write`) create, rename and
+  delete, each audited. Product create/update accept `categoryId` (update accepts
+  `null` to clear), browse filters by category, and `ProductSummary` carries it.
+  Added typed client methods and admin UI: a categories panel (add, rename,
+  delete), a category filter and column on browse, and category selects in the
+  create form and edit dialog. Contract **96 paths / 49 schemas**. Verified
+  locally: backend typecheck ✅, unit **592/592** (6 new), lint ✅ (21-warning
+  baseline), boundaries ✅ (253 files), api-client **115/115** (4 new), admin and
+  website typecheck/lint/build ✅ — 31 and 18 routes, `git diff --check` clean.
+  **Not verified:** no browser render or live API; the migration has not been
+  applied locally. Categories are flat by design; images and XLSX import remain
+  open.
 
 - **2026-12-02 — Support: buyer conversation.** Code commit `561c72d`; this docs
   update follows. New `support_message` table (migration
@@ -1159,9 +1177,14 @@ this order:
    90), the logistics-write docs head `56e17ab` (run 92), the returns docs head
    `d5a1296` (run 94), the order-UI docs head `122c753` (run 96), the reports
    export docs head `7763fac` (run 98), the catalogue-import docs head `3e4a903`
-   (run 100) and the support-conversation docs head `b255f6d` (run 102) repeated
-   that shape.
-2. **Next unblocked feature work: the next audited write slice.** The users/roles
+   (run 100), the support-conversation docs head `b255f6d` (run 102) and the
+   categories head `092829a` repeated that shape.
+2. **Next unblocked feature work: returns receive/credit.** Catalogue categories
+   closed the last catalogue gap other than images/XLSX. Returns receive/credit
+   needs a line-level `return_request_line` model (quantities per product/batch),
+   then a stock-ledger receipt and a credit note; do not guess quantities from
+   the order. Shipment-to-order status propagation is the other remaining B2
+   write, but needs a deliberate rule for multi-shipment orders. Earlier: the users/roles
    write surface is complete (deactivate/reactivate, capability grants, invite,
    role assignment), support assignment/status (`c59e79d`), logistics
    create/dispatch/status (`59c188d`) and returns approve/reject (`9ede883`).
@@ -1190,10 +1213,10 @@ same day: deactivate/reactivate and role capability grant/revoke (`fdb354e`),
 then invite and role assignment (`9219f99`), then support assignment/status
 (`c59e79d`), logistics create/dispatch/status (`59c188d`), returns
 approve/reject (`9ede883`), the admin order-transition UI (`699dc1a`), reports
-CSV export (`f4b86c3`), catalogue CSV import (`b802a1e`) and the support buyer
-conversation (`561c72d`). The remaining B2 work is returns receive/credit and
-order-status propagation from shipments. A9 (dependency audit) and A10
-(container scan)
+CSV export (`f4b86c3`), catalogue CSV import and categories (`b802a1e`,
+`092829a`) and the support buyer conversation (`561c72d`). The remaining B2 work
+is returns receive/credit and order-status propagation from shipments. A9
+(dependency audit) and A10 (container scan)
 are closed; the only remaining red CI job is A4, which needs an authenticated
 log artifact this environment does not have.
 

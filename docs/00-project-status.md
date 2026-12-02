@@ -18,14 +18,15 @@
 > the admin order detail now performs the existing manual status transitions
 > (`699dc1a`, UI-only), reports have a CSV export behind `report:export`
 > (`f4b86c3`), the catalogue has CSV bulk import with a dry run behind
-> `catalog:import` (`b802a1e`), and support now has the buyer conversation
-> (`561c72d`: raise/list/thread/reply plus staff replies). The api-client now has
-> **111 tests** and backend unit tests **586/586**; the contract is **94 paths /
-> 47 schemas**. The jobs slice adds
+> `catalog:import` (`b802a1e`), support now has the buyer conversation
+> (`561c72d`: raise/list/thread/reply plus staff replies) and the catalogue has
+> categories with product assignment (`092829a`). The api-client now has
+> **115 tests** and backend unit tests **592/592**; the contract is **96 paths /
+> 49 schemas**. The jobs slice adds
 > `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
 > the returns, logistics and support slices add the `return_request`, `shipment`,
-> `support_ticket` and `support_message` tables — existing databases need
-> `migrate deploy`. `test:all` was **568/568 across 49 suites** in the
+> `support_ticket` and `support_message` tables, and categories add the `category`
+> table plus `product.category_id` — existing databases need `migrate deploy`. `test:all` was **568/568 across 49 suites** in the
 > last DB-backed pass (2026-11-27) and has not been re-run since — Docker was
 > unavailable in this pass. No screen added on 2026-11-30 has been rendered in a
 > browser, and no new endpoint has been exercised against a live API.
@@ -605,6 +606,27 @@ migrations from scratch against PostgreSQL and passed at run 102. Internal notes
 are excluded in the query, and a cross-organisation ticket is a 404. Not
 performed here: browser render or live API; no notification is sent to the
 counterparty. The docs head is `b255f6d`.
+
+### 2026-12-02 — Catalogue categories (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **592/592**, incl. 6 new category cases |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; 253 files |
+| Contract | `npm run openapi:generate`, `npm run generate --workspace=@medichain/api-client` | **96 paths / 49 schemas** |
+| Api-client | `npm run build`, `typecheck`, `test --workspace=@medichain/api-client` | **115/115** incl. 4 category cases |
+| Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 31 routes |
+| Website | `npm run typecheck`, `lint`, `build --workspace=@medichain/website` | pass — 18 routes |
+| Diff hygiene | `git diff --check` | clean |
+
+New migration `20261202030000_category_persistence`; it has not been applied to a
+real local database. Deleting a category clears `product.category_id` via
+`ON DELETE SET NULL`, so it never deletes products, and the service validates a
+`categoryId` against the caller's tenant before assigning it. Categories are flat
+by design; images and XLSX import remain open. Not performed here: browser render
+or live API. The docs head follows.
 
 ---
 
