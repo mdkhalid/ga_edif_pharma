@@ -779,6 +779,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalog/products/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Validate or apply a product CSV (dry run supported) */
+        post: operations["catalogImportProducts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/catalog/products/{id}": {
         parameters: {
             query?: never;
@@ -1797,6 +1814,12 @@ export interface components {
             saltAliases?: string[];
             /** @example Paracetamol */
             compositionKey?: string;
+        };
+        ImportProductsDto: {
+            /** @description CSV text. Required columns: name, schedule, price. Optional: strength, packSize, packUnit, hsnCode, gstRate, compositionKey, saltAliases (pipe-separated). */
+            csv: string;
+            /** @default false */
+            dryRun: boolean;
         };
         UpdateProductDto: {
             /** @example Paracetamol 650mg Strip of 15 */
@@ -3120,6 +3143,28 @@ export interface operations {
         responses: {
             /** @description Product created. */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    catalogImportProducts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportProductsDto"];
+            };
+        };
+        responses: {
+            /** @description Import result, valid or with row-level errors. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

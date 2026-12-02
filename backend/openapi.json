@@ -1539,6 +1539,36 @@
         ]
       }
     },
+    "/catalog/products/import": {
+      "post": {
+        "operationId": "catalogImportProducts",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportProductsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Import result, valid or with row-level errors."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Validate or apply a product CSV (dry run supported)",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/catalog/products/{id}": {
       "get": {
         "operationId": "catalogGetById",
@@ -4360,6 +4390,22 @@
           "name",
           "schedule",
           "price"
+        ]
+      },
+      "ImportProductsDto": {
+        "type": "object",
+        "properties": {
+          "csv": {
+            "type": "string",
+            "description": "CSV text. Required columns: name, schedule, price. Optional: strength, packSize, packUnit, hsnCode, gstRate, compositionKey, saltAliases (pipe-separated)."
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "csv"
         ]
       },
       "UpdateProductDto": {

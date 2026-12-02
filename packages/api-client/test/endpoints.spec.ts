@@ -419,6 +419,26 @@ describe('payments', () => {
   });
 });
 
+describe('catalogue import', () => {
+  it('POSTs the CSV and dry-run flag and unwraps the result', async () => {
+    const harness = createHarness(() =>
+      jsonResponse({ data: { dryRun: true, totalRows: 2, validRows: 2, created: 0, errors: [] } }),
+    );
+    const result = await createCatalogApi(harness.client).importProducts({
+      csv: 'name,schedule,price\nDolo,OTC,30',
+      dryRun: true,
+    });
+
+    expect(result).toMatchObject({ dryRun: true, totalRows: 2, created: 0 });
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/catalog/products/import');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({
+      csv: 'name,schedule,price\nDolo,OTC,30',
+      dryRun: true,
+    });
+  });
+});
+
 describe('reports export', () => {
   it('reads the CSV body as text and keeps the query window', async () => {
     const csv = 'metric,value\n"orders.total","3"\n';

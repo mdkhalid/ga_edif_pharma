@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import type { ImportProductsResult } from '@medichain/shared-types';
+
 import { ExtendedPrismaClient, PRISMA_EXTENDED } from '../../../database/prisma.service';
 import { UnitOfWork } from '../../../database/unit-of-work';
 import {
@@ -11,6 +13,8 @@ import {
 import { NotFoundError } from '../../../common/exceptions/domain.exception';
 import { AuditService } from '../../audit';
 import type { CreateProductDto, ListProductsQuery, UpdateProductDto } from '../api/dto/catalog.dto';
+import type { ImportProductsDto } from '../api/dto/import-products.dto';
+import { parseProductCsv } from './product-import';
 
 /**
  * Product catalogue.
@@ -63,6 +67,82 @@ export class CatalogService {
     });
 
     return { id: product.id };
+  }
+
+  /**
+   * Validates a CSV and, unless it is a dry run, creates every valid row in one
+   * transaction.
+   *
+   * All-or-nothing on apply: a file with one bad line writes nothing, so an
+   * operator fixes the file and retries rather than reconciling a half-imported
+   * catalogue. The dry run and the apply share the same parser, so the preview
+   * cannot disagree with the write.
+   */
+  async importProducts(
+    tenantId: string,
+    dto: ImportProductsDto,
+    actorId?: string,
+  ): Promise<ImportProductsResult> {
+    const parsed = parseProductCsv(dto.csv);
+    const dryRun = dto.dryRun ?? false;
+
+    if (dryRun || parsed.errors.length > 0) {
+      return {
+        dryRun,
+        totalRows: parsed.totalRows,
+        validRows: parsed.rows.length,
+        created: 0,
+        errors: parsed.errors,
+      };
+    }
+
+    if (parsed.rows.length === 0) {
+      return {
+        dryRun: false,
+        totalRows: parsed.totalRows,
+        validRows: 0,
+        created: 0,
+        errors: [
+          { row: 0, field: 'csv', message: 'The file has a header but no product rows.' },
+        ],
+      };
+    }
+
+    const created = await this.uow.transaction(async (tx) => {
+      const result = await tx.product.createMany({
+        data: parsed.rows.map((row) => ({
+          tenantId,
+          name: row.name,
+          schedule: row.schedule,
+          price: new Prisma.Decimal(row.price),
+          strength: row.strength ?? null,
+          packSize: row.packSize ?? 0,
+          packUnit: row.packUnit ?? null,
+          hsnCode: row.hsnCode ?? null,
+          gstRate: row.gstRate === undefined ? null : new Prisma.Decimal(row.gstRate),
+          compositionKey: row.compositionKey ?? null,
+          saltAliases: row.saltAliases ?? [],
+        })),
+      });
+
+      await this.audit.recordInTransaction(tx, {
+        tenantId,
+        action: 'catalog.product.imported',
+        entity: 'Product',
+        actorId: actorId ?? null,
+        metadata: { count: result.count },
+      });
+
+      return result.count;
+    });
+
+    return {
+      dryRun: false,
+      totalRows: parsed.totalRows,
+      validRows: parsed.rows.length,
+      created,
+      errors: [],
+    };
   }
 
   async list(query: ListProductsQuery): Promise<{

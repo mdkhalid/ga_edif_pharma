@@ -34,3 +34,26 @@ export type ProductPage = OffsetPaginated<ProductSummary>;
 export interface ProductMutationResult {
   readonly id: string;
 }
+
+/** One rejected CSV row, with the physical line number the operator can fix. */
+export interface ImportProductError {
+  /** 1-based line in the uploaded file; 0 for a file-level problem. */
+  readonly row: number;
+  readonly field: string;
+  readonly message: string;
+}
+
+/**
+ * Outcome of a catalogue import.
+ *
+ * A dry run never writes and returns the same validation result an apply would.
+ * An apply with any error writes nothing: a partially imported catalogue is
+ * harder to reason about than a rejected file.
+ */
+export interface ImportProductsResult {
+  readonly dryRun: boolean;
+  readonly totalRows: number;
+  readonly validRows: number;
+  readonly created: number;
+  readonly errors: readonly ImportProductError[];
+}

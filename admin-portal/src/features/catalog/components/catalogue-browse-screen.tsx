@@ -9,6 +9,7 @@ import { Capability, ProductStatus, ScheduleClass } from '@medichain/shared-type
 import { callAuthed } from '@/features/auth/api';
 import { usePermission } from '@/features/auth/use-permission';
 import { CatalogueCreateForm } from './catalogue-create-form';
+import { CatalogueImportForm } from './catalogue-import-form';
 import { ProductEditDialog } from './product-edit-dialog';
 
 const SCHEDULE_LABELS: Record<string, string> = {
@@ -43,9 +44,11 @@ export function CatalogueBrowseScreen() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [showCreate, setShowCreate] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const { can } = usePermission();
   const canWrite = can(Capability.CATALOG_WRITE);
+  const canImport = can(Capability.CATALOG_IMPORT);
 
   const products = useQuery({
     queryKey: ['catalog', 'browse', search, page],
@@ -80,11 +83,18 @@ export function CatalogueBrowseScreen() {
             {pageData.meta.total} product{pageData.meta.total === 1 ? '' : 's'} in the catalogue.
           </p>
         </div>
-        {canWrite && !showCreate && (
-          <Button size="sm" onClick={() => setShowCreate(true)}>
-            New product
-          </Button>
-        )}
+        <div className="flex gap-2">
+          {canImport && (
+            <Button size="sm" variant="secondary" onClick={() => setShowImport((open) => !open)}>
+              {showImport ? 'Hide import' : 'Import CSV'}
+            </Button>
+          )}
+          {canWrite && !showCreate && (
+            <Button size="sm" onClick={() => setShowCreate(true)}>
+              New product
+            </Button>
+          )}
+        </div>
       </div>
 
       {canWrite && showCreate && (
@@ -95,6 +105,8 @@ export function CatalogueBrowseScreen() {
           }}
         />
       )}
+
+      {canImport && showImport && <CatalogueImportForm onImported={() => setPage(1)} />}
 
       <div className="max-w-sm space-y-1.5">
         <Label htmlFor="catalog-search">Search by name</Label>

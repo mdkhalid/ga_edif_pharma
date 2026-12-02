@@ -1,4 +1,5 @@
 import type {
+  ImportProductsResult,
   ProductDetail,
   ProductMutationResult,
   ProductPage,
@@ -38,6 +39,8 @@ export interface CatalogApi {
   /** Requires an `Idempotency-Key`, so a retry cannot create a second product. */
   create(body: CreateProductRequest, idempotencyKey: string): Promise<ProductMutationResult>;
   update(id: string, body: UpdateProductRequest): Promise<ProductMutationResult>;
+  /** Validates (dryRun) or applies a CSV; an apply with any error writes nothing. */
+  importProducts(input: { csv: string; dryRun?: boolean }): Promise<ImportProductsResult>;
 }
 
 export function createCatalogApi(client: MediChainClient): CatalogApi {
@@ -66,6 +69,14 @@ export function createCatalogApi(client: MediChainClient): CatalogApi {
     async update(id, body) {
       return unwrap<ProductMutationResult>(
         await client.PATCH('/catalog/products/{id}', { body, params: { path: { id } } }),
+      );
+    },
+
+    async importProducts(input) {
+      return unwrap<ImportProductsResult>(
+        await client.POST('/catalog/products/import', {
+          body: { csv: input.csv, dryRun: input.dryRun ?? false },
+        }),
       );
     },
   };
