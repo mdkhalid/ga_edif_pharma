@@ -64,8 +64,8 @@
   baseline), boundaries ✅ (253 files), api-client **115/115** (4 new), admin and
   website typecheck/lint/build ✅ — 31 and 18 routes, `git diff --check` clean.
   **Not verified:** no browser render or live API; the migration has not been
-  applied locally. Categories are flat by design; images and XLSX import remain
-  open.
+  applied locally, though CI's *Tests + coverage* job applied it from scratch in
+  run 104. Categories are flat by design; images and XLSX import remain open.
 
 - **2026-12-02 — Support: buyer conversation.** Code commit `561c72d`; this docs
   update follows. New `support_message` table (migration
@@ -1177,8 +1177,9 @@ this order:
    90), the logistics-write docs head `56e17ab` (run 92), the returns docs head
    `d5a1296` (run 94), the order-UI docs head `122c753` (run 96), the reports
    export docs head `7763fac` (run 98), the catalogue-import docs head `3e4a903`
-   (run 100), the support-conversation docs head `b255f6d` (run 102) and the
-   categories head `092829a` repeated that shape.
+   (run 100), the support-conversation docs head `b255f6d` (run 102) and run 104
+   at head `d6725f2` repeated that shape; run 104 also applied the category
+   migration from scratch and stayed green.
 2. **Next unblocked feature work: returns receive/credit.** Catalogue categories
    closed the last catalogue gap other than images/XLSX. Returns receive/credit
    needs a line-level `return_request_line` model (quantities per product/batch),
