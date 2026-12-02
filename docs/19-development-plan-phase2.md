@@ -24,7 +24,7 @@
 > round-off assertion), all fixed; `test:all` was **539/539 across 39 suites** and
 > the coverage gate passed there.
 >
-> **CI: 🔴 — run 86 at head `26cfdba` had *Tests + coverage* ✅, *Lint ·
+> **CI: 🔴 — run 88 at head `8d29e23` had *Tests + coverage* ✅, *Lint ·
 > Typecheck · Boundaries* ✅, *Security scans* ✅ and *Build* ✅.** The only red
 > job is *Mobile auth (live API)* — A4, pre-existing since run 36 and blocked on
 > an authenticated log artifact. A9 (dependency audit) and A10 (container scan)
@@ -60,9 +60,11 @@
   invite form + per-user role editor. Contract **81 paths / 37 schemas**.
   Verified locally: backend typecheck ✅, unit **535/535** (10 new cases), lint ✅
   (21-warning baseline), boundaries ✅ (240 files), api-client **98/98** (3 new),
-  admin typecheck/lint/build ✅ — 31 routes, `git diff --check` clean. **Not
-  verified:** no browser render, live API or DB-backed suite. The remaining
-  users/roles work is a buyer-facing support/ticket surface, not this module.
+  admin typecheck/lint/build ✅ — 31 routes, `git diff --check` clean. CI run 88
+  at the docs head `8d29e23` was green on *Tests + coverage*, *Lint · Typecheck ·
+  Boundaries*, *Security scans* and *Build*. **Not verified:** no browser render,
+  live API or DB-backed suite. The remaining users/roles work is a buyer-facing
+  support/ticket surface, not this module.
 
 - **2026-12-02 — A9: dependency-audit gate cleared.** Code commit `54f7570`;
   this docs update follows. Upgraded `next` 16.3.5 → **16.4.6** (website, admin)
@@ -1025,8 +1027,8 @@ this order:
    exactly that shape — the two jobs these slices can affect are ✅, the blocked
    gates ❌. **Run 86 at `26cfdba` is green on all four**: *Tests + coverage*,
    *Lint · Typecheck · Boundaries*, *Security scans* and *Build* ✅. The only red
-   job left is *Mobile auth (live API)* (A4) — see `docs/20`. The invite/role
-   head is `9219f99`; its run has not been observed here.
+   job left is *Mobile auth (live API)* (A4) — see `docs/20`. Run 88 at the
+   invite/role docs head `8d29e23` repeated that shape.
 2. **Next unblocked feature work: the next audited write slice.** The users/roles
    write surface is now complete: deactivate/reactivate and role capability
    grant/revoke (`fdb354e`), then invite and role assignment (`9219f99`). The
