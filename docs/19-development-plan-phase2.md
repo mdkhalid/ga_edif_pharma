@@ -8,8 +8,9 @@
 > read-only users/roles directory, a reports summary, an outbox job viewer, a
 > pricing simulator and returns viewer (all 2026-12-01), plus read-only
 > logistics and support viewers, the users/roles write surface — deactivate,
-> reactivate, invite and role assignment — and support assignment/status plus
-> logistics create/dispatch/status writes (2026-12-02). A12 is closed too.
+> reactivate, invite and role assignment — plus support assignment/status,
+> logistics create/dispatch/status and returns approve/reject (2026-12-02). A12
+> is closed too.
 > **Resume at the remaining audited write halves, not at the blocked Scope A
 > gates — see [Resume point](#resume-point).**
 >
@@ -46,6 +47,21 @@
 > against, and it is pure/testable with zero infrastructure.
 
 ## Where we are (session log)
+
+- **2026-12-02 — B2 returns: approve/reject decisions.** Code commit `9ede883`;
+  this docs update follows. `POST /returns/:id/approve` and `POST
+  /returns/:id/reject` behind `return:approve` lock the request, require
+  `REQUESTED`, record `decidedAt`/`decidedBy` and the decision reason (mandatory
+  to reject), and audit `return.request.approved|rejected` with the status
+  change. The admin returns screen gains a reason input and Approve/Reject on
+  open requests. **Receiving the goods and crediting the buyer are deliberately
+  absent:** `return_request` carries no lines or quantities, so stock and money
+  would have to be guessed. That is a separate slice — return lines, then the
+  stock ledger, then a credit note. Contract **87 paths / 44 schemas**. Verified
+  locally: backend typecheck ✅, unit **560/560** (6 new), lint ✅ (21-warning
+  baseline), boundaries ✅ (246 files), api-client **105/105** (2 new), admin
+  typecheck/lint/build ✅ — 31 routes, `git diff --check` clean. **Not
+  verified:** no browser render, live API or DB-backed suite.
 
 - **2026-12-02 — B2 logistics: create, dispatch and status writes.** Code commit
   `59c188d`; this docs update follows. `POST /logistics/shipments`
@@ -1067,14 +1083,16 @@ this order:
    *Lint · Typecheck · Boundaries*, *Security scans* and *Build* ✅. The only red
    job left is *Mobile auth (live API)* (A4) — see `docs/20`. Run 88 at the
    invite/role docs head `8d29e23`, the support-write docs head `e732201` (run
-   90) and the logistics-write docs head `56e17ab` (run 92) repeated that shape.
+   90), the logistics-write docs head `56e17ab` (run 92) and the returns head
+   `9ede883` repeated that shape.
 2. **Next unblocked feature work: the next audited write slice.** The users/roles
    write surface is complete (deactivate/reactivate, capability grants, invite,
-   role assignment), support assignment/status landed (`c59e79d`) and logistics
-   create/dispatch/status landed (`59c188d`). What remains is **returns
-   approve/receive/credit** — it changes stock and money and needs a deliberate
-   design — plus the buyer-facing support surface (raise, reply) and
-   order-status propagation from shipments.
+   role assignment), support assignment/status (`c59e79d`), logistics
+   create/dispatch/status (`59c188d`) and returns approve/reject (`9ede883`).
+   What remains is **returns receive/credit** — it needs a line-level return
+   model, then the stock ledger and a credit note, and changes stock and money —
+   plus the buyer-facing support surface (raise, reply) and order-status
+   propagation from shipments.
 3. **Do not re-estimate blocked work as local code.** A4 needs authenticated CI
    logs, A3 a Playwright runner with a seeded DB and staff fixture, A5 a device,
    and A6–A8 a concrete consumer. The DB-backed payment/audit suites need
@@ -1094,9 +1112,10 @@ added read-only logistics (`6472ac6`) and support (`422c3f2`) viewers, so **ever
 B2 admin read screen now exists**. The users/roles write surface followed the
 same day: deactivate/reactivate and role capability grant/revoke (`fdb354e`),
 then invite and role assignment (`9219f99`), then support assignment/status
-(`c59e79d`) and logistics create/dispatch/status (`59c188d`). The remaining B2
-work is returns approve/receive/credit, plus the buyer-facing support surface and
-order-status propagation. A9 (dependency audit) and A10 (container scan)
+(`c59e79d`), logistics create/dispatch/status (`59c188d`) and returns
+approve/reject (`9ede883`). The remaining B2 work is returns receive/credit,
+plus the buyer-facing support surface and order-status propagation. A9
+(dependency audit) and A10 (container scan)
 are closed; the only remaining red CI job is A4, which needs an authenticated
 log artifact this environment does not have.
 
