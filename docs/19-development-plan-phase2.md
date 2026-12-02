@@ -26,7 +26,7 @@
 > round-off assertion), all fixed; `test:all` was **539/539 across 39 suites** and
 > the coverage gate passed there.
 >
-> **CI: 🔴 — run 96 at head `122c753` had *Tests + coverage* ✅, *Lint ·
+> **CI: 🔴 — run 98 at head `7763fac` had *Tests + coverage* ✅, *Lint ·
 > Typecheck · Boundaries* ✅, *Security scans* ✅ and *Build* ✅.** The only red
 > job is *Mobile auth (live API)* — A4, pre-existing since run 36 and blocked on
 > an authenticated log artifact. A9 (dependency audit) and A10 (container scan)
@@ -60,6 +60,7 @@
   schemas**. Verified locally: backend typecheck ✅, unit **564/564** (4 new),
   lint ✅ (21-warning baseline), boundaries ✅ (247 files), api-client **106/106**
   (1 new), admin typecheck/lint/build ✅ — 31 routes, `git diff --check` clean.
+  CI run 98 at the docs head `7763fac` was green on the four affected jobs.
   **Not verified:** no browser render or live API.
 
 - **2026-12-02 — Admin: manual order status transitions.** Code commit `699dc1a`;
@@ -1114,7 +1115,7 @@ this order:
    invite/role docs head `8d29e23`, the support-write docs head `e732201` (run
    90), the logistics-write docs head `56e17ab` (run 92), the returns docs head
    `d5a1296` (run 94), the order-UI docs head `122c753` (run 96) and the reports
-   export head `f4b86c3` repeated that shape.
+   export docs head `7763fac` (run 98) repeated that shape.
 2. **Next unblocked feature work: the next audited write slice.** The users/roles
    write surface is complete (deactivate/reactivate, capability grants, invite,
    role assignment), support assignment/status (`c59e79d`), logistics
