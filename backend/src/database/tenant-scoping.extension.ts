@@ -82,6 +82,9 @@ export const TENANT_SCOPED_MODELS = [
   // B2 logistics (read-only viewer first; dispatch/delivery writes are a
   // separate slice).
   'Shipment',
+  // B2 support (read-only viewer first; raise/assign/respond writes are a
+  // separate slice).
+  'SupportTicket',
   // Phase 2 notifications (P9).
   'Notification',
   'NotificationPreference',

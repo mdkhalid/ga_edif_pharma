@@ -25,6 +25,7 @@ import {
   createPricingApi,
   createReturnsApi,
   createLogisticsApi,
+  createSupportApi,
   ApiError,
   type MediChainClient,
 } from '../src';
@@ -78,6 +79,11 @@ const pagedRoutes: ReadonlyArray<{
     name: 'logistics.list',
     path: '/api/v1/logistics/shipments',
     list: (c) => createLogisticsApi(c).list(),
+  },
+  {
+    name: 'support.list',
+    path: '/api/v1/support/tickets',
+    list: (c) => createSupportApi(c).list(),
   },
 ];
 
@@ -218,6 +224,33 @@ describe('paged endpoints', () => {
     expect(url?.searchParams.get('organisationId')).toBe('22222222-2222-2222-2222-222222222222');
     expect(url?.searchParams.get('orderId')).toBe('44444444-4444-4444-4444-444444444444');
     expect(url?.searchParams.get('trackingNumber')).toBe('AWB123');
+    expect(url?.searchParams.get('page')).toBe('2');
+    expect(url?.searchParams.get('pageSize')).toBe('10');
+  });
+
+  it('serialises every support-ticket filter the viewer offers', async () => {
+    const harness = createHarness(() => jsonResponse(pageBody()));
+    await createSupportApi(harness.client).list({
+      status: 'OPEN',
+      priority: 'HIGH',
+      category: 'DELIVERY',
+      organisationId: '22222222-2222-2222-2222-222222222222',
+      orderId: '44444444-4444-4444-4444-444444444444',
+      assigneeId: '55555555-5555-5555-5555-555555555555',
+      subject: 'short',
+      page: 2,
+      pageSize: 10,
+    });
+
+    const url = harness.requests[0]?.url;
+    expect(url?.pathname).toBe('/api/v1/support/tickets');
+    expect(url?.searchParams.get('status')).toBe('OPEN');
+    expect(url?.searchParams.get('priority')).toBe('HIGH');
+    expect(url?.searchParams.get('category')).toBe('DELIVERY');
+    expect(url?.searchParams.get('organisationId')).toBe('22222222-2222-2222-2222-222222222222');
+    expect(url?.searchParams.get('orderId')).toBe('44444444-4444-4444-4444-444444444444');
+    expect(url?.searchParams.get('assigneeId')).toBe('55555555-5555-5555-5555-555555555555');
+    expect(url?.searchParams.get('subject')).toBe('short');
     expect(url?.searchParams.get('page')).toBe('2');
     expect(url?.searchParams.get('pageSize')).toBe('10');
   });

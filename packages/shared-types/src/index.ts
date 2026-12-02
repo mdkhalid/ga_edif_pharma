@@ -28,4 +28,5 @@ export * from './reports';
 export * from './jobs';
 export * from './returns';
 export * from './logistics';
+export * from './support';
 export * from './pricing';

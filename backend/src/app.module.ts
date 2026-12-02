@@ -42,6 +42,7 @@ import { ReturnsModule } from './modules/returns';
 import { ReportingModule } from './modules/reporting';
 import { SaltEngineModule } from './modules/salt-engine';
 import { SearchModule } from './modules/search';
+import { SupportModule } from './modules/support';
 
 /**
  * Root module.
@@ -117,6 +118,7 @@ import { SearchModule } from './modules/search';
     JobsModule,
     ReturnsModule,
     LogisticsModule,
+    SupportModule,
   ],
   providers: [
     // ---------------------------------------------------------------- pipes

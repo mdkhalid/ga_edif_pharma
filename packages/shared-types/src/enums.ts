@@ -453,3 +453,37 @@ export const ShipmentStatus = {
   CANCELLED: 'CANCELLED',
 } as const;
 export type ShipmentStatus = (typeof ShipmentStatus)[keyof typeof ShipmentStatus];
+
+/**
+ * Support-ticket lifecycle (B2 read-only viewer first; assignment and status
+ * writes are a separate slice).
+ *
+ * `WAITING` is the customer-side wait — the ball is with the buyer, not with
+ * staff — so an ageing report does not treat it the same as `OPEN`.
+ */
+export const SupportTicketStatus = {
+  OPEN: 'OPEN',
+  IN_PROGRESS: 'IN_PROGRESS',
+  WAITING: 'WAITING',
+  RESOLVED: 'RESOLVED',
+  CLOSED: 'CLOSED',
+} as const;
+export type SupportTicketStatus = (typeof SupportTicketStatus)[keyof typeof SupportTicketStatus];
+
+export const SupportTicketPriority = {
+  LOW: 'LOW',
+  NORMAL: 'NORMAL',
+  HIGH: 'HIGH',
+  URGENT: 'URGENT',
+} as const;
+export type SupportTicketPriority = (typeof SupportTicketPriority)[keyof typeof SupportTicketPriority];
+
+export const SupportTicketCategory = {
+  ORDER: 'ORDER',
+  PAYMENT: 'PAYMENT',
+  DELIVERY: 'DELIVERY',
+  ACCOUNT: 'ACCOUNT',
+  PRODUCT: 'PRODUCT',
+  OTHER: 'OTHER',
+} as const;
+export type SupportTicketCategory = (typeof SupportTicketCategory)[keyof typeof SupportTicketCategory];

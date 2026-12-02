@@ -52,6 +52,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { href: '/reports', label: 'Reports', capability: Capability.REPORT_READ },
   { href: '/returns', label: 'Returns', capability: Capability.RETURN_READ },
   { href: '/logistics', label: 'Logistics', capability: Capability.LOGISTICS_READ },
+  { href: '/support', label: 'Support', capability: Capability.SUPPORT_MANAGE },
   { href: '/jobs', label: 'Jobs', capability: Capability.JOB_MANAGE },
   {
     href: '/users',

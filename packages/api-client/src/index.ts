@@ -167,3 +167,8 @@ export {
   type LogisticsApi,
   type ListShipmentsOptions,
 } from './endpoints/logistics';
+export {
+  createSupportApi,
+  type SupportApi,
+  type ListSupportTicketsOptions,
+} from './endpoints/support';

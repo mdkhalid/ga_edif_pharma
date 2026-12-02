@@ -101,6 +101,7 @@ model Tenant {
   prescriptions Prescription[]
   returnRequests ReturnRequest[]
   shipments      Shipment[]
+  supportTickets SupportTicket[]
   notifications Notification[]
   notificationPreferences NotificationPreference[]
   notificationTemplates NotificationTemplate[]
@@ -162,6 +163,7 @@ model Organisation {
   payments Payment[]
   returnRequests ReturnRequest[]
   shipments      Shipment[]
+  supportTickets SupportTicket[]
 
   @@unique([tenantId, gstin])
   @@index([tenantId, status])
@@ -803,6 +805,7 @@ model CustomerOrder {
   prescription Prescription? @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
   returnRequests ReturnRequest[]
   shipments      Shipment[]
+  supportTickets SupportTicket[]
   tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
 
@@ -1381,4 +1384,45 @@ model Shipment {
   @@index([tenantId, organisationId])
   @@index([tenantId, createdAt])
   @@map("shipment")
+}
+
+/// A support ticket raised by a buyer or staff member (Phase 3 scope, surfaced
+/// early as a read-only admin viewer in B2).
+///
+/// Raising, assigning, replying and resolving are audited writes that notify the
+/// other party; this slice only reads what those writes leave behind. Assignee
+/// and raiser are stored as ids without a relation, as with the return
+/// decision-maker, so deleting a user never cascades a ticket away.
+model SupportTicket {
+  id             String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String  @map("tenant_id") @db.Uuid
+  organisationId String  @map("organisation_id") @db.Uuid
+  orderId        String? @map("order_id") @db.Uuid
+
+  ticketNo String @map("ticket_no") @db.VarChar(40)
+  subject  String @db.VarChar(200)
+  category String @default("OTHER") @db.VarChar(40)
+  priority String @default("NORMAL") @db.VarChar(16)
+  status   String @default("OPEN") @db.VarChar(24)
+
+  assigneeId String? @map("assignee_id") @db.Uuid
+  raisedBy   String? @map("raised_by") @db.Uuid
+  description String? @db.Text
+
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(6)
+  closedAt   DateTime? @map("closed_at") @db.Timestamptz(6)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  organisation Organisation   @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  order        CustomerOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, ticketNo])
+  @@index([tenantId, status])
+  @@index([tenantId, organisationId])
+  @@index([tenantId, assigneeId])
+  @@index([tenantId, createdAt])
+  @@map("support_ticket")
 }
