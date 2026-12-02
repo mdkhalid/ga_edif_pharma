@@ -30,7 +30,7 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🔴 **run 88 at head `8d29e23`** — *Tests + coverage* ✅, *Lint ·
+> **CI:** 🔴 **run 90 at head `e732201`** — *Tests + coverage* ✅, *Lint ·
 > Typecheck · Boundaries* ✅, *Security scans* ✅ and *Build* ✅; the only red job
 > is *Mobile auth (live API)* (A4, pre-existing since run 36). A9 (dependency
 > audit) and A10 (container scan) were cleared by the dependency refresh in
@@ -480,9 +480,10 @@ auth* stayed red.
 | Diff hygiene | `git diff --check` | clean |
 
 No migration: it writes the existing `support_ticket` and `user` rows. Not
-performed here: browser render, live API or DB-backed suite. The head is
-`c59e79d`; its CI run has not been observed here. Buyer-side ticket raising and
-threading remain a separate surface.
+performed here: browser render, live API or DB-backed suite. CI run 90 at the
+docs head `e732201` had *Tests + coverage*, *Lint · Typecheck · Boundaries*,
+*Security scans* and *Build* ✅; only *Mobile auth* stayed red. Buyer-side ticket
+raising and threading remain a separate surface.
 
 ---
 
