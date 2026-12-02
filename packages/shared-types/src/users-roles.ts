@@ -60,3 +60,23 @@ export type RolePage = OffsetPaginated<RoleSummary>;
 export interface GrantCapabilityRequest {
   readonly capability: Capability;
 }
+
+/**
+ * Invites a staff account.
+ *
+ * At least one of `email`/`phone` is required; the account is created
+ * `PENDING_VERIFICATION` with a password nobody knows and is claimed through the
+ * password-reset flow. `roleIds` must be tenant roles.
+ */
+export interface InviteUserRequest {
+  readonly email?: string;
+  readonly phone?: string;
+  readonly fullName: string;
+  readonly organisationId?: string;
+  readonly roleIds: readonly string[];
+}
+
+/** Grants one tenant role to one user. */
+export interface GrantRoleRequest {
+  readonly roleId: string;
+}

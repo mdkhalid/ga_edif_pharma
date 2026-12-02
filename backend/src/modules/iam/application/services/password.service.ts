@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import * as argon2 from 'argon2';
 
@@ -70,6 +72,22 @@ export class PasswordService {
       timeCost: config.argon2.timeCost,
       parallelism: config.argon2.parallelism,
     };
+  }
+
+  /**
+   * Hashes a random value that nobody knows.
+   *
+   * The invite pattern: the account exists but cannot be signed into until its
+   * owner claims it through the reset flow. Generating a *known* password would
+   * mean transmitting a credential, which is the thing this avoids.
+   */
+  async hashUnknown(): Promise<string> {
+    return argon2.hash(randomBytes(32).toString('base64url'), {
+      type: argon2.argon2id,
+      memoryCost: this.options.memoryCost,
+      timeCost: this.options.timeCost,
+      parallelism: this.options.parallelism,
+    });
   }
 
   /** Hashes a validated password. Never logs or returns the plaintext. */

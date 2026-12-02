@@ -420,6 +420,42 @@ describe('payments', () => {
 });
 
 describe('users and roles writes', () => {
+  it('POSTs an invite with its roles and unwraps the created user', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 'u-1', status: 'PENDING_VERIFICATION' } }));
+    const user = await createUsersApi(harness.client).invite({
+      email: 'asha@example.test',
+      fullName: 'Asha Rao',
+      roleIds: ['r-1', 'r-2'],
+    });
+
+    expect(user).toEqual({ id: 'u-1', status: 'PENDING_VERIFICATION' });
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/users/invite');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({
+      email: 'asha@example.test',
+      fullName: 'Asha Rao',
+      roleIds: ['r-1', 'r-2'],
+    });
+  });
+
+  it('POSTs a role grant and unwraps the user', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 'u-1', roles: ['FINANCE'] } }));
+    const user = await createUsersApi(harness.client).grantRole('u-1', 'r-1');
+
+    expect(user).toEqual({ id: 'u-1', roles: ['FINANCE'] });
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/users/u-1/roles');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({ roleId: 'r-1' });
+  });
+
+  it('DELETEs a role grant and unwraps the user', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 'u-1', roles: [] } }));
+    await createUsersApi(harness.client).revokeRole('u-1', 'r-1');
+
+    expect(harness.requests[0]?.method).toBe('DELETE');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/users/u-1/roles/r-1');
+  });
+
   it('POSTs a deactivation and unwraps the updated user', async () => {
     const harness = createHarness(() => jsonResponse({ data: { id: 'u-1', status: 'DEACTIVATED' } }));
     const user = await createUsersApi(harness.client).deactivate('u-1');
