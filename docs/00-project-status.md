@@ -27,12 +27,12 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🔴 **run 79 at head `ec7e553`** — *Tests + coverage* ✅ and
+> **CI:** 🔴 **run 82 at head `e6e5242`** — *Tests + coverage* ✅ and
 > *Lint · Typecheck · Boundaries* ✅; *Security scans* ❌ (known A9 advisories),
 > *Mobile auth (live API)* ❌ (A4) and *Build* ❌ (Build also failed at the
-> pre-slice run 69; not diagnosed here). Several earlier runs were cancelled by
-> subsequent pushes. **Do not inherit green from any file — check the newest
-> run.**
+> pre-slice run 69; not diagnosed here). Run 81 (the logistics code head) was
+> cancelled by the support push; several earlier runs were likewise cancelled.
+> **Do not inherit green from any file — check the newest run.**
 > Historically red gates: *Mobile auth (live API)* at *Mobile auth flow*
 > (pre-existing since run 36), *Security scans* at *Dependency audit* (23 blocking
 > advisories locally, beyond the three accepted `multer` entries), and *Build* at
@@ -377,9 +377,10 @@ coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; the known gates stayed 
 | Diff hygiene | `git diff --check` | clean |
 
 Not performed here: browser render, live API call, DB-backed suite, or a
-migration applied to a real database. The logistics head is `6472ac6`; its CI
-run has not been observed here. Run 79 at the previous head had *Tests +
-coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; the known gates stayed red.
+migration applied to a real database. Run 81 at the logistics docs head
+`86c2296` reached *Lint · Typecheck · Boundaries* ✅ and *Tests + coverage* ✅
+before the support push cancelled it; *Security scans* and *Mobile auth* were
+already red, as always. The known gates stayed red.
 
 ### 2026-12-02 — B2 support viewer (local verification)
 
@@ -395,9 +396,10 @@ coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; the known gates stayed 
 | Diff hygiene | `git diff --check` | clean |
 
 Not performed here: browser render, live API call, DB-backed suite, or a
-migration applied to a real database. The support head is `422c3f2`; its CI run
-has not been observed here. Every B2 admin read screen now exists; the remaining
-B2 work is the audited write halves.
+migration applied to a real database. CI run 82 at the support docs head
+`e6e5242` had *Tests + coverage* ✅ and *Lint · Typecheck · Boundaries* ✅; the
+three known gates stayed red. Every B2 admin read screen now exists; the
+remaining B2 work is the audited write halves.
 
 ---
 

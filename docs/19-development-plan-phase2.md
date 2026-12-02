@@ -23,15 +23,15 @@
 > round-off assertion), all fixed; `test:all` was **539/539 across 39 suites** and
 > the coverage gate passed there.
 >
-> **CI: 🔴 — run 79 at the returns head `ec7e553` had *Tests + coverage* ✅
-> and *Lint · Typecheck · Boundaries* ✅; *Security scans*, *Mobile auth (live
+> **CI: 🔴 — run 82 at the support docs head `e6e5242` had *Tests + coverage*
+> ✅ and *Lint · Typecheck · Boundaries* ✅; *Security scans*, *Mobile auth (live
 > API)* and *Build* ❌.** Build also failed at run 69, before this slice, so its
-> cause is not the users/roles code; it has not been diagnosed here. The
-> persistent red steps are *Mobile auth flow* (pre-existing since run 36, needs
-> an authenticated log artifact), *Dependency audit* (23 advisories locally)
+> cause is not the new code; it has not been diagnosed here. The persistent red
+> steps are *Mobile auth flow* (pre-existing since run 36, needs an
+> authenticated log artifact), *Dependency audit* (23 advisories locally)
 > and *Container scan (Trivy)* — A4/A9/A10 in
 > [20-shortfalls-and-estimates.md](20-shortfalls-and-estimates.md). No dependency
-> or Dockerfile changed in the 2026-11-30 or 2026-12-01 passes. Do not inherit
+> or Dockerfile changed in the 2026-11-30/12-01/12-02 passes. Do not inherit
 > green from a document; check the newest run.
 >
 > Working plan for Phase 2. Phase 1 backend is landed and verified; the remaining
@@ -968,9 +968,10 @@ this order:
    `https://api.github.com/repos/mdkhalid/ga_edif_pharma/commits/<head-sha>/check-runs?per_page=20`.
    Run 79 at the returns head `ec7e553` had *Tests + coverage* ✅ and
    *Lint · Typecheck · Boundaries* ✅; *Security scans*, *Mobile auth* and
-   *Build* ❌ (Build also failed at the pre-slice runs). The support head is
-   `422c3f2`; its run has not been observed here. A4/A9/A10 remain
-   red/blocked — see `docs/20`.
+   *Build* ❌ (Build also failed at the pre-slice runs). Run 82 at the support
+   docs head `e6e5242` repeated exactly that shape — the two jobs this slice can
+   affect are ✅, the three blocked gates ❌. A4/A9/A10 remain red/blocked — see
+   `docs/20`.
 2. **Next unblocked feature work: the users/roles write slice.** Support landed
    2026-12-02 (`422c3f2`), so **every B2 admin read screen now exists**. The
    natural sequel is a **write slice** — invite/deactivate an account or
