@@ -7,9 +7,10 @@
 > queue, a payments viewer, a read-only audit trail (both 2026-11-30), a
 > read-only users/roles directory, a reports summary, an outbox job viewer, a
 > pricing simulator and returns viewer (all 2026-12-01), plus read-only
-> logistics and support viewers and the first users/roles write slice (all
-> 2026-12-02). A12 is closed too. **Resume at the remaining audited write halves,
-> not at the blocked Scope A gates — see [Resume point](#resume-point).**
+> logistics and support viewers and the users/roles write surface — deactivate,
+> reactivate, invite and role assignment (2026-12-02). A12 is closed too.
+> **Resume at the remaining audited write halves, not at the blocked Scope A
+> gates — see [Resume point](#resume-point).**
 >
 > What changed on 2026-11-26: A1 reconciled the docs with the implementation;
 > A2 added 55 contract tests to `@medichain/api-client` (61 after the
@@ -44,6 +45,24 @@
 > against, and it is pure/testable with zero infrastructure.
 
 ## Where we are (session log)
+
+- **2026-12-02 — B2 users/roles: invite and role assignment.** Code commit
+  `9219f99`; this docs update follows. `POST /users/invite` (`user:write`)
+  creates a `PENDING_VERIFICATION` account with an argon2 hash of a random
+  unknown password, assigns tenant roles, audits, and issues a reset code so the
+  invitee claims the account through the existing flow. Delivery is best-effort:
+  the account is committed even if mail fails, and forgot-password still works.
+  Email/phone are normalised and a duplicate contact is a 409. `POST
+  /users/:id/roles` and `DELETE /users/:id/roles/:roleId` grant and revoke tenant
+  roles only (a global `SUPER_ADMIN` is unreachable), refuse self-editing, audit
+  the change, and invalidate the user's cached session grants so it applies on
+  the next request. Also added `PasswordService.hashUnknown()` and the admin
+  invite form + per-user role editor. Contract **81 paths / 37 schemas**.
+  Verified locally: backend typecheck ✅, unit **535/535** (10 new cases), lint ✅
+  (21-warning baseline), boundaries ✅ (240 files), api-client **98/98** (3 new),
+  admin typecheck/lint/build ✅ — 31 routes, `git diff --check` clean. **Not
+  verified:** no browser render, live API or DB-backed suite. The remaining
+  users/roles work is a buyer-facing support/ticket surface, not this module.
 
 - **2026-12-02 — A9: dependency-audit gate cleared.** Code commit `54f7570`;
   this docs update follows. Upgraded `next` 16.3.5 → **16.4.6** (website, admin)
@@ -990,7 +1009,7 @@ library Prisma wraps as `Decimal`); domain must stay pure, so it imports
 
 ## Resume point
 
-### Next session — start here (after the 2026-12-01 slice)
+### Next session — start here (after the 2026-12-02 slices)
 
 Check `git log -1` for the actual head before doing anything else. Pick up in
 this order:
@@ -1006,13 +1025,14 @@ this order:
    exactly that shape — the two jobs these slices can affect are ✅, the blocked
    gates ❌. **Run 86 at `26cfdba` is green on all four**: *Tests + coverage*,
    *Lint · Typecheck · Boundaries*, *Security scans* and *Build* ✅. The only red
-   job left is *Mobile auth (live API)* (A4) — see `docs/20`.
-2. **Next unblocked feature work: the next audited write slice.** The first
-   users/roles write slice landed 2026-12-02 (`fdb354e`): account
-   deactivate/reactivate and role capability grant/revoke. What remains there is
-   **invite/create and role assignment**, which need an onboarding credential
-   flow before code. The other B2 modules (returns, logistics, support) still
-   lack their audited write halves; each needs a deliberate design first.
+   job left is *Mobile auth (live API)* (A4) — see `docs/20`. The invite/role
+   head is `9219f99`; its run has not been observed here.
+2. **Next unblocked feature work: the next audited write slice.** The users/roles
+   write surface is now complete: deactivate/reactivate and role capability
+   grant/revoke (`fdb354e`), then invite and role assignment (`9219f99`). The
+   other B2 modules (returns, logistics, support) still lack their audited write
+   halves — returns approve/receive/credit, logistics dispatch/delivery, support
+   raise/assign/resolve — and each needs a deliberate design first.
 3. **Do not re-estimate blocked work as local code.** A4 needs authenticated CI
    logs, A3 a Playwright runner with a seeded DB and staff fixture, A5 a device,
    and A6–A8 a concrete consumer. The DB-backed payment/audit suites need
@@ -1029,12 +1049,12 @@ B2 admin slices — a payments viewer with a reasoned refund (`206eb9d`) and a
 read-only audit trail (`6596f38`) — and the 2026-12-01 pass added a read-only
 users/roles directory, a reports summary and a jobs viewer. The 2026-12-02 pass
 added read-only logistics (`6472ac6`) and support (`422c3f2`) viewers, so **every
-B2 admin read screen now exists**. The first write slice followed the same day:
-account deactivate/reactivate and role capability grant/revoke (`fdb354e`). The
-remaining B2 work is the other modules' audited write halves, plus invite/create
-and role assignment in users/roles. A9 (dependency audit) and A10 (container
-scan) are closed; the only remaining red CI job is A4, which needs an
-authenticated log artifact this environment does not have.
+B2 admin read screen now exists**. The users/roles write surface followed the
+same day: deactivate/reactivate and role capability grant/revoke (`fdb354e`),
+then invite and role assignment (`9219f99`). The remaining B2 work is the other
+modules' audited write halves. A9 (dependency audit) and A10 (container scan)
+are closed; the only remaining red CI job is A4, which needs an authenticated
+log artifact this environment does not have.
 
 P11's screens are `/schemes`, `/notifications/templates`, `/price-lists`,
 `/stock`, `/credit`, `/invoices`, plus `/prescriptions` (2026-11-26),

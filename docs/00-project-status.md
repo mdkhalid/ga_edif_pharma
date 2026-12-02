@@ -11,10 +11,10 @@
 > no-access guard (`7159845`), a reports summary (`1842a43`), an outbox job
 > viewer (`c720217`), a pricing simulator (`d18a84b`) and a returns viewer
 > (`38288f2`). On 2026-12-02 it gained read-only logistics (`6472ac6`) and support
-> (`422c3f2`) viewers and the first users/roles write slice (`fdb354e`: account
-> deactivate/reactivate, role capability grant/revoke). The api-client now has
-> **95 tests** and backend unit tests **525/525**; the contract is **78 paths /
-> 35 schemas**. The jobs slice adds
+> (`422c3f2`) viewers, the users/roles write slice (`fdb354e`: account
+> deactivate/reactivate, role capability grant/revoke) and invite + role
+> assignment (`9219f99`). The api-client now has **98 tests** and backend unit
+> tests **535/535**; the contract is **81 paths / 37 schemas**. The jobs slice adds
 > `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
 > the returns, logistics and support slices add the `return_request`, `shipment`
 > and `support_ticket` tables — existing databases need `migrate deploy`. `test:all` was **568/568 across 49 suites** in the
@@ -445,6 +445,24 @@ isolated). **Environment note:** this shell has `NODE_ENV=production`, so
 `npm install` omits dev dependencies and `@types/express` disappears; use
 `npm install --include=dev` before typechecking.
 
+### 2026-12-02 — B2 invite and role assignment (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **535/535**, incl. 10 new invite/role cases |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; 240 files |
+| Contract | `npm run openapi:generate`, `npm run generate --workspace=@medichain/api-client` | **81 paths / 37 schemas** |
+| Api-client | `npm run build`, `typecheck`, `test --workspace=@medichain/api-client` | **98/98** incl. 3 new write cases |
+| Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 31 routes |
+| Diff hygiene | `git diff --check` | clean |
+
+No migration: it writes the existing `user`, `user_role` and `otp_challenge`
+tables. Invite delivery is best-effort; the account is committed even if the
+claim code cannot be sent. Not performed here: browser render, live API or
+DB-backed suite. The head is `9219f99`; its CI run has not been observed here.
+
 ---
 
 ## 5. Open items, in priority order
@@ -842,13 +860,15 @@ in this file.
    (A9, the dependency audit, and A10, the container scan, are closed — see the
    2026-12-02 verification above.)
 3. **Recommended next task:** not the Scope A gates. Every B2 admin read screen
-   now exists, and account deactivate/reactivate and role capability grants are
-   writable (`fdb354e`). The next write work is invite/create and role assignment
-   in users/roles, or another module's audited write half (returns, logistics,
-   support). Re-seed any database where the new `job:manage` grant must appear;
-   run `migrate deploy` for `return_request`, `shipment` and `support_ticket`.
-   The audit-trail (`6596f38`), returns (`38288f2`), logistics (`6472ac6`) and
-   support (`422c3f2`) slices are the patterns to follow:
+   exists and the users/roles write surface is complete — deactivate/reactivate,
+   capability grants (`fdb354e`), invite and role assignment (`9219f99`). The
+   remaining B2 work is another module's audited write half (returns approve/
+   receive/credit, logistics dispatch/delivery, support raise/assign/resolve).
+   Re-seed any database where the new `job:manage` grant must appear; run
+   `migrate deploy` for `return_request`, `shipment` and `support_ticket`.
+   The audit-trail (`6596f38`), returns (`38288f2`), logistics (`6472ac6`),
+   support (`422c3f2`) and invite/role-assignment (`9219f99`) slices are the
+   patterns to follow:
    shared type → query service → controller → regenerate OpenAPI (build the
    backend first) → regenerate api-client → endpoint module → admin screen → nav
    entry → docs.
