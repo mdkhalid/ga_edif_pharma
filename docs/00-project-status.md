@@ -17,13 +17,15 @@
 > create/dispatch/status (`59c188d`) and returns approve/reject (`9ede883`), and
 > the admin order detail now performs the existing manual status transitions
 > (`699dc1a`, UI-only), reports have a CSV export behind `report:export`
-> (`f4b86c3`), and the catalogue has CSV bulk import with a dry run behind
-> `catalog:import` (`b802a1e`). The api-client now has **107 tests** and backend
-> unit tests **576/576**; the contract is **89 paths / 45 schemas**. The jobs
-> slice adds
+> (`f4b86c3`), the catalogue has CSV bulk import with a dry run behind
+> `catalog:import` (`b802a1e`), and support now has the buyer conversation
+> (`561c72d`: raise/list/thread/reply plus staff replies). The api-client now has
+> **111 tests** and backend unit tests **586/586**; the contract is **94 paths /
+> 47 schemas**. The jobs slice adds
 > `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
-> the returns, logistics and support slices add the `return_request`, `shipment`
-> and `support_ticket` tables — existing databases need `migrate deploy`. `test:all` was **568/568 across 49 suites** in the
+> the returns, logistics and support slices add the `return_request`, `shipment`,
+> `support_ticket` and `support_message` tables — existing databases need
+> `migrate deploy`. `test:all` was **568/568 across 49 suites** in the
 > last DB-backed pass (2026-11-27) and has not been re-run since — Docker was
 > unavailable in this pass. No screen added on 2026-11-30 has been rendered in a
 > browser, and no new endpoint has been exercised against a live API.
@@ -582,6 +584,26 @@ performed here: browser render or live API; XLSX is not accepted. CI run 100 at
 the docs head `3e4a903` had *Tests + coverage*, *Lint · Typecheck · Boundaries*,
 *Security scans* and *Build* ✅; only *Mobile auth* stayed red.
 
+### 2026-12-02 — Support buyer conversation (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **586/586**, incl. 10 new conversation cases |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; 250 files |
+| Contract | `npm run openapi:generate`, `npm run generate --workspace=@medichain/api-client` | **94 paths / 47 schemas** |
+| Api-client | `npm run build`, `typecheck`, `test --workspace=@medichain/api-client` | **111/111** incl. 4 conversation cases |
+| Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 31 routes |
+| Website | `npm run typecheck`, `lint`, `build --workspace=@medichain/website` | pass — 18 routes incl. `/support` |
+| Diff hygiene | `git diff --check` | clean |
+
+New migration `20261202020000_support_message_persistence`; it has not been
+applied to a real database here. Internal notes are excluded in the query, and a
+cross-organisation ticket is a 404. Not performed here: browser render, live API
+or DB-backed suite; no notification is sent to the counterparty. The head is
+`561c72d`.
+
 ---
 
 ## 5. Open items, in priority order
@@ -982,16 +1004,17 @@ in this file.
    exists, the users/roles write surface is complete — deactivate/reactivate,
    capability grants (`fdb354e`), invite and role assignment (`9219f99`),
    support assignment/status (`c59e79d`), logistics create/dispatch/status
-   (`59c188d`) and returns approve/reject (`9ede883`) — the remaining B2 write
-   work is **returns receive/credit**, which needs a line-level return model,
-   then the stock ledger and a credit note, plus a buyer-facing support
-   raise/reply surface and order-status propagation from shipments. Re-seed any
+   (`59c188d`), returns approve/reject (`9ede883`) and the buyer support
+   conversation (`561c72d`) — the remaining B2 write work is **returns
+   receive/credit**, which needs a line-level return model, then the stock ledger
+   and a credit note, plus order-status propagation from shipments. Re-seed any
    database where the new `job:manage` grant must appear; run `migrate deploy`
-   for `return_request`, `shipment` and `support_ticket`.
+   for `return_request`, `shipment`, `support_ticket` and `support_message`.
    The audit-trail (`6596f38`), returns (`38288f2`), logistics (`6472ac6`),
    support (`422c3f2`), invite/role-assignment (`9219f99`), support-write
-   (`c59e79d`), logistics-write (`59c188d`), returns-write (`9ede883`) and the
-   reports export (`f4b86c3`) slices are the patterns to follow:
+   (`c59e79d`), logistics-write (`59c188d`), returns-write (`9ede883`), the
+   reports export (`f4b86c3`) and the support conversation (`561c72d`) slices are
+   the patterns to follow:
    shared type → query service → controller → regenerate OpenAPI (build the
    backend first) → regenerate api-client → endpoint module → admin screen → nav
    entry → docs.

@@ -10,8 +10,8 @@
 > logistics and support viewers, the users/roles write surface — deactivate,
 > reactivate, invite and role assignment — plus support assignment/status,
 > logistics create/dispatch/status, returns approve/reject, manual order status
-> transitions, reports CSV export and catalogue CSV import (2026-12-02). A12 is
-> closed too.
+> transitions, reports CSV export, catalogue CSV import and the support buyer
+> conversation (2026-12-02). A12 is closed too.
 > **Resume at the remaining audited write halves, not at the blocked Scope A
 > gates — see [Resume point](#resume-point).**
 >
@@ -48,6 +48,26 @@
 > against, and it is pure/testable with zero infrastructure.
 
 ## Where we are (session log)
+
+- **2026-12-02 — Support: buyer conversation.** Code commit `561c72d`; this docs
+  update follows. New `support_message` table (migration
+  `20261202020000_support_message_persistence`) with a tenant-scoped row per
+  message. Buyer surface: `POST /support/tickets` raises for the caller's
+  organisation, `GET /support/tickets/mine` lists it, `GET
+  /support/tickets/mine/:id` reads the thread, `POST
+  /support/tickets/mine/:id/messages` replies. Internal notes are excluded **in
+  the query**, and another organisation's ticket is a 404. A buyer reply on a
+  `RESOLVED` ticket reopens it; `CLOSED` is terminal. Staff: `GET
+  /support/tickets/:id` reads the full thread and `POST
+  /support/tickets/:id/messages` replies, optionally as an internal note, both
+  behind `support:manage`. Added typed client methods and UI on both sides — an
+  admin thread panel with the internal-note toggle, and a website `/support`
+  page to raise, list and reply. Contract **94 paths / 47 schemas**. Verified
+  locally: backend typecheck ✅, unit **586/586** (10 new), lint ✅ (21-warning
+  baseline), boundaries ✅ (250 files), api-client **111/111** (4 new), admin
+  and website typecheck/lint/build ✅ — 31 and 18 routes, `git diff --check`
+  clean. **Not verified:** no browser render, live API, DB-backed suite or
+  migration applied; no notification is sent to the counterparty.
 
 - **2026-12-02 — Catalogue: CSV bulk import.** Code commit `b802a1e`; this docs
   update follows. `POST /catalog/products/import` (`catalog:import`) takes CSV
@@ -1136,8 +1156,8 @@ this order:
    invite/role docs head `8d29e23`, the support-write docs head `e732201` (run
    90), the logistics-write docs head `56e17ab` (run 92), the returns docs head
    `d5a1296` (run 94), the order-UI docs head `122c753` (run 96), the reports
-   export docs head `7763fac` (run 98) and the catalogue-import docs head
-   `3e4a903` (run 100) repeated that shape.
+   export docs head `7763fac` (run 98), the catalogue-import docs head `3e4a903`
+   (run 100) and the support-conversation head `561c72d` repeated that shape.
 2. **Next unblocked feature work: the next audited write slice.** The users/roles
    write surface is complete (deactivate/reactivate, capability grants, invite,
    role assignment), support assignment/status (`c59e79d`), logistics
@@ -1167,9 +1187,10 @@ same day: deactivate/reactivate and role capability grant/revoke (`fdb354e`),
 then invite and role assignment (`9219f99`), then support assignment/status
 (`c59e79d`), logistics create/dispatch/status (`59c188d`), returns
 approve/reject (`9ede883`), the admin order-transition UI (`699dc1a`), reports
-CSV export (`f4b86c3`) and catalogue CSV import (`b802a1e`). The remaining B2
-work is returns receive/credit, plus the buyer-facing support surface and
-order-status propagation. A9 (dependency audit) and A10 (container scan)
+CSV export (`f4b86c3`), catalogue CSV import (`b802a1e`) and the support buyer
+conversation (`561c72d`). The remaining B2 work is returns receive/credit and
+order-status propagation from shipments. A9 (dependency audit) and A10
+(container scan)
 are closed; the only remaining red CI job is A4, which needs an authenticated
 log artifact this environment does not have.
 

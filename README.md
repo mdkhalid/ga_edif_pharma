@@ -185,7 +185,7 @@ navigation), plus catalogue browse, salt search, cart, checkout and order histor
 website. The admin portal has viewers for onboarding, catalogue (with CSV bulk import), orders (+ detail with manual status transitions),
 price lists, schemes, stock, credit, invoices, prescriptions, **payments**, the
 **audit trail**, a **users/roles** directory (invite, deactivate/reactivate, role assignment and capability grants, with audit and session revocation), a **reports** summary with CSV export, an
-outbox **jobs** viewer, a **pricing** simulator, a **returns** queue with approve/reject decisions, a **logistics** queue with shipment create/dispatch/status, and a **support** queue with assignment and status workflow. None of these screens has been rendered in a browser here; every claim
+outbox **jobs** viewer, a **pricing** simulator, a **returns** queue with approve/reject decisions, a **logistics** queue with shipment create/dispatch/status, and a **support** queue with assignment, threads and status workflow; the website has a matching **Support** page to raise and reply to tickets. None of these screens has been rendered in a browser here; every claim
 rests on typecheck, lint and `next build`. See [the roadmap](docs/05-phases-roadmap.md)
 and [Project Status](docs/00-project-status.md) for what was executed rather than merely
 written.
