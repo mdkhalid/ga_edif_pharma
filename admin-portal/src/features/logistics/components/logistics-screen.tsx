@@ -1,12 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, createLogisticsApi } from '@medichain/api-client';
 import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
-import type { ShipmentStatus } from '@medichain/shared-types';
+import {
+  Capability,
+  SHIPMENT_TRANSITIONS,
+  type CreateShipmentRequest,
+  type ShipmentStatus,
+  type ShipmentSummary,
+} from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
+import { usePermission } from '@/features/auth/use-permission';
 
 const STATUS_TONE: Record<string, string> = {
   CREATED: 'bg-slate-100 text-slate-600 ring-slate-400/20',
@@ -32,20 +39,31 @@ function formatDate(value: string | null): string {
   return value === null ? '—' : new Date(value).toLocaleString();
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : 'The action failed. Try again.';
+}
+
 /**
- * Read-only shipment viewer (B2).
+ * Shipment queue with lifecycle writes (B2).
  *
- * Creating a shipment, dispatching it and recording delivery change stock and
- * order status, so they are an audited write slice and are not offered here. The
- * API is the authority on `logistics:read`; this screen only avoids a call that
- * would 403.
+ * Writes record the shipment only: they do not change the order's status or
+ * stock, because partial dispatch needs line-level quantities. The server
+ * enforces `logistics:write`; this screen only offers transitions the shared
+ * state machine allows.
  */
 export function LogisticsScreen() {
+  const { can } = usePermission();
+  const queryClient = useQueryClient();
+  const canWrite = can(Capability.LOGISTICS_WRITE);
+
   const [status, setStatus] = useState<'ALL' | ShipmentStatus>('ALL');
   const [organisationId, setOrganisationId] = useState('');
   const [orderId, setOrderId] = useState('');
   const [trackingNumber, setTrackingNumber] = useState('');
   const [page, setPage] = useState(1);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
   const shipments = useQuery({
     queryKey: ['logistics', 'shipments', status, organisationId, orderId, trackingNumber, page],
@@ -60,6 +78,59 @@ export function LogisticsScreen() {
           pageSize: 25,
         }),
       ),
+  });
+
+  function refresh(): void {
+    void queryClient.invalidateQueries({ queryKey: ['logistics'] });
+  }
+
+  const create = useMutation({
+    mutationFn: (input: CreateShipmentRequest) =>
+      callAuthed((client) => createLogisticsApi(client).create(input)),
+    onMutate: () => {
+      setBusy('create');
+      setActionError(null);
+      setNotice(null);
+    },
+    onSuccess: () => {
+      refresh();
+      setNotice('Shipment created.');
+    },
+    onError: (error) => setActionError(errorMessage(error)),
+    onSettled: () => setBusy(null),
+  });
+
+  const dispatch = useMutation({
+    mutationFn: (id: string) => callAuthed((client) => createLogisticsApi(client).dispatch(id)),
+    onMutate: (id) => {
+      setBusy(id);
+      setActionError(null);
+      setNotice(null);
+    },
+    onSuccess: () => {
+      refresh();
+      setNotice('Shipment dispatched.');
+    },
+    onError: (error) => setActionError(errorMessage(error)),
+    onSettled: () => setBusy(null),
+  });
+
+  const move = useMutation({
+    mutationFn: (input: { id: string; status: ShipmentStatus; failureReason?: string }) =>
+      callAuthed((client) =>
+        createLogisticsApi(client).changeStatus(input.id, input.status, input.failureReason),
+      ),
+    onMutate: (input) => {
+      setBusy(input.id);
+      setActionError(null);
+      setNotice(null);
+    },
+    onSuccess: () => {
+      refresh();
+      setNotice('Shipment status updated.');
+    },
+    onError: (error) => setActionError(errorMessage(error)),
+    onSettled: () => setBusy(null),
   });
 
   if (shipments.isPending) {
@@ -90,9 +161,123 @@ export function LogisticsScreen() {
         <h1 className="text-2xl font-semibold text-slate-900">Logistics</h1>
         <p className="mt-1 text-sm text-slate-500">
           {pageData.meta.total} shipment{pageData.meta.total === 1 ? '' : 's'} in this tenant.
-          Read-only: dispatch and proof of delivery are not available here.
+          Dispatch and delivery changes are audited. Order status and stock are not changed here.
         </p>
       </div>
+
+      {actionError !== null ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Action failed</CardTitle>
+            <CardDescription>{actionError}</CardDescription>
+          </CardHeader>
+        </Card>
+      ) : null}
+
+      {notice !== null ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Done</CardTitle>
+            <CardDescription>{notice}</CardDescription>
+          </CardHeader>
+        </Card>
+      ) : null}
+
+      {canWrite ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Create a shipment</CardTitle>
+            <CardDescription>
+              Against a confirmed or processing order. The order status is not changed.
+            </CardDescription>
+          </CardHeader>
+          <form
+            className="mt-4 flex flex-wrap items-end gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const newOrderId = String(form.get('orderId') ?? '').trim();
+              if (newOrderId === '') return setActionError('Enter the order id.');
+              const transporterName = String(form.get('transporterName') ?? '').trim();
+              const tracking = String(form.get('trackingNumber') ?? '').trim();
+              const expected = String(form.get('expectedDeliveryAt') ?? '').trim();
+              const notes = String(form.get('notes') ?? '').trim();
+
+              create.mutate({
+                orderId: newOrderId,
+                ...(transporterName === '' ? {} : { transporterName }),
+                ...(tracking === '' ? {} : { trackingNumber: tracking }),
+                ...(expected === '' ? {} : { expectedDeliveryAt: expected }),
+                ...(notes === '' ? {} : { notes }),
+              });
+              event.currentTarget.reset();
+            }}
+          >
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700" htmlFor="ship-order">
+                Order id
+              </label>
+              <input
+                id="ship-order"
+                name="orderId"
+                required
+                maxLength={36}
+                placeholder="UUID"
+                className="h-10 w-64 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700" htmlFor="ship-transporter">
+                Transporter
+              </label>
+              <input
+                id="ship-transporter"
+                name="transporterName"
+                maxLength={200}
+                placeholder="e.g. BlueDart"
+                className="h-10 w-44 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700" htmlFor="ship-tracking">
+                Tracking number
+              </label>
+              <input
+                id="ship-tracking"
+                name="trackingNumber"
+                maxLength={120}
+                placeholder="e.g. AWB123456"
+                className="h-10 w-44 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700" htmlFor="ship-expected">
+                Expected delivery
+              </label>
+              <input
+                id="ship-expected"
+                name="expectedDeliveryAt"
+                type="datetime-local"
+                className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700" htmlFor="ship-notes">
+                Notes
+              </label>
+              <input
+                id="ship-notes"
+                name="notes"
+                maxLength={2000}
+                className="h-10 w-56 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+              />
+            </div>
+            <Button size="sm" type="submit" disabled={busy === 'create'}>
+              Create
+            </Button>
+          </form>
+        </Card>
+      ) : null}
 
       <form
         className="flex flex-wrap items-end gap-4"
@@ -189,6 +374,7 @@ export function LogisticsScreen() {
                   <th className="p-3">Transporter / tracking</th>
                   <th className="p-3">Organisation / order</th>
                   <th className="p-3">Delivery</th>
+                  <th className="p-3">Workflow</th>
                 </tr>
               </thead>
               <tbody>
@@ -232,6 +418,21 @@ export function LogisticsScreen() {
                         </span>
                       ) : null}
                     </td>
+                    <td className="p-3">
+                      {canWrite ? (
+                        <ShipmentWorkflow
+                          key={`${item.id}:${item.status}`}
+                          shipment={item}
+                          busy={busy === item.id}
+                          onDispatch={() => dispatch.mutate(item.id)}
+                          onMove={(nextStatus, failureReason) =>
+                            move.mutate({ id: item.id, status: nextStatus, failureReason })
+                          }
+                        />
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -263,6 +464,87 @@ export function LogisticsScreen() {
           </Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function ShipmentWorkflow({
+  shipment,
+  busy,
+  onDispatch,
+  onMove,
+}: {
+  shipment: ShipmentSummary;
+  busy: boolean;
+  onDispatch: () => void;
+  onMove: (status: ShipmentStatus, failureReason?: string) => void;
+}) {
+  const next = SHIPMENT_TRANSITIONS[shipment.status];
+  const [nextStatus, setNextStatus] = useState<ShipmentStatus | ''>(next[0] ?? '');
+  const [failureReason, setFailureReason] = useState('');
+
+  if (shipment.status === 'CREATED') {
+    return (
+      <div className="flex gap-1">
+        <Button size="sm" variant="secondary" type="button" disabled={busy} onClick={onDispatch}>
+          Dispatch
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => onMove('CANCELLED')}
+        >
+          Cancel
+        </Button>
+      </div>
+    );
+  }
+
+  if (next.length === 0) {
+    return <span className="text-xs text-slate-400">No further changes.</span>;
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <select
+        aria-label={`Next status for ${shipment.shipmentNo}`}
+        value={nextStatus}
+        onChange={(event) => setNextStatus(event.target.value as ShipmentStatus)}
+        className="h-8 w-40 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-xs"
+      >
+        {next.map((value) => (
+          <option key={value} value={value}>
+            {value.toLowerCase()}
+          </option>
+        ))}
+      </select>
+      {nextStatus === 'DELIVERY_FAILED' ? (
+        <input
+          aria-label={`Failure reason for ${shipment.shipmentNo}`}
+          value={failureReason}
+          onChange={(event) => setFailureReason(event.target.value)}
+          maxLength={500}
+          placeholder="failure reason"
+          className="h-8 w-40 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-xs"
+        />
+      ) : null}
+      <Button
+        size="sm"
+        variant="secondary"
+        type="button"
+        disabled={
+          busy ||
+          nextStatus === '' ||
+          (nextStatus === 'DELIVERY_FAILED' && failureReason.trim() === '')
+        }
+        onClick={() => {
+          if (nextStatus !== '') onMove(nextStatus, failureReason.trim() || undefined);
+        }}
+      >
+        Move
+      </Button>
     </div>
   );
 }

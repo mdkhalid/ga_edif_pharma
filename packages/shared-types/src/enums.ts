@@ -455,6 +455,28 @@ export const ShipmentStatus = {
 export type ShipmentStatus = (typeof ShipmentStatus)[keyof typeof ShipmentStatus];
 
 /**
+ * Allowed shipment transitions.
+ *
+ * `DELIVERED` and `CANCELLED` are terminal. `DELIVERY_FAILED → DISPATCHED` is a
+ * re-dispatch, which is why a failed attempt is recorded rather than deleted.
+ */
+export const SHIPMENT_TRANSITIONS: Readonly<
+  Record<ShipmentStatus, readonly ShipmentStatus[]>
+> = {
+  CREATED: ['DISPATCHED', 'CANCELLED'],
+  DISPATCHED: ['IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED', 'DELIVERY_FAILED', 'CANCELLED'],
+  IN_TRANSIT: ['OUT_FOR_DELIVERY', 'DELIVERED', 'DELIVERY_FAILED', 'CANCELLED'],
+  OUT_FOR_DELIVERY: ['DELIVERED', 'DELIVERY_FAILED', 'CANCELLED'],
+  DELIVERED: [],
+  DELIVERY_FAILED: ['DISPATCHED', 'CANCELLED'],
+  CANCELLED: [],
+};
+
+export function canTransitionShipment(from: ShipmentStatus, to: ShipmentStatus): boolean {
+  return SHIPMENT_TRANSITIONS[from].includes(to);
+}
+
+/**
  * Support-ticket lifecycle (B2 read-only viewer first; assignment and status
  * writes are a separate slice).
  *

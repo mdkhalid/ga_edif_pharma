@@ -1425,7 +1425,42 @@ export interface paths {
         /** List shipments for the current tenant */
         get: operations["shipmentsList"];
         put?: never;
-        post?: never;
+        /** Create a shipment against a confirmed order */
+        post: operations["shipmentsCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/logistics/shipments/{id}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record dispatch details and mark the shipment dispatched */
+        post: operations["shipmentsDispatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/logistics/shipments/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a shipment to another status */
+        post: operations["shipmentsChangeStatus"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1867,6 +1902,32 @@ export interface components {
         CancelInvoiceDto: {
             /** @example Billed to the wrong GSTIN; re-issuing. */
             reason?: string;
+        };
+        CreateShipmentDto: {
+            /** Format: uuid */
+            orderId: string;
+            /** @example BlueDart */
+            transporterName?: string;
+            /** @example AWB123456 */
+            trackingNumber?: string;
+            /** Format: date-time */
+            expectedDeliveryAt?: string;
+            notes?: string;
+        };
+        DispatchShipmentDto: {
+            /** @example BlueDart */
+            transporterName?: string;
+            /** @example AWB123456 */
+            trackingNumber?: string;
+            /** Format: date-time */
+            expectedDeliveryAt?: string;
+        };
+        ChangeShipmentStatusDto: {
+            /** @enum {string} */
+            status: "CREATED" | "DISPATCHED" | "IN_TRANSIT" | "OUT_FOR_DELIVERY" | "DELIVERED" | "DELIVERY_FAILED" | "CANCELLED";
+            /** @example Buyer refused the delivery */
+            failureReason?: string;
+            note?: string;
         };
         AssignSupportTicketDto: {
             /** Format: uuid */
@@ -3988,6 +4049,73 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    shipmentsCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateShipmentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    shipmentsDispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchShipmentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    shipmentsChangeStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeShipmentStatusDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

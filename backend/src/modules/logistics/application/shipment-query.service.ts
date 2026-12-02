@@ -2,9 +2,28 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import type { ShipmentPage, ShipmentStatus, ShipmentSummary } from '@medichain/shared-types';
 
+import { NotFoundError } from '../../../common/exceptions/domain.exception';
 import { buildOffsetMeta, resolveOffset } from '../../../common/utils/pagination.util';
 import { ExtendedPrismaClient, PRISMA_EXTENDED } from '../../../database/prisma.service';
 import type { ListShipmentsQuery } from '../api/dto/shipment.dto';
+
+/** Shared by the list and the post-write read so the two cannot drift. */
+const SHIPMENT_SUMMARY_SELECT = {
+  id: true,
+  tenantId: true,
+  organisationId: true,
+  orderId: true,
+  shipmentNo: true,
+  transporterName: true,
+  trackingNumber: true,
+  status: true,
+  failureReason: true,
+  expectedDeliveryAt: true,
+  dispatchedAt: true,
+  deliveredAt: true,
+  notes: true,
+  createdAt: true,
+} as const;
 
 interface ShipmentRow {
   readonly id: string;
@@ -49,27 +68,10 @@ export class ShipmentQueryService {
         : {}),
     };
 
-    const select = {
-      id: true,
-      tenantId: true,
-      organisationId: true,
-      orderId: true,
-      shipmentNo: true,
-      transporterName: true,
-      trackingNumber: true,
-      status: true,
-      failureReason: true,
-      expectedDeliveryAt: true,
-      dispatchedAt: true,
-      deliveredAt: true,
-      notes: true,
-      createdAt: true,
-    } as const;
-
     const [rows, total] = await Promise.all([
       this.prisma.shipment.findMany({
         where,
-        select,
+        select: SHIPMENT_SUMMARY_SELECT,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: resolved.skip,
         take: resolved.take,
@@ -81,6 +83,17 @@ export class ShipmentQueryService {
       data: (rows as unknown as readonly ShipmentRow[]).map(toSummary),
       meta: buildOffsetMeta(total, resolved),
     };
+  }
+
+  /** Reads one shipment after a write, using the same projection as the list. */
+  async getById(tenantId: string, id: string): Promise<ShipmentSummary> {
+    const row = await this.prisma.shipment.findFirst({
+      where: { id, tenantId },
+      select: SHIPMENT_SUMMARY_SELECT,
+    });
+
+    if (row === null) throw new NotFoundError('Shipment not found.');
+    return toSummary(row as unknown as ShipmentRow);
   }
 }
 

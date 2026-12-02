@@ -419,6 +419,47 @@ describe('payments', () => {
   });
 });
 
+describe('logistics writes', () => {
+  it('POSTs a new shipment and unwraps it', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 's-1', status: 'CREATED' } }));
+    const shipment = await createLogisticsApi(harness.client).create({
+      orderId: 'o-1',
+      transporterName: 'BlueDart',
+    });
+
+    expect(shipment).toEqual({ id: 's-1', status: 'CREATED' });
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/logistics/shipments');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({
+      orderId: 'o-1',
+      transporterName: 'BlueDart',
+    });
+  });
+
+  it('POSTs a dispatch with tracking details', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 's-1', status: 'DISPATCHED' } }));
+    await createLogisticsApi(harness.client).dispatch('s-1', { trackingNumber: 'AWB1' });
+
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/logistics/shipments/s-1/dispatch');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({ trackingNumber: 'AWB1' });
+  });
+
+  it('POSTs a status change with a failure reason', async () => {
+    const harness = createHarness(() =>
+      jsonResponse({ data: { id: 's-1', status: 'DELIVERY_FAILED' } }),
+    );
+    await createLogisticsApi(harness.client).changeStatus('s-1', 'DELIVERY_FAILED', 'refused');
+
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/logistics/shipments/s-1/status');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({
+      status: 'DELIVERY_FAILED',
+      failureReason: 'refused',
+    });
+  });
+});
+
 describe('support writes', () => {
   it('POSTs an assignment and unwraps the ticket', async () => {
     const harness = createHarness(() => jsonResponse({ data: { id: 't-1', status: 'IN_PROGRESS' } }));

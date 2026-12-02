@@ -30,3 +30,29 @@ export interface ShipmentSummary {
 }
 
 export type ShipmentPage = OffsetPaginated<ShipmentSummary>;
+
+/** Creates a shipment against a confirmed order. */
+export interface CreateShipmentRequest {
+  readonly orderId: string;
+  readonly transporterName?: string;
+  readonly trackingNumber?: string;
+  /** ISO 8601. */
+  readonly expectedDeliveryAt?: string;
+  readonly notes?: string;
+}
+
+/** Records dispatch details and moves the shipment to DISPATCHED. */
+export interface DispatchShipmentRequest {
+  readonly transporterName?: string;
+  readonly trackingNumber?: string;
+  /** ISO 8601. */
+  readonly expectedDeliveryAt?: string;
+}
+
+/** Moves a shipment to another status along the allowed transitions. */
+export interface ChangeShipmentStatusRequest {
+  readonly status: ShipmentStatus;
+  /** Required when moving to DELIVERY_FAILED. */
+  readonly failureReason?: string;
+  readonly note?: string;
+}

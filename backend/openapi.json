@@ -3415,6 +3415,112 @@
         "tags": [
           "logistics"
         ]
+      },
+      "post": {
+        "operationId": "shipmentsCreate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateShipmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a shipment against a confirmed order",
+        "tags": [
+          "logistics"
+        ]
+      }
+    },
+    "/logistics/shipments/{id}/dispatch": {
+      "post": {
+        "operationId": "shipmentsDispatch",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispatchShipmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record dispatch details and mark the shipment dispatched",
+        "tags": [
+          "logistics"
+        ]
+      }
+    },
+    "/logistics/shipments/{id}/status": {
+      "post": {
+        "operationId": "shipmentsChangeStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeShipmentStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Move a shipment to another status",
+        "tags": [
+          "logistics"
+        ]
       }
     },
     "/support/tickets": {
@@ -4571,6 +4677,77 @@
             "maxLength": 200
           }
         }
+      },
+      "CreateShipmentDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transporterName": {
+            "type": "string",
+            "example": "BlueDart"
+          },
+          "trackingNumber": {
+            "type": "string",
+            "example": "AWB123456"
+          },
+          "expectedDeliveryAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderId"
+        ]
+      },
+      "DispatchShipmentDto": {
+        "type": "object",
+        "properties": {
+          "transporterName": {
+            "type": "string",
+            "example": "BlueDart"
+          },
+          "trackingNumber": {
+            "type": "string",
+            "example": "AWB123456"
+          },
+          "expectedDeliveryAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ChangeShipmentStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "DISPATCHED",
+              "IN_TRANSIT",
+              "OUT_FOR_DELIVERY",
+              "DELIVERED",
+              "DELIVERY_FAILED",
+              "CANCELLED"
+            ]
+          },
+          "failureReason": {
+            "type": "string",
+            "example": "Buyer refused the delivery"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ]
       },
       "AssignSupportTicketDto": {
         "type": "object",

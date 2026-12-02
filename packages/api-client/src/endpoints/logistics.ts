@@ -1,13 +1,19 @@
-import type { ShipmentPage, ShipmentStatus } from '@medichain/shared-types';
+import type {
+  CreateShipmentRequest,
+  DispatchShipmentRequest,
+  ShipmentPage,
+  ShipmentStatus,
+  ShipmentSummary,
+} from '@medichain/shared-types';
 
-import { unwrapPage, type MediChainClient } from '../client';
+import { unwrap, unwrapPage, type MediChainClient } from '../client';
 
 /**
- * Read-only logistics client (B2).
+ * Logistics client (B2).
  *
- * There is no create, dispatch or deliver method: those change stock and order
- * status and belong to an audited write slice. Keeping the client narrow makes
- * that boundary visible to every consumer.
+ * The reads are the viewer; the writes record the shipment lifecycle only. They
+ * do not change the order's status or stock — that propagation is a separate
+ * slice.
  */
 export interface ListShipmentsOptions {
   readonly status?: ShipmentStatus;
@@ -21,6 +27,14 @@ export interface ListShipmentsOptions {
 
 export interface LogisticsApi {
   list(options?: ListShipmentsOptions): Promise<ShipmentPage>;
+  create(input: CreateShipmentRequest): Promise<ShipmentSummary>;
+  dispatch(id: string, input?: DispatchShipmentRequest): Promise<ShipmentSummary>;
+  changeStatus(
+    id: string,
+    status: ShipmentStatus,
+    failureReason?: string,
+    note?: string,
+  ): Promise<ShipmentSummary>;
 }
 
 export function createLogisticsApi(client: MediChainClient): LogisticsApi {
@@ -28,6 +42,34 @@ export function createLogisticsApi(client: MediChainClient): LogisticsApi {
     async list(options = {}) {
       return unwrapPage<ShipmentPage>(
         await client.GET('/logistics/shipments', { params: { query: options } }),
+      );
+    },
+
+    async create(input) {
+      return unwrap<ShipmentSummary>(
+        await client.POST('/logistics/shipments', { body: input }),
+      );
+    },
+
+    async dispatch(id, input = {}) {
+      return unwrap<ShipmentSummary>(
+        await client.POST('/logistics/shipments/{id}/dispatch', {
+          params: { path: { id } },
+          body: input,
+        }),
+      );
+    },
+
+    async changeStatus(id, status, failureReason, note) {
+      return unwrap<ShipmentSummary>(
+        await client.POST('/logistics/shipments/{id}/status', {
+          params: { path: { id } },
+          body: {
+            status,
+            ...(failureReason === undefined ? {} : { failureReason }),
+            ...(note === undefined ? {} : { note }),
+          },
+        }),
       );
     },
   };

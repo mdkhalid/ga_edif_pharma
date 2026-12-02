@@ -1,18 +1,17 @@
 import { Module } from '@nestjs/common';
 
 import { ShipmentsController } from './api/shipments.controller';
+import { ShipmentAdminService } from './application/shipment-admin.service';
 import { ShipmentQueryService } from './application/shipment-query.service';
 
 /**
  * Logistics module (B2).
  *
- * The directory was an empty placeholder until this slice. It now exposes a
- * read-only view of shipments against the new `shipment` table; creation,
- * dispatch and proof-of-delivery writes are a separate, audited slice and are
- * not wired here.
+ * The viewer is joined by shipment-lifecycle writes. Order-status and stock
+ * propagation remain a separate slice.
  */
 @Module({
   controllers: [ShipmentsController],
-  providers: [ShipmentQueryService],
+  providers: [ShipmentQueryService, ShipmentAdminService],
 })
 export class LogisticsModule {}
