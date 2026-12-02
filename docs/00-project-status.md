@@ -29,18 +29,17 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🔴 **run 84 at head `8194563`** — *Tests + coverage* ✅ and
-> *Lint · Typecheck · Boundaries* ✅; *Security scans* ❌ (the dependency audit,
-> which **A9 fixed after this run** in `54f7570`), *Mobile auth (live API)* ❌
-> (A4) and *Build* ❌ (Build also failed at the pre-slice run 69; not diagnosed
-> here). Runs 82 and 83 repeated the same shape; run 81 (the logistics code head)
-> was cancelled by the support push.
+> **CI:** 🔴 **run 86 at head `26cfdba`** — *Tests + coverage* ✅, *Lint ·
+> Typecheck · Boundaries* ✅, *Security scans* ✅ and *Build* ✅; the only red job
+> is *Mobile auth (live API)* (A4, pre-existing since run 36). A9 (dependency
+> audit) and A10 (container scan) were cleared by the dependency refresh in
+> `54f7570`.
 > **Do not inherit green from any file — check the newest run.**
 > Historically red gates: *Mobile auth (live API)* at *Mobile auth flow*
 > (pre-existing since run 36), *Security scans* at *Dependency audit* (23 blocking
 > advisories at its worst; **cleared by A9 in `54f7570`**, now 0 high/critical),
-> and *Build* at *Container scan (Trivy)*. Trivy is not installed locally. Runs
-> 57–66 were red.
+> and *Build* at *Container scan (Trivy)* (also green at run 86). Runs 57–66 were
+> red.
 
 **What the 2026-09-30 pass changed, in one line:** the two claims this file and
 `19-development-plan-phase2.md` had carried for three sessions — that the scheme and
@@ -439,8 +438,10 @@ three known gates stayed red. Invite/create and role assignment remain owed.
 | Expo config | `npx expo config --type public` | resolves under forced zod 4 |
 
 No migration and no source change was needed beyond dependency versions and
-removing the stale `multer` allow-list entries. Not verified: a CI run with the
-new lockfile. **Environment note:** this shell has `NODE_ENV=production`, so
+removing the stale `multer` allow-list entries. **Confirmed in CI run 86**:
+*Security scans* ✅ with the new lockfile, and *Build* ✅ — which includes the
+container scan, so A10 is observed green too (the exact old CVE was never
+isolated). **Environment note:** this shell has `NODE_ENV=production`, so
 `npm install` omits dev dependencies and `@types/express` disappears; use
 `npm install --include=dev` before typechecking.
 
@@ -836,10 +837,10 @@ in this file.
 1. **Read** [the current plan](19-development-plan-phase2.md) → its *Resume
    point*, then [the backlog](20-shortfalls-and-estimates.md). Those two files
    carry the next task; this file records what has already been verified.
-2. **Do not start with a red CI gate.** A4 needs an authenticated GitHub log
-   artifact and A10 a Trivy binary or job log. They are blocked by
-   access/tooling, not by local code. (A9, the dependency audit, is closed —
-   see the 2026-12-02 verification above.)
+2. **Do not start with a red CI gate.** Only A4 remains red, and it needs an
+   authenticated GitHub log artifact — blocked by access, not by local code.
+   (A9, the dependency audit, and A10, the container scan, are closed — see the
+   2026-12-02 verification above.)
 3. **Recommended next task:** not the Scope A gates. Every B2 admin read screen
    now exists, and account deactivate/reactivate and role capability grants are
    writable (`fdb354e`). The next write work is invite/create and role assignment

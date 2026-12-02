@@ -142,15 +142,14 @@ change (CI fails on drift between the two).
 
 ## 5. Status
 
-🔴 **CI is red on `main`** — at the last checked run (84; head `8194563`),
-*Tests + coverage* and *Lint · Typecheck · Boundaries* passed; *Security scans*,
-*Mobile auth (live API)* and *Build* failed. *Security scans* was the dependency
-audit, which **A9 cleared after that run** (`54f7570`: 0 high/critical). The
-remaining persistent failures are *Mobile auth (live API)* (pre-existing since
-run 36) and *Container scan (Trivy)* — see
-[A4/A10](docs/20-shortfalls-and-estimates.md). None is a
-regression from this work: the two jobs that work can affect, lint/typecheck
-and tests+coverage, have reported green whenever they completed since run 65. See
+🔴 **CI is red on `main` only on the mobile auth job** — at run 86 (head
+`26cfdba`), *Tests + coverage*, *Lint · Typecheck · Boundaries*, *Security scans*
+and *Build* all passed. The dependency audit (**A9**, `54f7570`) and the
+container scan (**A10**) were cleared by the dependency refresh. The one
+remaining failure is *Mobile auth (live API)* (pre-existing since run 36) — see
+[A4](docs/20-shortfalls-and-estimates.md). None is a
+regression from this work: lint/typecheck, tests+coverage and the build have
+reported green. See
 [the status file](docs/00-project-status.md) for evidence. **Do not inherit
 "green" from this file** — check the newest run at
 `https://api.github.com/repos/mdkhalid/ga_edif_pharma/actions/runs?per_page=5`.
@@ -193,5 +192,5 @@ written.
 
 **Next session: start at the "Resume point" in
 [docs/19-development-plan-phase2.md](docs/19-development-plan-phase2.md#resume-point).**
-The B2 users/roles reader, reports summary, jobs viewer, pricing simulator and returns viewer landed on 2026-12-01; the logistics and support viewers and the first users/roles write slice landed on 2026-12-02, so every B2 read screen exists and account/capability administration is writable. The remaining B2 work is the other audited write halves. The dependency-audit gate (A9) is also cleared; the remaining red CI gates (A4/A10) stay blocked on
+The B2 users/roles reader, reports summary, jobs viewer, pricing simulator and returns viewer landed on 2026-12-01; the logistics and support viewers and the first users/roles write slice landed on 2026-12-02, so every B2 read screen exists and account/capability administration is writable. The remaining B2 work is the other audited write halves. The dependency-audit (A9) and container-scan (A10) gates are cleared; the one remaining red CI job (A4) stays blocked on
 access, not local code.
