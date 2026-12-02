@@ -3189,6 +3189,45 @@
         ]
       }
     },
+    "/reports/summary/export": {
+      "get": {
+        "operationId": "reportsExportCsv",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download the same summary as CSV",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/jobs": {
       "get": {
         "operationId": "jobsList",

@@ -1,17 +1,29 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError, createReportsApi } from '@medichain/api-client';
 import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
-import type { ReportSummary } from '@medichain/shared-types';
+import { Capability, type ReportSummary } from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
+import { usePermission } from '@/features/auth/use-permission';
 
 /** A date input is local and date-only; the API wants inclusive ISO bounds. */
 function toIso(value: string, endOfDay: boolean): string | undefined {
   if (value === '') return undefined;
   return `${value}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`;
+}
+
+/** Saves the server-produced CSV locally without another round trip. */
+function downloadCsv(csv: string): void {
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = 'report-summary.csv';
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 function formatMoney(value: string): string {
@@ -24,14 +36,30 @@ function formatMoney(value: string): string {
 /**
  * Read-only management summary (B2).
  *
- * There is no export button: that is a separate capability with a different
- * bulk-disclosure risk, and it has not been built. Every figure here is a
- * database aggregate from this tenant only; the API is the authority on the
- * capability, so this screen simply avoids offering a request that would 403.
+ * Every figure is a database aggregate from this tenant only. The CSV export is
+ * a separate capability (`report:export`) with a different bulk-disclosure risk,
+ * so the button appears only when the caller holds it; the API re-checks.
  */
 export function ReportsScreen() {
+  const { can } = usePermission();
+  const canExport = can(Capability.REPORT_EXPORT);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const exportCsv = useMutation({
+    mutationFn: () =>
+      callAuthed((client) =>
+        createReportsApi(client).exportCsv({
+          from: toIso(from, false),
+          to: toIso(to, true),
+        }),
+      ),
+    onMutate: () => setExportError(null),
+    onSuccess: (csv) => downloadCsv(csv),
+    onError: (error) =>
+      setExportError(error instanceof ApiError ? error.message : 'The export failed.'),
+  });
 
   const report = useQuery({
     queryKey: ['reports', 'summary', from, to],
@@ -111,7 +139,27 @@ export function ReportsScreen() {
         <Button size="sm" type="submit">
           Apply
         </Button>
+        {canExport ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            type="button"
+            disabled={exportCsv.isPending}
+            onClick={() => exportCsv.mutate()}
+          >
+            {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
+          </Button>
+        ) : null}
       </form>
+
+      {exportError !== null ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Export failed</CardTitle>
+            <CardDescription>{exportError}</CardDescription>
+          </CardHeader>
+        </Card>
+      ) : null}
 
       <Summary data={report.data} />
     </div>

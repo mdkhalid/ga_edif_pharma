@@ -15,6 +15,7 @@ export {
   createApiClient,
   unwrap,
   unwrapPage,
+  unwrapText,
   unwrapVoid,
   type ApiClientOptions,
   type MediChainClient,

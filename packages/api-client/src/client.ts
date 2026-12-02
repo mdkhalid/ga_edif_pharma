@@ -143,3 +143,20 @@ export async function unwrapVoid(result: {
   if (result.response.ok) return;
   throw await toApiError(result.response, result.error);
 }
+
+/**
+ * Returns a successful text body (CSV, plain text) or throws.
+ *
+ * Callers using this must request `parseAs: 'text'` from the generated client;
+ * otherwise openapi-fetch attempts JSON parsing and fails on a `text/csv` body.
+ */
+export async function unwrapText(result: {
+  data?: unknown;
+  error?: unknown;
+  response: Response;
+}): Promise<string> {
+  if (result.response.ok) {
+    return typeof result.data === 'string' ? result.data : '';
+  }
+  throw await toApiError(result.response, result.error);
+}

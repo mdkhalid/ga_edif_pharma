@@ -419,6 +419,28 @@ describe('payments', () => {
   });
 });
 
+describe('reports export', () => {
+  it('reads the CSV body as text and keeps the query window', async () => {
+    const csv = 'metric,value\n"orders.total","3"\n';
+    const harness = createHarness(
+      () =>
+        new Response(csv, {
+          status: 200,
+          headers: { 'content-type': 'text/csv; charset=utf-8' },
+        }),
+    );
+
+    const body = await createReportsApi(harness.client).exportCsv({
+      from: '2026-12-01T00:00:00.000Z',
+    });
+
+    expect(body).toBe(csv);
+    expect(harness.requests[0]?.method).toBe('GET');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/reports/summary/export');
+    expect(harness.requests[0]?.url.searchParams.get('from')).toBe('2026-12-01T00:00:00.000Z');
+  });
+});
+
 describe('returns writes', () => {
   it('POSTs an approval with its optional reason', async () => {
     const harness = createHarness(() => jsonResponse({ data: { id: 'r-1', status: 'APPROVED' } }));

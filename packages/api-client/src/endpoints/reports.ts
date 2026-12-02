@@ -1,13 +1,13 @@
 import type { ReportSummary } from '@medichain/shared-types';
 
-import { unwrap, type MediChainClient } from '../client';
+import { unwrap, unwrapText, type MediChainClient } from '../client';
 
 /**
- * Read-only reporting client (B2).
+ * Reporting client (B2).
  *
- * There is no export method: `report:export` is a different capability and a
- * different risk profile. Keeping that boundary in the client too means a
- * consumer cannot accidentally ask for a bulk export through this surface.
+ * `summary` needs `report:read`; `exportCsv` needs `report:export`. They are
+ * separate methods because they are separate capabilities and separate risk
+ * profiles — showing aggregates is not the same act as downloading them.
  */
 export interface SummaryReportOptions {
   /** Inclusive ISO 8601 lower bound. */
@@ -18,6 +18,8 @@ export interface SummaryReportOptions {
 
 export interface ReportsApi {
   summary(options?: SummaryReportOptions): Promise<ReportSummary>;
+  /** The same figures as CSV text, bounded by the same window. */
+  exportCsv(options?: SummaryReportOptions): Promise<string>;
 }
 
 export function createReportsApi(client: MediChainClient): ReportsApi {
@@ -25,6 +27,15 @@ export function createReportsApi(client: MediChainClient): ReportsApi {
     async summary(options = {}) {
       return unwrap<ReportSummary>(
         await client.GET('/reports/summary', { params: { query: options } }),
+      );
+    },
+
+    async exportCsv(options = {}) {
+      return unwrapText(
+        await client.GET('/reports/summary/export', {
+          params: { query: options },
+          parseAs: 'text',
+        }),
       );
     },
   };
