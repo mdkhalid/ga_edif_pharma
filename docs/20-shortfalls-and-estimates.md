@@ -1,6 +1,6 @@
 # 20 — Shortfalls, Estimates and Future Work
 
-> **Last updated:** 2026-12-02 · **Branch:** `main` (check `git log -1`; A1, A2, A11 and A12 closed; B2 payments `206eb9d`, audit trail `6596f38`, users/roles `ad1eb25`, reports `1842a43`, jobs `c720217`, pricing `d18a84b`, returns `38288f2`, logistics `6472ac6` and support `422c3f2` landed) ·
+> **Last updated:** 2026-12-02 · **Branch:** `main` (check `git log -1`; A1, A2, A11 and A12 closed; B2 payments `206eb9d`, audit trail `6596f38`, users/roles `ad1eb25`, reports `1842a43`, jobs `c720217`, pricing `d18a84b`, returns `38288f2`, logistics `6472ac6`, support `422c3f2` and the first users/roles write slice `fdb354e` landed) ·
 > **Purpose:** the honest backlog for work that is *not done yet*. This file
 > records gaps found during the 2026-11-25 pass, rough estimates, blockers, and
 > the order I recommend taking them in.
@@ -96,11 +96,28 @@ silently folded into "finish the design".
 | Item | What remains | Estimate | Status |
 |---|---|---:|---|
 | **B1 — Mobile P12** | Remaining: push, barcode scan, prescription upload (native modules absent). Landed 2026-11-26: catalogue browse, salt search, product detail, cart quantity/remove and checkout; order history + reorder predates it. Typecheck/lint and 11 pure cart-quantity tests pass; no device render | 8–15 d (partial) | [ ] — partially closed (`0a211b3`) |
-| **B2 — Admin modules** | Remaining: the audited write halves (returns approve/receive/credit, logistics dispatch/delivery, support raise/assign/resolve) and the users/roles write slice; every read screen now exists. Landed 2026-12-02 (`422c3f2`): read-only support viewer — new `support_ticket` table + migration, `GET /support/tickets` behind `support:manage`, tenant-scoped, filtered by status/priority/category/organisation/order/assignee/subject, paged, no raise/assign/resolve route. Landed 2026-12-02 (`6472ac6`): read-only logistics viewer — new `shipment` table + migration, `GET /logistics/shipments` behind `logistics:read`, tenant-scoped, filtered by status/organisation/order/tracking number, paged, no create/dispatch/delivery route. Landed 2026-12-01 (`38288f2`): read-only returns viewer — new `return_request` table + migration, `GET /returns` behind `return:read`, tenant-scoped filtered/paged, no approve/receive/credit route. Landed 2026-12-01 (`d18a84b`): read-only pricing simulator — `POST /pricing/simulate` behind `pricing:read`, runs the same engine the cart and invoice use against the caller's base prices and the organisation's real price-list overrides, returns priced lines plus totals, writes nothing. The controller fix for the reports `{ data }` envelope landed in the same commit. Landed 2026-12-01 (`c720217`): read-only outbox/jobs viewer — `GET /jobs` behind `job:manage`, tenant-scoped, filtered/paged, payload never selected, no retry/purge route; `job:manage` added to `TENANT_ADMIN` (existing DBs need a re-seed). Landed 2026-12-01 (`1842a43`): read-only reports summary — `GET /reports/summary` behind `report:read`, optional ISO date window, tenant-scoped database aggregates of orders/payments/invoices/prescriptions, decimal sums from `Decimal.toString()`, and a `/reports` screen. A unit test caught a real lower-bound bug before commit. Landed 2026-12-01 (`ad1eb25`): read-only users/roles directory — `GET /users` (`user:read`) and `GET /roles` (`role:read`), tenant filtered twice, filtered/paged, secret columns never selected, typed clients and a `/users` screen with capability-gated tabs. Landed 2026-11-30 (`6596f38`): read-only audit trail — `GET /audit/logs` behind `audit:read` with no write route, tenant filtered twice, deterministic ordering, typed client and an admin viewer with an expandable diff. Landed 2026-11-30 (`206eb9d`): finance payments screen — filtered/paged list, row detail and a reasoned refund of `CAPTURED` payments behind `payment:refund`, plus a nav entry behind `payment:read`; closes the follow-up named in A11. Landed 2026-11-26 (`b67f63b`): pharmacist prescriptions queue (filter, approve/reject with reason) via a new typed client factory; fixing its Swagger DTO types also repaired a real contract defect (`Record<string, never>` → `string | null`). Backend unit 512/512, api-client 91/91; admin typecheck/lint/build (31 routes) green. **Not verified:** no browser render, no live API, no DB-backed suite, no migration applied to a real DB | 8–17 d (partial) | [ ] — partially closed (`b67f63b`, `206eb9d`, `6596f38`, `ad1eb25`, `1842a43`, `c720217`, `d18a84b`, `38288f2`, `6472ac6`, `422c3f2`) |
+| **B2 — Admin modules** | Remaining: the other audited write halves (returns approve/receive/credit, logistics dispatch/delivery, support raise/assign/resolve), plus invite/create and role assignment in users/roles; every read screen now exists. Landed 2026-12-02 (`fdb354e`): users/roles write slice — `POST /users/:id/deactivate` (`user:deactivate`, self-deactivation refused, audit + session revocation), `POST /users/:id/reactivate` (`user:write`), and `POST/DELETE /roles/:id/capabilities[/:capability]` (`role:write`, tenant roles only, unknown capabilities rejected, role cache and session grants invalidated after commit). Landed 2026-12-02 (`422c3f2`): read-only support viewer — new `support_ticket` table + migration, `GET /support/tickets` behind `support:manage`, tenant-scoped, filtered by status/priority/category/organisation/order/assignee/subject, paged, no raise/assign/resolve route. Landed 2026-12-02 (`6472ac6`): read-only logistics viewer — new `shipment` table + migration, `GET /logistics/shipments` behind `logistics:read`, tenant-scoped, filtered by status/organisation/order/tracking number, paged, no create/dispatch/delivery route. Landed 2026-12-01 (`38288f2`): read-only returns viewer — new `return_request` table + migration, `GET /returns` behind `return:read`, tenant-scoped filtered/paged, no approve/receive/credit route. Landed 2026-12-01 (`d18a84b`): read-only pricing simulator — `POST /pricing/simulate` behind `pricing:read`, runs the same engine the cart and invoice use against the caller's base prices and the organisation's real price-list overrides, returns priced lines plus totals, writes nothing. The controller fix for the reports `{ data }` envelope landed in the same commit. Landed 2026-12-01 (`c720217`): read-only outbox/jobs viewer — `GET /jobs` behind `job:manage`, tenant-scoped, filtered/paged, payload never selected, no retry/purge route; `job:manage` added to `TENANT_ADMIN` (existing DBs need a re-seed). Landed 2026-12-01 (`1842a43`): read-only reports summary — `GET /reports/summary` behind `report:read`, optional ISO date window, tenant-scoped database aggregates of orders/payments/invoices/prescriptions, decimal sums from `Decimal.toString()`, and a `/reports` screen. A unit test caught a real lower-bound bug before commit. Landed 2026-12-01 (`ad1eb25`): read-only users/roles directory — `GET /users` (`user:read`) and `GET /roles` (`role:read`), tenant filtered twice, filtered/paged, secret columns never selected, typed clients and a `/users` screen with capability-gated tabs. Landed 2026-11-30 (`6596f38`): read-only audit trail — `GET /audit/logs` behind `audit:read` with no write route, tenant filtered twice, deterministic ordering, typed client and an admin viewer with an expandable diff. Landed 2026-11-30 (`206eb9d`): finance payments screen — filtered/paged list, row detail and a reasoned refund of `CAPTURED` payments behind `payment:refund`, plus a nav entry behind `payment:read`; closes the follow-up named in A11. Landed 2026-11-26 (`b67f63b`): pharmacist prescriptions queue (filter, approve/reject with reason) via a new typed client factory; fixing its Swagger DTO types also repaired a real contract defect (`Record<string, never>` → `string | null`). Backend unit 525/525, api-client 95/95; admin typecheck/lint/build (31 routes) green. **Not verified:** no browser render, no live API, no DB-backed suite, no migration applied to a real DB | 8–17 d (partial) | [ ] — partially closed (`b67f63b`, `206eb9d`, `6596f38`, `ad1eb25`, `1842a43`, `c720217`, `d18a84b`, `38288f2`, `6472ac6`, `422c3f2`, `fdb354e`) |
 | **B3 — Phases 3–6** | Fulfilment & Finance, Scale & Mobile GA, Intelligence, Compliance & Multi-tenant | Not estimated — whole phases, not shortfalls | [ ] |
 
 **Combined view:** Scope A ≈ 8–18 d; Scope B (B1+B2) ≈ 16–32 d; Phases 3–6
 are a separate programme and are deliberately not estimated here.
+
+## Refactoring status
+
+There is **no standalone refactoring backlog**, and that is deliberate: ADR-003
+says "extract on evidence, never on ambition". The two reconciliation tasks that
+did exist are closed — **A1** (docs matched to the code) and **A2** (contract
+tests on the api-client seam) — and the three structural items still listed
+(saga, circuit breaker/bulkhead, gateway ACL) are blocked on a consumer, not
+refactoring debt.
+
+Small in-scope cleanups are folded into feature slices rather than queued. The
+users/roles write slice (`fdb354e`) is the pattern: the two query services now
+share one projection constant and gained `getById`, so the post-write read and
+the viewer cannot drift. Known debt that is recorded but not scheduled: the
+21-warning backend lint baseline, six false-positive `gitleaks` hits needing a
+reasoned allowlist, and the accepted `multer` advisories (revisit 2027-03-01).
+No sweeping rename or module split is planned.
 
 ---
 
@@ -134,10 +151,10 @@ are a separate programme and are deliberately not estimated here.
 ## How to use this file next session
 
 1. Read `19-development-plan-phase2.md` for the *current task*, then this file
-   for what is still owed. After the 2026-12-02 support slice, all B2 read
-   screens exist; start at its **Resume point**: the higher-risk users/roles
-   write slice (or another module's audited write half), not the blocked Scope A
-   gates.
+   for what is still owed. After the 2026-12-02 support and users/roles write
+   slices, every B2 read screen exists and account status / capability grants are
+   writable; start at its **Resume point**: invite/create and role assignment, or
+   another module's audited write half, not the blocked Scope A gates.
 2. Pick the first unblocked `[ ]` in Scope A only if the user asks for a gate;
    A3–A10 are blocked on access, tooling or a missing consumer, not effort.
 3. After the work: tick/annotate the row, add the commit SHA and actual effort,

@@ -11,8 +11,10 @@
 > no-access guard (`7159845`), a reports summary (`1842a43`), an outbox job
 > viewer (`c720217`), a pricing simulator (`d18a84b`) and a returns viewer
 > (`38288f2`). On 2026-12-02 it gained read-only logistics (`6472ac6`) and support
-> (`422c3f2`) viewers. The api-client now has **91 tests** and backend unit tests
-> **512/512**; the contract is **74 paths / 34 schemas**. The jobs slice adds
+> (`422c3f2`) viewers and the first users/roles write slice (`fdb354e`: account
+> deactivate/reactivate, role capability grant/revoke). The api-client now has
+> **95 tests** and backend unit tests **525/525**; the contract is **78 paths /
+> 35 schemas**. The jobs slice adds
 > `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
 > the returns, logistics and support slices add the `return_request`, `shipment`
 > and `support_ticket` tables — existing databases need `migrate deploy`. `test:all` was **568/568 across 49 suites** in the
@@ -401,6 +403,24 @@ migration applied to a real database. CI run 82 at the support docs head
 three known gates stayed red. Every B2 admin read screen now exists; the
 remaining B2 work is the audited write halves.
 
+### 2026-12-02 — B2 users/roles write slice (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **525/525**, incl. 13 new admin-service cases |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; 239 files |
+| Contract | `npm run openapi:generate`, `npm run generate --workspace=@medichain/api-client` | **78 paths / 35 schemas** |
+| Api-client | `npm run build`, `typecheck`, `test --workspace=@medichain/api-client` | **95/95** incl. 4 new write cases |
+| Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 31 routes |
+| Diff hygiene | `git diff --check` | clean |
+
+No migration: the slice writes existing `user`, `role_capability` and `session`
+rows. Not performed here: browser render, live API call, DB-backed suite, or a
+concurrency run on deactivate-vs-reactivate. The write head is `fdb354e`; its CI
+run has not been observed here. Invite/create and role assignment remain owed.
+
 ---
 
 ## 5. Open items, in priority order
@@ -786,7 +806,7 @@ These are baked into the design and cheap to change now, expensive later:
 
 ## 10. Handoff to the next session (after 2026-12-02)
 
-Everything through the support slice is on `main` once its commits are
+Everything through the users/roles write slice is on `main` once its commits are
 pushed. Check `git log -1` and the newest CI run before trusting any status line
 in this file.
 
@@ -797,10 +817,10 @@ in this file.
    artifact, A9 registry access for version bumps, A10 a Trivy binary or job log.
    They are blocked by access/tooling, not by local code.
 3. **Recommended next task:** not the Scope A gates. Every B2 admin read screen
-   now exists (users/roles, reports, jobs, pricing, returns, logistics, support).
-   Take the users/roles write sequel (invite/deactivate, grant/revoke — needs an
-   explicit design with audit and session revocation), or another module's audited
-   write half. Re-seed any database where the new `job:manage` grant must appear;
+   now exists, and account deactivate/reactivate and role capability grants are
+   writable (`fdb354e`). The next write work is invite/create and role assignment
+   in users/roles, or another module's audited write half (returns, logistics,
+   support). Re-seed any database where the new `job:manage` grant must appear;
    run `migrate deploy` for `return_request`, `shipment` and `support_ticket`.
    The audit-trail (`6596f38`), returns (`38288f2`), logistics (`6472ac6`) and
    support (`422c3f2`) slices are the patterns to follow:

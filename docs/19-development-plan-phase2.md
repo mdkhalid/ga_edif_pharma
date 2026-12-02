@@ -7,9 +7,9 @@
 > queue, a payments viewer, a read-only audit trail (both 2026-11-30), a
 > read-only users/roles directory, a reports summary, an outbox job viewer, a
 > pricing simulator and returns viewer (all 2026-12-01), plus read-only
-> logistics and support viewers (2026-12-02). A12 is closed too. **Resume at the
-> users/roles write slice, not at the blocked Scope A gates — see
-> [Resume point](#resume-point).**
+> logistics and support viewers and the first users/roles write slice (all
+> 2026-12-02). A12 is closed too. **Resume at the remaining audited write halves,
+> not at the blocked Scope A gates — see [Resume point](#resume-point).**
 >
 > What changed on 2026-11-26: A1 reconciled the docs with the implementation;
 > A2 added 55 contract tests to `@medichain/api-client` (61 after the
@@ -48,6 +48,26 @@
 > against, and it is pure/testable with zero infrastructure.
 
 ## Where we are (session log)
+
+- **2026-12-02 — B2 users/roles: account status and capability writes.** Code
+  commit `fdb354e`; this docs update follows. No migration: it writes the
+  existing `user`, `role_capability` and `session` tables. Four routes:
+  `POST /users/:id/deactivate` (`user:deactivate`, refuses self-deactivation,
+  audits, then revokes every session with `ADMIN_FORCED`),
+  `POST /users/:id/reactivate` (`user:write`, from `DEACTIVATED`/`SUSPENDED`
+  only), `POST /roles/:id/capabilities` and
+  `DELETE /roles/:id/capabilities/:capability` (`role:write`, tenant roles only,
+  unknown capabilities rejected against the shared enum). Grant/revoke audits in
+  the transaction, then invalidates both the role cache and the affected session
+  grants so the change applies immediately rather than after the 5-minute TTL.
+  Both query services gained `getById` with a shared projection, so the
+  post-write response cannot drift from the viewer. Contract regenerated to
+  **78 paths / 35 schemas**. Verified locally: backend typecheck ✅, unit
+  **525/525** (13 new cases), lint ✅ (21-warning baseline), boundaries ✅ (239
+  files), api-client **95/95** (4 new cases), admin typecheck/lint/build ✅ — 31
+  routes, `git diff --check` clean. **Not verified:** no browser render, live
+  API, DB-backed suite or concurrency test. Invite/create and role assignment
+  remain out of scope.
 
 - **2026-12-02 — B2 support: read-only viewer + new model.** Code commit
   `422c3f2`; this docs update follows. Added the `support_ticket` table (new
@@ -970,16 +990,15 @@ this order:
    *Lint · Typecheck · Boundaries* ✅; *Security scans*, *Mobile auth* and
    *Build* ❌ (Build also failed at the pre-slice runs). Run 82 at the support
    docs head `e6e5242` repeated exactly that shape — the two jobs this slice can
-   affect are ✅, the three blocked gates ❌. A4/A9/A10 remain red/blocked — see
-   `docs/20`.
-2. **Next unblocked feature work: the users/roles write slice.** Support landed
-   2026-12-02 (`422c3f2`), so **every B2 admin read screen now exists**. The
-   natural sequel is a **write slice** — invite/deactivate an account or
-   grant/revoke a capability, with audit recording, session revocation and a
-   recovery path — but it is higher-risk and needs its own design, not an append
-   to the viewer. The other B2 modules (returns, logistics, support) likewise
-   still lack their audited write halves; each needs a deliberate design before
-   code.
+   affect are ✅, the three blocked gates ❌. The users/roles write head is
+   `fdb354e`; its run has not been observed here. A4/A9/A10 remain red/blocked —
+   see `docs/20`.
+2. **Next unblocked feature work: the next audited write slice.** The first
+   users/roles write slice landed 2026-12-02 (`fdb354e`): account
+   deactivate/reactivate and role capability grant/revoke. What remains there is
+   **invite/create and role assignment**, which need an onboarding credential
+   flow before code. The other B2 modules (returns, logistics, support) still
+   lack their audited write halves; each needs a deliberate design first.
 3. **Do not re-estimate blocked work as local code.** A4 needs authenticated CI
    logs, A9 registry access for version bumps, A10 a Trivy binary/job log,
    A3 a Playwright runner with a seeded DB and staff fixture, A5 a device, and
@@ -997,8 +1016,10 @@ B2 admin slices — a payments viewer with a reasoned refund (`206eb9d`) and a
 read-only audit trail (`6596f38`) — and the 2026-12-01 pass added a read-only
 users/roles directory, a reports summary and a jobs viewer. The 2026-12-02 pass
 added read-only logistics (`6472ac6`) and support (`422c3f2`) viewers, so **every
-B2 admin read screen now exists**; the remaining B2 work is the audited write
-halves, starting with the higher-risk users/roles write slice.
+B2 admin read screen now exists**. The first write slice followed the same day:
+account deactivate/reactivate and role capability grant/revoke (`fdb354e`). The
+remaining B2 work is the other modules' audited write halves, plus invite/create
+and role assignment in users/roles.
 The next unblocked Scope A gates (A4/A9/A10) need access or tooling this
 environment does not have.
 
