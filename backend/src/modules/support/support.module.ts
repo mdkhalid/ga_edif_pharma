@@ -1,17 +1,17 @@
 import { Module } from '@nestjs/common';
 
 import { SupportTicketsController } from './api/support-tickets.controller';
+import { SupportTicketAdminService } from './application/support-ticket-admin.service';
 import { SupportTicketQueryService } from './application/support-ticket-query.service';
 
 /**
  * Support module (B2).
  *
- * The directory did not exist until this slice. It now exposes a read-only view
- * of support tickets against the new `support_ticket` table; raising, assigning
- * and resolving are a separate, audited write slice and are not wired here.
+ * The viewer is joined by assignment and status writes. Raising a ticket from
+ * the buyer side and replying in a thread remain a separate surface.
  */
 @Module({
   controllers: [SupportTicketsController],
-  providers: [SupportTicketQueryService],
+  providers: [SupportTicketQueryService, SupportTicketAdminService],
 })
 export class SupportModule {}

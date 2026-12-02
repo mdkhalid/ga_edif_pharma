@@ -3536,6 +3536,84 @@
           "support"
         ]
       }
+    },
+    "/support/tickets/{id}/assign": {
+      "post": {
+        "operationId": "supportTicketsAssign",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignSupportTicketDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Assign a ticket to an active staff user",
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/support/tickets/{id}/status": {
+      "post": {
+        "operationId": "supportTicketsChangeStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSupportTicketStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Move a ticket to another status",
+        "tags": [
+          "support"
+        ]
+      }
     }
   },
   "info": {
@@ -4493,6 +4571,40 @@
             "maxLength": 200
           }
         }
+      },
+      "AssignSupportTicketDto": {
+        "type": "object",
+        "properties": {
+          "assigneeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "assigneeId"
+        ]
+      },
+      "ChangeSupportTicketStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "IN_PROGRESS",
+              "WAITING",
+              "RESOLVED",
+              "CLOSED"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "example": "Waiting on the buyer to confirm the batch"
+          }
+        },
+        "required": [
+          "status"
+        ]
       }
     }
   }

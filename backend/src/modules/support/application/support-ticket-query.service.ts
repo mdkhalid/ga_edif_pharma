@@ -8,9 +8,32 @@ import type {
   SupportTicketSummary,
 } from '@medichain/shared-types';
 
+import { NotFoundError } from '../../../common/exceptions/domain.exception';
 import { buildOffsetMeta, resolveOffset } from '../../../common/utils/pagination.util';
 import { ExtendedPrismaClient, PRISMA_EXTENDED } from '../../../database/prisma.service';
 import type { ListSupportTicketsQuery } from '../api/dto/support-ticket.dto';
+
+/**
+ * The ticket projection the reader and the post-write read share, so a write
+ * response cannot drift from the viewer.
+ */
+const SUPPORT_TICKET_SUMMARY_SELECT = {
+  id: true,
+  tenantId: true,
+  organisationId: true,
+  orderId: true,
+  ticketNo: true,
+  subject: true,
+  category: true,
+  priority: true,
+  status: true,
+  assigneeId: true,
+  raisedBy: true,
+  description: true,
+  resolvedAt: true,
+  closedAt: true,
+  createdAt: true,
+} as const;
 
 interface SupportTicketRow {
   readonly id: string;
@@ -57,28 +80,10 @@ export class SupportTicketQueryService {
       ...(subject !== '' ? { subject: { contains: subject, mode: 'insensitive' as const } } : {}),
     };
 
-    const select = {
-      id: true,
-      tenantId: true,
-      organisationId: true,
-      orderId: true,
-      ticketNo: true,
-      subject: true,
-      category: true,
-      priority: true,
-      status: true,
-      assigneeId: true,
-      raisedBy: true,
-      description: true,
-      resolvedAt: true,
-      closedAt: true,
-      createdAt: true,
-    } as const;
-
     const [rows, total] = await Promise.all([
       this.prisma.supportTicket.findMany({
         where,
-        select,
+        select: SUPPORT_TICKET_SUMMARY_SELECT,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: resolved.skip,
         take: resolved.take,
@@ -90,6 +95,17 @@ export class SupportTicketQueryService {
       data: (rows as unknown as readonly SupportTicketRow[]).map(toSummary),
       meta: buildOffsetMeta(total, resolved),
     };
+  }
+
+  /** Reads one ticket after a write, using the same projection as the list. */
+  async getById(tenantId: string, id: string): Promise<SupportTicketSummary> {
+    const row = await this.prisma.supportTicket.findFirst({
+      where: { id, tenantId },
+      select: SUPPORT_TICKET_SUMMARY_SELECT,
+    });
+
+    if (row === null) throw new NotFoundError('Support ticket not found.');
+    return toSummary(row as unknown as SupportTicketRow);
   }
 }
 

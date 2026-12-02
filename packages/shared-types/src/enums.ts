@@ -487,3 +487,27 @@ export const SupportTicketCategory = {
   OTHER: 'OTHER',
 } as const;
 export type SupportTicketCategory = (typeof SupportTicketCategory)[keyof typeof SupportTicketCategory];
+
+/**
+ * Allowed support-ticket transitions.
+ *
+ * `CLOSED` is terminal. `RESOLVED → OPEN` is a deliberate reopen: a ticket that
+ * was resolved but is not actually fixed must be reopenable, and creating a
+ * second ticket for the same problem loses the history.
+ */
+export const SUPPORT_TICKET_TRANSITIONS: Readonly<
+  Record<SupportTicketStatus, readonly SupportTicketStatus[]>
+> = {
+  OPEN: ['IN_PROGRESS', 'WAITING', 'RESOLVED', 'CLOSED'],
+  IN_PROGRESS: ['WAITING', 'RESOLVED', 'CLOSED'],
+  WAITING: ['IN_PROGRESS', 'RESOLVED', 'CLOSED'],
+  RESOLVED: ['OPEN', 'CLOSED'],
+  CLOSED: [],
+};
+
+export function canTransitionSupportTicket(
+  from: SupportTicketStatus,
+  to: SupportTicketStatus,
+): boolean {
+  return SUPPORT_TICKET_TRANSITIONS[from].includes(to);
+}

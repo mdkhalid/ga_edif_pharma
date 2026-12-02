@@ -1,16 +1,21 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { ApiError, createSupportApi } from '@medichain/api-client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError, createSupportApi, createUsersApi } from '@medichain/api-client';
 import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
-import type {
-  SupportTicketCategory,
-  SupportTicketPriority,
-  SupportTicketStatus,
+import {
+  Capability,
+  SUPPORT_TICKET_TRANSITIONS,
+  type SupportTicketCategory,
+  type SupportTicketPriority,
+  type SupportTicketStatus,
+  type SupportTicketSummary,
+  type UserSummary,
 } from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
+import { usePermission } from '@/features/auth/use-permission';
 
 const STATUS_TONE: Record<string, string> = {
   OPEN: 'bg-amber-50 text-amber-700 ring-amber-600/20',
@@ -50,20 +55,31 @@ function formatDate(value: string | null): string {
   return value === null ? '—' : new Date(value).toLocaleString();
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : 'The action failed. Try again.';
+}
+
 /**
- * Read-only support-ticket viewer (B2).
+ * Support queue with assignment and status writes (B2).
  *
- * Raising, assigning, replying and resolving notify a counterparty and are
- * audited writes, so they are not offered here. The API is the authority on
- * `support:manage`; this screen only avoids a call that would 403.
+ * The server enforces `support:manage` on every call and owns the transition
+ * rules; this screen only offers the transitions the shared state machine
+ * allows, so an invalid move is not a click away.
  */
 export function SupportScreen() {
+  const { can } = usePermission();
+  const queryClient = useQueryClient();
+  const canReadUsers = can(Capability.USER_READ);
+
   const [status, setStatus] = useState<'ALL' | SupportTicketStatus>('ALL');
   const [priority, setPriority] = useState<'ALL' | SupportTicketPriority>('ALL');
   const [category, setCategory] = useState<'ALL' | SupportTicketCategory>('ALL');
   const [organisationId, setOrganisationId] = useState('');
   const [subject, setSubject] = useState('');
   const [page, setPage] = useState(1);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
   const tickets = useQuery({
     queryKey: ['support', 'tickets', status, priority, category, organisationId, subject, page],
@@ -79,6 +95,53 @@ export function SupportScreen() {
           pageSize: 25,
         }),
       ),
+  });
+
+  // Fetched only when the caller can read users; otherwise assignment falls back
+  // to entering the staff user's id.
+  const assignees = useQuery({
+    queryKey: ['users', 'assignees'],
+    enabled: canReadUsers,
+    queryFn: () =>
+      callAuthed((client) =>
+        createUsersApi(client).list({ status: 'ACTIVE', pageSize: 100 }),
+      ),
+  });
+
+  function refresh(): void {
+    void queryClient.invalidateQueries({ queryKey: ['support'] });
+  }
+
+  const assign = useMutation({
+    mutationFn: (input: { id: string; assigneeId: string }) =>
+      callAuthed((client) => createSupportApi(client).assign(input.id, input.assigneeId)),
+    onMutate: (input) => {
+      setBusy(input.id);
+      setActionError(null);
+      setNotice(null);
+    },
+    onSuccess: () => {
+      refresh();
+      setNotice('Ticket assigned.');
+    },
+    onError: (error) => setActionError(errorMessage(error)),
+    onSettled: () => setBusy(null),
+  });
+
+  const move = useMutation({
+    mutationFn: (input: { id: string; status: SupportTicketStatus }) =>
+      callAuthed((client) => createSupportApi(client).changeStatus(input.id, input.status)),
+    onMutate: (input) => {
+      setBusy(input.id);
+      setActionError(null);
+      setNotice(null);
+    },
+    onSuccess: () => {
+      refresh();
+      setNotice('Ticket status updated.');
+    },
+    onError: (error) => setActionError(errorMessage(error)),
+    onSettled: () => setBusy(null),
   });
 
   if (tickets.isPending) {
@@ -102,6 +165,7 @@ export function SupportScreen() {
   }
 
   const pageData = tickets.data;
+  const assigneeRows = assignees.data?.data ?? [];
 
   return (
     <div className="space-y-6">
@@ -109,9 +173,28 @@ export function SupportScreen() {
         <h1 className="text-2xl font-semibold text-slate-900">Support</h1>
         <p className="mt-1 text-sm text-slate-500">
           {pageData.meta.total} ticket{pageData.meta.total === 1 ? '' : 's'} in this tenant.
-          Read-only: raising, assigning and resolving are not available here.
+          Assign and status changes are audited. Raising a ticket from the buyer side is not part
+          of this screen.
         </p>
       </div>
+
+      {actionError !== null ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Action failed</CardTitle>
+            <CardDescription>{actionError}</CardDescription>
+          </CardHeader>
+        </Card>
+      ) : null}
+
+      {notice !== null ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Done</CardTitle>
+            <CardDescription>{notice}</CardDescription>
+          </CardHeader>
+        </Card>
+      ) : null}
 
       <form
         className="flex flex-wrap items-end gap-4"
@@ -235,7 +318,7 @@ export function SupportScreen() {
                   <th className="p-3">Ticket</th>
                   <th className="p-3">Category / priority</th>
                   <th className="p-3">Organisation / order</th>
-                  <th className="p-3">Assignee</th>
+                  <th className="p-3">Workflow</th>
                 </tr>
               </thead>
               <tbody>
@@ -271,8 +354,15 @@ export function SupportScreen() {
                         <span className="block">ord {item.orderId.slice(0, 8)}</span>
                       ) : null}
                     </td>
-                    <td className="p-3 font-mono text-xs text-slate-500">
-                      {item.assigneeId === null ? '—' : item.assigneeId.slice(0, 8)}
+                    <td className="p-3">
+                      <TicketWorkflow
+                        key={`${item.id}:${item.status}:${item.assigneeId ?? ''}`}
+                        ticket={item}
+                        assigneeOptions={canReadUsers ? assigneeRows : undefined}
+                        busy={busy === item.id}
+                        onAssign={(assigneeId) => assign.mutate({ id: item.id, assigneeId })}
+                        onMove={(nextStatus) => move.mutate({ id: item.id, status: nextStatus })}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -305,6 +395,94 @@ export function SupportScreen() {
           </Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function TicketWorkflow({
+  ticket,
+  assigneeOptions,
+  busy,
+  onAssign,
+  onMove,
+}: {
+  ticket: SupportTicketSummary;
+  assigneeOptions: readonly UserSummary[] | undefined;
+  busy: boolean;
+  onAssign: (assigneeId: string) => void;
+  onMove: (status: SupportTicketStatus) => void;
+}) {
+  const [assignee, setAssignee] = useState(ticket.assigneeId ?? '');
+  const next = SUPPORT_TICKET_TRANSITIONS[ticket.status];
+  const [nextStatus, setNextStatus] = useState<SupportTicketStatus | ''>(next[0] ?? '');
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex gap-1">
+        {assigneeOptions !== undefined ? (
+          <select
+            aria-label={`Assignee for ${ticket.ticketNo}`}
+            value={assignee}
+            onChange={(event) => setAssignee(event.target.value)}
+            className="h-8 w-40 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-xs"
+          >
+            <option value="">Unassigned</option>
+            {assigneeOptions.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.fullName}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            aria-label={`Assignee id for ${ticket.ticketNo}`}
+            value={assignee}
+            onChange={(event) => setAssignee(event.target.value)}
+            placeholder="assignee UUID"
+            maxLength={36}
+            className="h-8 w-40 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 font-mono text-xs"
+          />
+        )}
+        <Button
+          size="sm"
+          variant="secondary"
+          type="button"
+          disabled={busy || assignee === '' || assignee === ticket.assigneeId}
+          onClick={() => onAssign(assignee)}
+        >
+          Assign
+        </Button>
+      </div>
+
+      {next.length > 0 ? (
+        <div className="flex gap-1">
+          <select
+            aria-label={`Next status for ${ticket.ticketNo}`}
+            value={nextStatus}
+            onChange={(event) => setNextStatus(event.target.value as SupportTicketStatus)}
+            className="h-8 w-32 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-xs"
+          >
+            {next.map((value) => (
+              <option key={value} value={value}>
+                {value.toLowerCase()}
+              </option>
+            ))}
+          </select>
+          <Button
+            size="sm"
+            variant="secondary"
+            type="button"
+            disabled={busy || nextStatus === ''}
+            onClick={() => {
+              if (nextStatus !== '') onMove(nextStatus);
+            }}
+          >
+            Move
+          </Button>
+        </div>
+      ) : (
+        <span className="block text-xs text-slate-400">No further status changes.</span>
+      )}
     </div>
   );
 }

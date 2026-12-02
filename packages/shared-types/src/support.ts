@@ -34,3 +34,14 @@ export interface SupportTicketSummary {
 }
 
 export type SupportTicketPage = OffsetPaginated<SupportTicketSummary>;
+
+/** Assigns a ticket to a staff user in the same tenant. */
+export interface AssignSupportTicketRequest {
+  readonly assigneeId: string;
+}
+
+/** Moves a ticket to another status, optionally with a reason. */
+export interface ChangeSupportTicketStatusRequest {
+  readonly status: SupportTicketStatus;
+  readonly note?: string;
+}

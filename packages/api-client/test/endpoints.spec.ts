@@ -419,6 +419,30 @@ describe('payments', () => {
   });
 });
 
+describe('support writes', () => {
+  it('POSTs an assignment and unwraps the ticket', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 't-1', status: 'IN_PROGRESS' } }));
+    const ticket = await createSupportApi(harness.client).assign('t-1', 'u-1');
+
+    expect(ticket).toEqual({ id: 't-1', status: 'IN_PROGRESS' });
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/support/tickets/t-1/assign');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({ assigneeId: 'u-1' });
+  });
+
+  it('POSTs a status change with its note', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 't-1', status: 'RESOLVED' } }));
+    await createSupportApi(harness.client).changeStatus('t-1', 'RESOLVED', 'fixed');
+
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/support/tickets/t-1/status');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({
+      status: 'RESOLVED',
+      note: 'fixed',
+    });
+  });
+});
+
 describe('users and roles writes', () => {
   it('POSTs an invite with its roles and unwraps the created user', async () => {
     const harness = createHarness(() => jsonResponse({ data: { id: 'u-1', status: 'PENDING_VERIFICATION' } }));
