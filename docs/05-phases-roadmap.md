@@ -221,9 +221,9 @@ exist and are capability-gated, not that a screen consumes them yet.
 | Salt Engine | Salt master + aliases, composition links, **canonical composition key**, exact and combination search | **Landed** — canonical key (pure, unit-tested), AND combination search with the `exact` flag, and **typo tolerance** via `pg_trgm` |
 | Search | Postgres FTS + `pg_trgm` adapter behind `SearchPort`, autocomplete, filters | **Partial** — `pg_trgm` typo tolerance landed (the 500-row ceiling no longer hides misspellings). FTS, autocomplete and filters open |
 | Cart | Server-side cart, live price/availability, quick order pad, CSV indent upload | **Partial** — backend cart landed. Screen, quick order pad, CSV indent upload open |
-| Orders | Placement with idempotency, state machine, list/detail, cancellation, order PDF | **Partial** — backend landed incl. cancel-with-release and **`order_status_history`**. Screen and order PDF open |
+| Orders | Placement with idempotency, state machine, list/detail, cancellation, order PDF | **Partial** — backend landed incl. cancel-with-release and **`order_status_history`**; admin list/detail with manual transitions landed (`699dc1a`). Order PDF open |
 | Notifications | Email + SMS templates, event-driven sending, retry with backoff | **Partial** — templates, post-commit send behind a port, **and real SMTP / MSG91 / Twilio transports landed**. No durable retry yet: that is the outbox relay |
-| Admin | Buyer approval queue, catalogue CRUD, order list and manual status update | **Partial** — backend landed (capability-gated endpoints). Admin UI screens open |
+| Admin | Buyer approval queue, catalogue CRUD, order list and manual status update | **Partial** — backend landed (capability-gated endpoints); the order list/detail UI now performs the manual status transitions (`699dc1a`). Buyer approval queue and catalogue CRUD UI remain open |
 | Website | Catalogue browse, salt search, cart, checkout, order history | **Partial** — all five pages built in the authenticated route group (browse + salt search routing-verified on the built app). Cart, checkout and order history not yet exercised against real data |
 | Mobile | Catalogue browse, salt search, cart, order placement (internal TestFlight / APK) | **Not started** — auth shell only |
 

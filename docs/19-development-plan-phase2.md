@@ -9,8 +9,8 @@
 > pricing simulator and returns viewer (all 2026-12-01), plus read-only
 > logistics and support viewers, the users/roles write surface — deactivate,
 > reactivate, invite and role assignment — plus support assignment/status,
-> logistics create/dispatch/status and returns approve/reject (2026-12-02). A12
-> is closed too.
+> logistics create/dispatch/status, returns approve/reject and manual order
+> status transitions in the admin order detail (2026-12-02). A12 is closed too.
 > **Resume at the remaining audited write halves, not at the blocked Scope A
 > gates — see [Resume point](#resume-point).**
 >
@@ -47,6 +47,19 @@
 > against, and it is pure/testable with zero infrastructure.
 
 ## Where we are (session log)
+
+- **2026-12-02 — Admin: manual order status transitions.** Code commit `699dc1a`;
+  this docs update follows. The backend and typed client already exposed
+  confirm/process/dispatch/deliver/cancel, but the admin order detail was
+  read-only. It now offers a status control limited to transitions the canonical
+  `ORDER_TRANSITIONS` machine allows **and** that have a dedicated endpoint, so
+  no button can 404; fulfilment moves need `ORDER_APPROVE`, cancel accepts
+  `ORDER_CANCEL` or `ORDER_APPROVE`, an optional reason is recorded, and the
+  history refreshes on success. UI-only: no schema, endpoint or contract change
+  (still 87 paths / 44 schemas). Verified locally: admin typecheck ✅, lint ✅,
+  `next build` ✅ — 31 routes, `git diff --check` clean. **Not verified:** no
+  browser render or live API. The Phase 1 buyer approval queue and catalogue
+  CRUD UI remain open.
 
 - **2026-12-02 — B2 returns: approve/reject decisions.** Code commit `9ede883`;
   this docs update follows. `POST /returns/:id/approve` and `POST
@@ -1084,8 +1097,8 @@ this order:
    *Lint · Typecheck · Boundaries*, *Security scans* and *Build* ✅. The only red
    job left is *Mobile auth (live API)* (A4) — see `docs/20`. Run 88 at the
    invite/role docs head `8d29e23`, the support-write docs head `e732201` (run
-   90), the logistics-write docs head `56e17ab` (run 92) and the returns docs
-   head `d5a1296` (run 94) repeated that shape.
+   90), the logistics-write docs head `56e17ab` (run 92), the returns docs head
+   `d5a1296` (run 94) and the order-UI head `699dc1a` repeated that shape.
 2. **Next unblocked feature work: the next audited write slice.** The users/roles
    write surface is complete (deactivate/reactivate, capability grants, invite,
    role assignment), support assignment/status (`c59e79d`), logistics
@@ -1113,10 +1126,11 @@ added read-only logistics (`6472ac6`) and support (`422c3f2`) viewers, so **ever
 B2 admin read screen now exists**. The users/roles write surface followed the
 same day: deactivate/reactivate and role capability grant/revoke (`fdb354e`),
 then invite and role assignment (`9219f99`), then support assignment/status
-(`c59e79d`), logistics create/dispatch/status (`59c188d`) and returns
-approve/reject (`9ede883`). The remaining B2 work is returns receive/credit,
-plus the buyer-facing support surface and order-status propagation. A9
-(dependency audit) and A10 (container scan)
+(`c59e79d`), logistics create/dispatch/status (`59c188d`), returns
+approve/reject (`9ede883`) and the admin order-transition UI (`699dc1a`). The
+remaining B2 work is returns receive/credit, plus the buyer-facing support
+surface and order-status propagation. A9 (dependency audit) and A10 (container
+scan)
 are closed; the only remaining red CI job is A4, which needs an authenticated
 log artifact this environment does not have.
 

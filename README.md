@@ -182,7 +182,7 @@ Outstanding, stated rather than buried:
 What the clients implement today: the **application shell and the full auth flow** (sign
 in, register, verify a contact, reset a password, silent token refresh, RBAC-aware admin
 navigation), plus catalogue browse, salt search, cart, checkout and order history on the
-website. The admin portal has viewers for onboarding, catalogue, orders (+ detail),
+website. The admin portal has viewers for onboarding, catalogue, orders (+ detail with manual status transitions),
 price lists, schemes, stock, credit, invoices, prescriptions, **payments**, the
 **audit trail**, a **users/roles** directory (invite, deactivate/reactivate, role assignment and capability grants, with audit and session revocation), a **reports** summary, an
 outbox **jobs** viewer, a **pricing** simulator, a **returns** queue with approve/reject decisions, a **logistics** queue with shipment create/dispatch/status, and a **support** queue with assignment and status workflow. None of these screens has been rendered in a browser here; every claim

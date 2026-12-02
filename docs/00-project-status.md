@@ -14,9 +14,10 @@
 > (`422c3f2`) viewers, the users/roles write slice (`fdb354e`: account
 > deactivate/reactivate, role capability grant/revoke), invite + role assignment
 > (`9219f99`), support assignment/status (`c59e79d`), logistics
-> create/dispatch/status (`59c188d`) and returns approve/reject (`9ede883`). The
-> api-client now has **105 tests** and backend unit tests **560/560**; the
-> contract is **87 paths / 44 schemas**. The jobs slice adds
+> create/dispatch/status (`59c188d`) and returns approve/reject (`9ede883`), and
+> the admin order detail now performs the existing manual status transitions
+> (`699dc1a`, UI-only). The api-client now has **105 tests** and backend unit
+> tests **560/560**; the contract is **87 paths / 44 schemas**. The jobs slice adds
 > `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
 > the returns, logistics and support slices add the `return_request`, `shipment`
 > and `support_ticket` tables — existing databases need `migrate deploy`. `test:all` was **568/568 across 49 suites** in the
@@ -525,6 +526,19 @@ DB-backed suite. CI run 94 at the docs head `d5a1296` had *Tests + coverage*,
 *Lint · Typecheck · Boundaries*, *Security scans* and *Build* ✅; only *Mobile
 auth* stayed red.
 
+### 2026-12-02 — Admin manual order transitions (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Admin typecheck | `npm run typecheck --workspace=@medichain/admin-portal` | pass |
+| Admin lint | `npm run lint --workspace=@medichain/admin-portal` | 0 problems |
+| Admin build | `npm run build --workspace=@medichain/admin-portal` | pass — 31 routes |
+| Diff hygiene | `git diff --check` | clean |
+
+UI-only: the endpoints, typed client, state machine, audit and history already
+existed, so the contract stays at 87 paths / 44 schemas and no backend suite was
+re-run. Not performed here: browser render or live API. The head is `699dc1a`.
+
 ---
 
 ## 5. Open items, in priority order
@@ -842,7 +856,7 @@ reached rather than quietly reporting latency for load that never arrived.
 |---|---|---|---|
 | 1 | Placement throughput on real disk | The one unmet criterion. The latency budget is met with large headroom; the rate needs a staging run | `npm run load:orders` on staging |
 | 2 | The 30 s notification bound | No mail or SMS provider is reachable here, so delivery timing is unmeasured | a staging provider |
-| 3 | Admin UI screens, onboarding wizard, document upload | The remaining Phase 1 scope is UI | `admin-portal/`, `website/` |
+| 3 | Admin UI screens, onboarding wizard, document upload | Order list/detail now includes manual status transitions (`699dc1a`). Buyer approval queue, catalogue CRUD and the onboarding wizard/upload remain | `admin-portal/`, `website/` |
 | 4 | Mobile storefront | Auth shell only; never run on a device in this environment | `mobile/` |
 | 5 | ~~Outbox relay~~ — closed 2026-11-24 | P10: `OutboxService` records `order.placed` in the placement transaction and the relay retries with backoff, dead-lettering exhausted events | — |
 | 6 | ~~Confirm remote CI green~~ — **superseded** | This row said "the workflow has still never run on a runner". It has, dozens of times, and the answer is red: see §5. Tracked at the top of §5 now, not here | — |
