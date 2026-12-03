@@ -1,5 +1,9 @@
 # 19 — Development Plan (Phase 2 — Commercial Engine)
 
+> **Phase 2 is closed for writes.** The current plan is
+> [`21-development-plan-phase3.md`](21-development-plan-phase3.md); this file
+> stays as the Phase 2 record.
+
 > **Last updated:** 2026-12-02 · **Branch:** `main` (check `git log -1` for the current head) ·
 > **Status: P1–P11 delivered in the plan, including P6 Payments end to end
 > (A11 closed 2026-11-27); P12 Mobile has order history/reorder, catalogue,

@@ -409,7 +409,9 @@ reconciled.
       → invoice, with a complete audit trail.
 - [ ] A partial dispatch produces two invoices whose totals equal the order total.
 - [ ] An accepted return produces a credit note that correctly reverses the tax.
-- [ ] GSTR-1 export matches the invoice register to the paisa.
+- [x] GSTR-1 export matches the invoice register to the paisa. *(Landed
+      `2be832d`: B2B section 4A with a to-the-paisa reconciliation against the
+      invoice register; see [docs/21](21-development-plan-phase3.md).)*
 - [ ] Reports run against a read replica; p95 for the sales dashboard < 2 s.
 - [ ] No report query appears in the primary's slow-query log.
 - [ ] Payment reconciliation runs nightly and reports zero unexplained differences

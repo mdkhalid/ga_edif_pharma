@@ -25,8 +25,10 @@
 > receive-into-stock and a GST credit note — and shipment dispatch/delivery now
 > propagates the order status (`2070967`), the website gained the buyer
 > `/returns` page (`a94ea88`), and dispatch now moves stock through shipment
-> lines (`3493943`). The api-client now has **120 tests** and backend unit tests
-> **641/641**; the contract is **99 paths / 54 schemas**. The jobs slice adds
+> lines (`3493943`). Phase 3 has started: the GSTR-1 B2B export with a
+> to-the-paisa reconciliation landed (`2be832d`). The api-client now has **122
+> tests** and backend unit tests **650/650**; the contract is **101 paths / 54
+> schemas**. The jobs slice adds
 > `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
 > the returns, logistics and support slices add the `return_request`, `shipment`,
 > `support_ticket` and `support_message` tables, categories add the `category`
@@ -86,12 +88,13 @@ than merely written, and what is still open. Where this file and
 | **0** | Foundation | **Complete but for the `dev` deploy, which needs credentials** | ~98% |
 | 1 | Core Commerce MVP | **In flight — six of seven exit criteria met and verified against a real database and a real Redis; admin MFA landed end-to-end; remaining work is UI (wizard, admin screens, mobile storefront) plus the throughput run** | ~80% |
 | 2 | Commercial Engine | **In flight — P1–P11 landed (engine, pricing, schemes, stock ledger, credit, payments, invoicing + PDF, prescriptions, outbox relay, notifications and the admin screens incl. payments, audit trail, logistics and support), verified against a real database in the 2026-11-27 pass: `test:all` 568/568, coverage gate passed. Returns receive/credit adds a persisted stock ledger and a GST credit note; shipment dispatch/delivery propagates the order status and now moves stock through shipment lines (2026-12-03). The 2026-11-30 through 2026-12-03 screens are typecheck/lint/build-verified only** | ~94% |
-| 3 | Fulfilment & Finance | Not started | 0% |
+| 3 | Fulfilment & Finance | **Started — GSTR-1 export landed (`2be832d`): B2B section 4A from the invoice register with a to-the-paisa reconciliation; the returns credit note already satisfies criterion 3. Partial invoicing, e-way bill/ePOD and reconciliation are next** | ~10% |
 | 4 | Scale & Mobile GA | Not started | 0% |
 | 5 | Intelligence | Not started | 0% |
 | 6 | Compliance & Multi-tenant | Not started | 0% |
 
-**Overall: ~27% of the seven-phase programme.** Two things changed the phase
+**Overall: ~29% of the seven-phase programme.** Phase 3 has started with the
+GSTR-1 export; its plan is [docs/21](21-development-plan-phase3.md). Two things changed the phase
 fundamentally in this pass. The Phase 1 migration had never run — it was invalid
 SQL — so nothing above it could be verified; it now applies from scratch, which
 unblocked end-to-end testing. And the verification that followed found a real
@@ -757,6 +760,33 @@ all ten critical files ≥96%. This is the second time a suite that "looked gree
 was only green where its fixtures existed; the lesson recorded at the top of this
 file applies again: check the run.
 
+### 2026-12-03 — GSTR-1 export (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **650/650**, 9 new GSTR-1 cases |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; **257 files** |
+| Contract | `npm run openapi:generate` (NODE_ENV=test), `npm run api-client:generate` | **101 paths / 54 schemas** |
+| Api-client | `npm run build`, `typecheck`, `test --workspace=@medichain/api-client` | **122/122** incl. 2 GSTR-1 cases |
+| Admin / website | typecheck, lint, build | pass — 31 and 19 routes |
+| Workspace | `npm run typecheck`, `npm run lint`, `npm run build` | **12/12, 8/8, 7/7** |
+| DB-backed | `test:all --workspace=@medichain/backend` vs PostgreSQL 17 | **767 tests**, only the 4 Redis-dependent idempotency cases failing locally (CI provides Redis) |
+| Coverage | `node scripts/check-coverage.mjs` | pass — 61.50% statements, all ten critical files ≥96% |
+
+No migration: GSTR-1 is derived from the existing invoice register, never
+stored — a second copy would be free to drift from the register the criterion
+says it must match. New `GET /reports/gstr1` (`report:read`) and
+`/reports/gstr1/export` (`report:export`). Rows come from `invoice_line`, the
+register side from the invoice header, and the reconciliation compares them to
+the paisa — a one-paisa difference is reported, not hidden. Round-off rides the
+last rate row so the rows sum to the invoice total exactly; cancelled invoices
+are excluded; a buyer without a GSTIN is counted rather than blanked. It is
+**not** a GSTN upload file — it covers section 4A only, and the reconciliation
+is what makes the claim checkable. Code commit `2be832d`. Not performed here: a
+browser render or a live API call. Plan: [docs/21](21-development-plan-phase3.md).
+
 ---
 
 ## 5. Open items, in priority order
@@ -1153,13 +1183,13 @@ run before trusting any status line in this file.
    authenticated GitHub log artifact — blocked by access, not by local code.
    (A9, the dependency audit, and A10, the container scan, are closed — see the
    2026-12-02 verification above.)
-3. **Recommended next task:** not the Scope A gates. B2's writes and screens are
-   complete — returns receive/credit, shipment→order status propagation, stock
-   movement on dispatch and the buyer `/returns` page have all landed. The one
-   bounded gap left is **partial return receipt/inspection** (accept fewer units
-   than requested; it needs a receive-quantity model on `return_request_line`).
-   After that, a buyer-visible shipment read model, then Phase 3 (fulfilment &
-   finance), where the stock ledger now has real consumers.
+3. **Recommended next task:** Phase 3, per [docs/21](21-development-plan-phase3.md).
+   Its first slice, the **GSTR-1 B2B export with reconciliation**, has landed
+   (`2be832d`, exit criterion 4). The next is **partial invoicing** — exit
+   criterion 2, and the only Phase 3 change that touches the money path. It has
+   real consumers already: the shipment lines from `3493943` and the credit note
+   from `c5f7f3b`. B2's remaining gaps (partial return receipt/inspection, a
+   buyer-visible shipment read model) are recorded as P3.6/P3.7 rather than lost.
    Re-seed any database to pick up the new `return:receive` / `return:write`
    capabilities and the re-granted `return:approve`; run `migrate deploy` for
    `return_request_line`, `stock_ledger_entry`, `credit_note`, `credit_note_line`
