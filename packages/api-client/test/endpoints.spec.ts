@@ -287,6 +287,19 @@ describe('single-resource endpoints', () => {
         call: (c) => createInvoicesApi(c).issue({ orderId: 'o-1', roundToWholeRupee: true }, 'idem-i'),
       },
       {
+        name: 'invoices.issuePartial',
+        path: '/api/v1/invoices/issue',
+        call: (c) =>
+          createInvoicesApi(c).issue(
+            {
+              orderId: 'o-1',
+              shipmentId: 's-1',
+              lines: [{ productId: 'p-1', quantity: '3' }],
+            },
+            'idem-p',
+          ),
+      },
+      {
         name: 'payments.createIntent',
         path: '/api/v1/payments/intents',
         call: (c) => createPaymentsApi(c).createIntent({ orderId: 'o-1' }, 'idem-p'),
@@ -300,7 +313,7 @@ describe('single-resource endpoints', () => {
       const request = harness.requests[0];
       expect(request?.method).toBe('POST');
       expect(request?.url.pathname).toBe(mutation.path);
-      expect(request?.headers.get('idempotency-key')).toMatch(/^idem-[coip]$/);
+      expect(request?.headers.get('idempotency-key')).toMatch(/^idem-[coipr]$/);
     }
   });
 

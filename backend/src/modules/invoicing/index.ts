@@ -3,6 +3,7 @@ export * from './domain/tax';
 export * from './domain/invoice.builder';
 export * from './domain/invoice-numbering';
 export * from './domain/invoice-pdf';
+export * from './domain/partial-invoice';
 export * from './application/discount-distribution';
 export * from './application/invoicing.service';
 export * from './invoicing.module';

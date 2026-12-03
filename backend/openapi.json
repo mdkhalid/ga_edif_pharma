@@ -5462,6 +5462,24 @@
           "type"
         ]
       },
+      "PartialInvoiceLineDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string",
+            "example": "3",
+            "description": "Decimal string, > 0."
+          }
+        },
+        "required": [
+          "productId",
+          "quantity"
+        ]
+      },
       "IssueInvoiceDto": {
         "type": "object",
         "properties": {
@@ -5471,8 +5489,17 @@
           },
           "roundToWholeRupee": {
             "type": "boolean",
-            "example": true,
-            "default": true
+            "example": true
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartialInvoiceLineDto"
+            }
+          },
+          "shipmentId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [

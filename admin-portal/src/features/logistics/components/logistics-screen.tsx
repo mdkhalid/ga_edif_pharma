@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, createLogisticsApi } from '@medichain/api-client';
+import { ApiError, createInvoicesApi, createLogisticsApi } from '@medichain/api-client';
 import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
 import {
   Capability,
@@ -116,6 +116,36 @@ export function LogisticsScreen() {
     },
     onError: (error) => setActionError(errorMessage(error)),
     onSettled: () => setBusy(null),
+  });
+
+  /**
+   * Bills one consignment.
+   *
+   * The quantities are the shipment's own lines, so the invoice matches what
+   * physically left the warehouse. The key is derived from the shipment id: a
+   * retry of the same shipment replays rather than raising a second document.
+   */
+  const invoice = useMutation({
+    mutationFn: (input: { orderId: string; shipmentId: string; lines: readonly { productId: string; quantity: string }[] }) =>
+      callAuthed((client) =>
+        createInvoicesApi(client).issue(
+          {
+            orderId: input.orderId,
+            shipmentId: input.shipmentId,
+            lines: [...input.lines],
+          },
+          `invoice-shipment-${input.shipmentId}`,
+        ),
+      ),
+    onMutate: () => {
+      setActionError(null);
+      setNotice(null);
+    },
+    onSuccess: (result) => {
+      refresh();
+      setNotice(`Invoice ${result.invoiceNumber} issued for ₹${result.total}.`);
+    },
+    onError: (error) => setActionError(errorMessage(error)),
   });
 
   const move = useMutation({
@@ -430,6 +460,19 @@ export function LogisticsScreen() {
                           onDispatch={(warehouseId) =>
                             dispatch.mutate({ id: item.id, warehouseId })
                           }
+                          onInvoice={
+                            item.orderId === null || item.lines.length === 0
+                              ? undefined
+                              : () =>
+                                  invoice.mutate({
+                                    orderId: item.orderId as string,
+                                    shipmentId: item.id,
+                                    lines: item.lines.map((line) => ({
+                                      productId: line.productId,
+                                      quantity: line.quantity,
+                                    })),
+                                  })
+                          }
                           onMove={(nextStatus, failureReason) =>
                             move.mutate({ id: item.id, status: nextStatus, failureReason })
                           }
@@ -478,16 +521,37 @@ function ShipmentWorkflow({
   busy,
   onDispatch,
   onMove,
+  onInvoice,
 }: {
   shipment: ShipmentSummary;
   busy: boolean;
   onDispatch: (warehouseId: string) => void;
   onMove: (status: ShipmentStatus, failureReason?: string) => void;
+  onInvoice?: () => void;
 }) {
   const next = SHIPMENT_TRANSITIONS[shipment.status];
   const [nextStatus, setNextStatus] = useState<ShipmentStatus | ''>(next[0] ?? '');
   const [failureReason, setFailureReason] = useState('');
   const [warehouseId, setWarehouseId] = useState('WH-1');
+
+  // Once the goods have left, the consignment can be billed — that is what
+  // makes a partial dispatch produce its own invoice.
+  const invoiceButton =
+    onInvoice !== undefined &&
+    (shipment.status === 'DISPATCHED' ||
+      shipment.status === 'IN_TRANSIT' ||
+      shipment.status === 'OUT_FOR_DELIVERY' ||
+      shipment.status === 'DELIVERED') ? (
+      <Button
+        size="sm"
+        variant="secondary"
+        type="button"
+        disabled={busy}
+        onClick={onInvoice}
+      >
+        Invoice
+      </Button>
+    ) : null;
 
   if (shipment.status === 'CREATED') {
     return (
@@ -525,7 +589,12 @@ function ShipmentWorkflow({
   }
 
   if (next.length === 0) {
-    return <span className="text-xs text-slate-400">No further changes.</span>;
+    return (
+      <div className="flex flex-wrap items-center gap-1">
+        {invoiceButton}
+        <span className="text-xs text-slate-400">No further changes.</span>
+      </div>
+    );
   }
 
   return (
@@ -567,6 +636,7 @@ function ShipmentWorkflow({
       >
         Move
       </Button>
+      {invoiceButton}
     </div>
   );
 }

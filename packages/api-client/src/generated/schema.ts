@@ -2188,14 +2188,23 @@ export interface components {
             /** @example INR */
             currency?: string;
         };
+        PartialInvoiceLineDto: {
+            /** Format: uuid */
+            productId: string;
+            /**
+             * @description Decimal string, > 0.
+             * @example 3
+             */
+            quantity: string;
+        };
         IssueInvoiceDto: {
             /** @example 3f3c8c4e-9f2a-4b6d-8e1f-2a3b4c5d6e7f */
             orderId: string;
-            /**
-             * @default true
-             * @example true
-             */
-            roundToWholeRupee: boolean;
+            /** @example true */
+            roundToWholeRupee?: boolean;
+            lines?: components["schemas"]["PartialInvoiceLineDto"][];
+            /** Format: uuid */
+            shipmentId?: string;
         };
         CancelInvoiceDto: {
             /** @example Billed to the wrong GSTIN; re-issuing. */

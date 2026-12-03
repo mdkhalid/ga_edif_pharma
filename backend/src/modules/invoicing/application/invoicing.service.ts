@@ -17,6 +17,12 @@ import { buildInvoice } from '../domain/invoice.builder';
 import { renderInvoicePdf } from '../domain/invoice-pdf';
 import { fiscalYearFor, formatInvoiceNumber } from '../domain/invoice-numbering';
 import type { InvoiceLineInput } from '../domain/invoice.types';
+import {
+  allocatePartialInvoice,
+  PartialInvoiceError,
+  type AlreadyInvoiced,
+  type PartialOrderItem,
+} from '../domain/partial-invoice';
 import { distributeDiscount } from './discount-distribution';
 import { AuditService } from '../../audit';
 import type { CancelInvoiceDto, IssueInvoiceDto, ListInvoicesQuery } from '../api/dto/invoice.dto';
@@ -113,21 +119,55 @@ export class InvoicingService {
         throw new BusinessRuleViolationError('An order with no lines cannot be invoiced.');
       }
 
-      const existing = await tx.invoice.findFirst({
+      // What earlier live invoices of this order already cover. A cancelled
+      // invoice releases its quantities — it is not a supply.
+      const live = await tx.invoice.findMany({
         where: { orderId: order.id, status: { not: 'CANCELLED' } },
-        select: { id: true, invoiceNumber: true, total: true },
+        select: {
+          id: true,
+          invoiceNumber: true,
+          total: true,
+          shipmentId: true,
+          lines: { select: { productId: true, quantity: true, taxableValue: true } },
+        },
         orderBy: { invoiceDate: 'desc' },
       });
-      if (existing) {
+
+      // Billing a consignment twice must return the first document, not split
+      // the order differently on a retry.
+      if (dto.shipmentId !== undefined) {
+        const billed = live.find((invoice) => invoice.shipmentId === dto.shipmentId);
+        if (billed !== undefined) {
+          return {
+            id: billed.id,
+            invoiceNumber: billed.invoiceNumber,
+            total: paisa(billed.total.toString()),
+          };
+        }
+      }
+
+      const already = liveInvoicedByProduct(live);
+
+      const requested = dto.lines ?? totalRemaining(order, already);
+      if (requested.length === 0) {
+        // Nothing left to bill. A whole-order re-issue replays the latest live
+        // invoice; an explicit partial request is a caller error.
+        const latest = live[0];
+        if (latest === undefined) {
+          throw new BusinessRuleViolationError('An order with no lines cannot be invoiced.');
+        }
+        if (dto.lines !== undefined) {
+          throw new BusinessRuleViolationError('Everything on this order has already been invoiced.');
+        }
         return {
-          id: existing.id,
-          invoiceNumber: existing.invoiceNumber,
+          id: latest.id,
+          invoiceNumber: latest.invoiceNumber,
           // `paisa`, not `toString()`: this branch echoes the stored row while the
           // fresh-issue branch echoes the computed draft, and `Decimal.toString()`
           // drops trailing zeros. Without this the idempotent replay returned
           // "236" where the first response returned "236.00" — the same invoice,
           // two different totals, to any caller comparing the two.
-          total: paisa(existing.total.toString()),
+          total: paisa(latest.total.toString()),
         };
       }
 
@@ -149,7 +189,11 @@ export class InvoicingService {
         );
       }
 
-      const rawTaxables = order.orderItems.map((item) => {
+      // The order's tax data, and its net taxable per product after the
+      // order-level discount. The discount is distributed over the *whole*
+      // order, not per invoice, so every partial invoice draws from the same
+      // post-discount values and the slices sum back to it.
+      const products = order.orderItems.map((item) => {
         if (!item.product.hsnCode) {
           throw new BusinessRuleViolationError(
             `Product ${item.product.name} has no HSN code. Set it before invoicing.`,
@@ -166,23 +210,45 @@ export class InvoicingService {
           hsnCode: item.product.hsnCode,
           taxRatePercent: item.product.gstRate.toString(),
           quantity: item.quantity.toString(),
-          taxable: new Money(item.price.toString()).times(item.quantity.toString()).round(),
+          gross: new Money(item.price.toString()).times(item.quantity.toString()).round(),
         };
       });
 
-      const taxables = distributeDiscount(
-        rawTaxables.map((l) => l.taxable),
+      const netTaxables = distributeDiscount(
+        products.map((p) => p.gross),
         new Money(order.discount.toString()),
       );
 
-      const lines: InvoiceLineInput[] = rawTaxables.map((l, i) => ({
-        productId: l.productId,
-        hsnCode: l.hsnCode,
-        taxRatePercent: l.taxRatePercent,
-        taxableValue: taxables[i] ?? ZERO,
-        quantity: l.quantity,
-        description: l.productName,
+      const orderItems: PartialOrderItem[] = products.map((p, i) => ({
+        productId: p.productId,
+        orderedQuantity: p.quantity,
+        netTaxable: (netTaxables[i] ?? ZERO).toString(),
       }));
+
+      let allocated: ReturnType<typeof allocatePartialInvoice>;
+      try {
+        allocated = allocatePartialInvoice(orderItems, already, requested);
+      } catch (error) {
+        if (error instanceof PartialInvoiceError) {
+          throw new BusinessRuleViolationError(error.message);
+        }
+        throw error;
+      }
+
+      const byProduct = new Map(products.map((p) => [p.productId, p]));
+      const lines: InvoiceLineInput[] = allocated.map((line) => {
+        const product = byProduct.get(line.productId);
+        // `allocatePartialInvoice` has already rejected an unknown product.
+        if (product === undefined) throw new NotFoundError('Product not found.');
+        return {
+          productId: line.productId,
+          hsnCode: product.hsnCode,
+          taxRatePercent: product.taxRatePercent,
+          taxableValue: new Money(line.taxableValue),
+          quantity: line.quantity,
+          description: product.productName,
+        };
+      });
 
       const draft = buildInvoice({
         supplierStateCode: supplier.stateCode,
@@ -201,6 +267,7 @@ export class InvoicingService {
           tenantId,
           organisationId: order.organisationId,
           orderId: order.id,
+          shipmentId: dto.shipmentId ?? null,
           invoiceNumber,
           invoiceDate,
           fiscalYear,
@@ -467,4 +534,64 @@ export class InvoicingService {
  */
 function isInvoiceStatus(value: string | undefined): value is InvoiceStatus {
   return value === 'DRAFT' || value === 'ISSUED' || value === 'CANCELLED' || value === 'CREDITED';
+}
+
+interface LiveInvoiceLine {
+  readonly productId: string;
+  readonly quantity: { toString(): string };
+  readonly taxableValue: { toString(): string };
+}
+
+/**
+ * Quantities and taxable value already covered by the order's live invoices.
+ *
+ * Summed from `invoice_line`, so the allocation on the next invoice starts from
+ * what the register actually says rather than from a running counter that could
+ * drift from it.
+ */
+function liveInvoicedByProduct(
+  invoices: readonly { readonly lines: readonly LiveInvoiceLine[] }[],
+): Map<string, AlreadyInvoiced> {
+  const totals = new Map<string, { quantity: Prisma.Decimal; taxable: Prisma.Decimal }>();
+  for (const invoice of invoices) {
+    for (const line of invoice.lines) {
+      const acc = totals.get(line.productId) ?? {
+        quantity: new Prisma.Decimal(0),
+        taxable: new Prisma.Decimal(0),
+      };
+      acc.quantity = acc.quantity.plus(line.quantity.toString());
+      acc.taxable = acc.taxable.plus(line.taxableValue.toString());
+      totals.set(line.productId, acc);
+    }
+  }
+  return new Map(
+    [...totals.entries()].map(([productId, value]) => [
+      productId,
+      { quantity: value.quantity.toString(), taxable: value.taxable.toString() },
+    ]),
+  );
+}
+
+/**
+ * What is still uninvoiced on a whole-order issue.
+ *
+ * This is how the original "invoice the order" call keeps working unchanged:
+ * its requested set is exactly the remaining quantity of each line, and when
+ * nothing has been invoiced it is the whole order.
+ */
+function totalRemaining(
+  order: { readonly orderItems: readonly { readonly productId: string; readonly quantity: { toString(): string } }[] },
+  already: ReadonlyMap<string, AlreadyInvoiced>,
+): { productId: string; quantity: string }[] {
+  const remaining: { productId: string; quantity: string }[] = [];
+  for (const item of order.orderItems) {
+    const invoiced = already.get(item.productId);
+    const left = new Prisma.Decimal(item.quantity.toString()).minus(
+      invoiced?.quantity ?? 0,
+    );
+    if (left.greaterThan(0)) {
+      remaining.push({ productId: item.productId, quantity: left.toString() });
+    }
+  }
+  return remaining;
 }

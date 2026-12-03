@@ -29,7 +29,16 @@ export interface ListInvoicesOptions {
 }
 
 export interface InvoicesApi {
-  /** Requires an `Idempotency-Key`; a retry replays the first invoice, never a second. */
+  /**
+   * Requires an `Idempotency-Key`; a retry replays the first invoice, never a
+   * second.
+   *
+   * Omit `lines` to invoice the whole order. Supply `lines` for a partial
+   * invoice (one per dispatch, say): the taxable value is allocated so the
+   * order's invoices always sum to the order's taxable total. Supply
+   * `shipmentId` to tie the invoice to a consignment — re-issuing for the same
+   * shipment returns the first invoice.
+   */
   issue(body: IssueInvoiceRequest, idempotencyKey: string): Promise<InvoiceIssueResult>;
   /** The caller organisation's invoices, or every invoice in the tenant for staff. */
   list(options?: ListInvoicesOptions): Promise<InvoicePage>;
