@@ -23,9 +23,10 @@
 > categories with product assignment (`092829a`). On 2026-12-03 the returns
 > slice gained the full lifecycle (`c5f7f3b`) — line-level returns,
 > receive-into-stock and a GST credit note — and shipment dispatch/delivery now
-> propagates the order status (`2070967`), closing B2's last write gap. The
-> api-client now has **119 tests** and backend unit tests **631/631**; the
-> contract is **99 paths / 53 schemas**. The jobs slice adds
+> propagates the order status (`2070967`), closing B2's last write gap, and the
+> website gained the buyer `/returns` page (`a94ea88`). The api-client now has
+> **119 tests** and backend unit tests **631/631**; the contract is **99 paths /
+> 53 schemas**. The jobs slice adds
 > `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
 > the returns, logistics and support slices add the `return_request`, `shipment`,
 > `support_ticket` and `support_message` tables, categories add the `category`
@@ -692,6 +693,24 @@ Not performed here: a browser render, a live API call, or a DB-backed run —
 Docker was unavailable, so the new `shipment-propagation` integration suite has
 run only in CI.
 
+### 2026-12-03 — Buyer returns page (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Website typecheck | `npm run typecheck --workspace=@medichain/website` | pass |
+| Website lint | `npm run lint --workspace=@medichain/website` | 0 problems |
+| Website build | `npm run build --workspace=@medichain/website` | pass — **19 routes** (was 18), incl. `/returns` |
+| Backend / api-client | unchanged | unit **631/631**, api-client **119/119**, contract **99 paths / 53 schemas** |
+
+No API or migration change: the backend routes and typed client already existed.
+The page lists the caller organisation's returns, expands a row into its lines and
+credit note, and raises a return against a delivered order with per-product
+quantities behind an `Idempotency-Key`; the server's quantity cap is surfaced as
+its own message rather than clamped. The app nav gains Orders and Returns, and
+`/returns` is in the proxy matcher. Code commit `a94ea88`. Not performed here: no
+browser render or live API call. The page deliberately does not compute prior
+returned quantities client-side; the server is authoritative.
+
 ---
 
 ## 5. Open items, in priority order
@@ -1077,8 +1096,8 @@ These are baked into the design and cheap to change now, expensive later:
 
 ## 10. Handoff to the next session (after 2026-12-03)
 
-Everything through the shipment→order propagation slice is committed (`c5f7f3b`,
-`2070967`) and on `main` once pushed. Check `git log -1` and the newest CI run
+Everything through the buyer returns page is committed (`c5f7f3b`, `2070967`,
+`a94ea88`) and on `main` once pushed. Check `git log -1` and the newest CI run
 before trusting any status line in this file.
 
 1. **Read** [the current plan](19-development-plan-phase2.md) → its *Resume
@@ -1088,13 +1107,13 @@ before trusting any status line in this file.
    authenticated GitHub log artifact — blocked by access, not by local code.
    (A9, the dependency audit, and A10, the container scan, are closed — see the
    2026-12-02 verification above.)
-3. **Recommended next task:** not the Scope A gates. B2's write surface is
-   complete — returns receive/credit (line model, stock receipt with a persisted
-   ledger entry, GST credit note) and shipment→order status propagation are both
-   done. The recommended next local slice is the **buyer-facing returns web
-   page**: the API and typed client exist, and the website has no `/returns`
-   screen. Also open: partial return receipt/inspection and stock movement on
-   dispatch (needs line-level shipment quantities).
+3. **Recommended next task:** not the Scope A gates. B2's feature surface is
+   complete — returns receive/credit, shipment→order status propagation and the
+   buyer `/returns` page have all landed. The recommended next local slice is
+   **stock movement on dispatch**: it completes the logistics write and now has
+   the persisted `stock_ledger_entry` to record into, but needs line-level
+   shipment quantities (the `return_request_line` shape is the pattern). Partial
+   return receipt/inspection follows.
    Re-seed any database to pick up the new `return:receive` / `return:write`
    capabilities and the re-granted `return:approve`; run `migrate deploy` for
    `return_request_line`, `stock_ledger_entry`, `credit_note`, `credit_note_line`

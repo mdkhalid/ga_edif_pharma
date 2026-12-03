@@ -182,7 +182,8 @@ Outstanding, stated rather than buried:
 
 What the clients implement today: the **application shell and the full auth flow** (sign
 in, register, verify a contact, reset a password, silent token refresh, RBAC-aware admin
-navigation), plus catalogue browse, salt search, cart, checkout and order history on the
+navigation), plus catalogue browse, salt search, cart, checkout, order history and a
+buyer returns page (raise against a delivered order, follow approval/receipt/credit) on the
 website. The admin portal has viewers for onboarding, catalogue (with CSV bulk import, categories and category filtering), orders (+ detail with manual status transitions),
 price lists, schemes, stock, credit, invoices, prescriptions, **payments**, the
 **audit trail**, a **users/roles** directory (invite, deactivate/reactivate, role assignment and capability grants, with audit and session revocation), a **reports** summary with CSV export, an
@@ -193,5 +194,5 @@ written.
 
 **Next session: start at the "Resume point" in
 [docs/19-development-plan-phase2.md](docs/19-development-plan-phase2.md#resume-point).**
-The B2 users/roles reader, reports summary, jobs viewer, pricing simulator and returns viewer landed on 2026-12-01; the logistics and support viewers, the users/roles write surface, support assignment/status, logistics create/dispatch/status, returns approve/reject, the buyer support conversation and catalogue categories landed on 2026-12-02, so every B2 read screen exists and users/roles, support and logistics writes are complete. On 2026-12-03 the returns slice (`c5f7f3b`) gained its line model, receive-into-stock (with a persisted stock-ledger entry) and a GST credit note, and shipment dispatch/delivery now propagates the order status (`2070967`), so **B2's write surface is complete**. What remains is the buyer-facing returns web page, partial receipt/inspection, and stock movement on dispatch. The dependency-audit (A9) and container-scan (A10) gates are cleared; the one remaining red CI job (A4) stays blocked on
+The B2 users/roles reader, reports summary, jobs viewer, pricing simulator and returns viewer landed on 2026-12-01; the logistics and support viewers, the users/roles write surface, support assignment/status, logistics create/dispatch/status, returns approve/reject, the buyer support conversation and catalogue categories landed on 2026-12-02, so every B2 read screen exists and users/roles, support and logistics writes are complete. On 2026-12-03 the returns slice (`c5f7f3b`) gained its line model, receive-into-stock (with a persisted stock-ledger entry) and a GST credit note, shipment dispatch/delivery now propagates the order status (`2070967`), and the website gained the buyer `/returns` page (`a94ea88`), so **B2's feature surface is complete**. What remains is partial return receipt/inspection and stock movement on dispatch (which needs line-level shipment quantities). The dependency-audit (A9) and container-scan (A10) gates are cleared; the one remaining red CI job (A4) stays blocked on
 access, not local code.

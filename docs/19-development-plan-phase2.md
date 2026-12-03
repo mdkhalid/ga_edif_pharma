@@ -49,6 +49,22 @@
 
 ## Where we are (session log)
 
+- **2026-12-03 — Website: buyer returns page.** Code commit `a94ea88`; this docs
+  update follows. The storefront gains `/returns`: it lists the caller
+  organisation's returns (the API already scopes a buyer to their own org),
+  expands a row into its lines and credit note, and raises a return against a
+  delivered order with per-product quantities. The raise sends an
+  `Idempotency-Key` and surfaces the server's "only N units can still be
+  returned" message instead of clamping silently. The app nav gains **Orders**
+  and **Returns**, and `/returns` is added to the proxy matcher. No backend or
+  contract change — the routes and typed client already existed. Verified
+  locally: website typecheck ✅, lint ✅, `next build` ✅ — **19 routes**
+  (was 18); backend unit tests remain **631/631**; contract unchanged (99 paths
+  / 53 schemas). **Not verified:** no browser render and no live API call. The
+  page intentionally does not compute prior-return quantities client-side; the
+  server's cap is authoritative, and partial receipt/inspection remains a
+  backend gap.
+
 - **2026-12-03 — Logistics: shipment→order status propagation.** Code commit
   `2070967`; this docs update follows. This closes the last B2 write. `OrderFulfilmentService` (orders context)
   derives the order status from its live (non-cancelled) shipments: every
@@ -1227,7 +1243,7 @@ order-status movement on a return, and posting to `Organisation.currentExposure`
 
 ## Resume point
 
-### Next session — start here (after the 2026-12-03 shipment propagation)
+### Next session — start here (after the 2026-12-03 buyer returns page)
 
 Check `git log -1` for the actual head before doing anything else. Pick up in
 this order:
@@ -1251,20 +1267,22 @@ this order:
    (run 100), the support-conversation docs head `b255f6d` (run 102) and run 104
    at head `d6725f2` repeated that shape; run 104 also applied the category
    migration from scratch and stayed green. Run 105 at `23eda22` repeated it once
-   more. The returns code commit is `c5f7f3b` and the shipment-propagation code
-   commit is `2070967`; run 105 predates both.
-2. **B2's write surface is complete.** Returns receive/credit landed
-   (`c5f7f3b`), and shipment→order status propagation landed with this entry:
-   `OrderFulfilmentService` derives the order status from its live shipments and
-   walks `ORDER_TRANSITIONS` one legal hop at a time, inside the shipment
-   transaction and under an order row lock. What is left in B2 is **not** a write
-   surface: the buyer-facing returns web page (the API exists, the website has no
-   `/returns` screen), partial return receipt/inspection, and stock movement on
-   dispatch (which needs line-level shipment quantities). The recommended next
-   local slice is the **buyer returns page** — it exercises the raise/list/detail
-   endpoints against real data and is the last buyer-facing gap in this domain.
-   Alternatively, start Phase 3 (fulfilment & finance), where the stock ledger and
-   AR posting now have real consumers.
+   more. The returns code commit is `c5f7f3b`, the shipment-propagation code
+   commit is `2070967`, and the buyer returns page is `a94ea88`; run 105 predates
+   all three.
+2. **B2's feature surface is complete.** Returns receive/credit (`c5f7f3b`),
+   shipment→order status propagation (`2070967`) and the buyer `/returns` page
+   (`a94ea88`) have all landed. Two bounded gaps remain, both deliberate:
+   **partial return receipt/inspection** (accept fewer units than requested —
+   needs a receive-quantity model) and **stock movement on dispatch** (needs
+   line-level shipment quantities; the returns slice's `return_request_line`
+   is the pattern). The recommended next local slice is **stock movement on
+   dispatch**, because it completes the logistics write and now has a persisted
+   ledger to write to; partial return receipt follows. Otherwise start Phase 3
+   (fulfilment & finance), where AR posting and the stock ledger have real
+   consumers. Neither the buyer page nor any admin screen has been rendered in a
+   browser here — a Playwright run is still blocked on a seeded DB and runner
+   (A3).
 3. **Do not re-estimate blocked work as local code.** A4 needs authenticated CI
    logs, A3 a Playwright runner with a seeded DB and staff fixture, A5 a device,
    and A6–A8 a concrete consumer. The DB-backed payment/audit suites need
