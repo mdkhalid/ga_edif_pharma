@@ -176,7 +176,7 @@ describe('return receipt and credit (integration)', () => {
     expect(received.status).toBe('RECEIVED');
     expect(received.receivedWarehouseId).toBe(WAREHOUSE);
 
-    const stock = await asTenantUser(TENANT_ID, () =>
+    const stock = await asTenantUser(TENANT_ID, async () =>
       prisma.warehouseStock.findFirst({
         where: { productId, warehouseId: WAREHOUSE },
         select: { quantity: true, reserved: true },
@@ -185,7 +185,7 @@ describe('return receipt and credit (integration)', () => {
     expect(stock?.quantity.toString()).toBe('4');
     expect(stock?.reserved.toString()).toBe('0');
 
-    const entries = await asTenantUser(TENANT_ID, () =>
+    const entries = await asTenantUser(TENANT_ID, async () =>
       prisma.stockLedgerEntry.findMany({
         where: { referenceId: raised.id },
         select: { movementType: true, quantity: true, balanceAfter: true },
@@ -208,7 +208,7 @@ describe('return receipt and credit (integration)', () => {
       total: '472.00',
     });
 
-    const note = await asTenantUser(TENANT_ID, () =>
+    const note = await asTenantUser(TENANT_ID, async () =>
       prisma.creditNote.findFirstOrThrow({
         where: { returnRequestId: raised.id },
         select: { cgst: true, sgst: true, igst: true, invoiceId: true },

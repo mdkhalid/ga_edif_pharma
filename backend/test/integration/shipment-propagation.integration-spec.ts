@@ -190,7 +190,10 @@ describe('shipment dispatch: stock and order status (integration)', () => {
     expect(await historyOf(orderId)).toEqual(['PROCESSING', 'DISPATCHED']);
     expect(await stockOf(warehouseId)).toEqual({ quantity: '90', reserved: '0' });
 
-    const ledger = await asTenantUser(TENANT_ID, () =>
+    // Awaited *inside* the context: a Prisma promise is lazy and registers its
+    // execution on `.then`, so returning it directly would run the query after
+    // the async-storage scope had already exited.
+    const ledger = await asTenantUser(TENANT_ID, async () =>
       prisma.stockLedgerEntry.findMany({
         where: { referenceId: created.id },
         select: { movementType: true, quantity: true, balanceAfter: true },
@@ -279,7 +282,7 @@ describe('shipment dispatch: stock and order status (integration)', () => {
     );
 
     expect(await stockOf(warehouseId)).toEqual({ quantity: '90', reserved: '0' });
-    const ledger = await asTenantUser(TENANT_ID, () =>
+    const ledger = await asTenantUser(TENANT_ID, async () =>
       prisma.stockLedgerEntry.count({ where: { referenceId: shipment.id } }),
     );
     expect(ledger).toBe(1);
