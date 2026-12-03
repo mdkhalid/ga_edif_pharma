@@ -407,8 +407,12 @@ reconciled.
 
 - [ ] A full order lifecycle runs order → dispatch → e-way bill → delivery → ePOD
       → invoice, with a complete audit trail.
-- [ ] A partial dispatch produces two invoices whose totals equal the order total.
-- [ ] An accepted return produces a credit note that correctly reverses the tax.
+- [x] A partial dispatch produces two invoices whose totals equal the order
+      total. *(Landed `bc82ce9`: the invoices' taxable values sum to the
+      pre-tax order total exactly; see [docs/21](21-development-plan-phase3.md).)*
+- [x] An accepted return produces a credit note that correctly reverses the tax.
+      *(Document landed `c5f7f3b`, reconciled to the paisa; AR posting is still
+      owed.)*
 - [x] GSTR-1 export matches the invoice register to the paisa. *(Landed
       `2be832d`: B2B section 4A with a to-the-paisa reconciliation against the
       invoice register; see [docs/21](21-development-plan-phase3.md).)*

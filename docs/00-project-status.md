@@ -26,8 +26,9 @@
 > propagates the order status (`2070967`), the website gained the buyer
 > `/returns` page (`a94ea88`), and dispatch now moves stock through shipment
 > lines (`3493943`). Phase 3 has started: the GSTR-1 B2B export with a
-> to-the-paisa reconciliation landed (`2be832d`). The api-client now has **122
-> tests** and backend unit tests **650/650**; the contract is **101 paths / 54
+> to-the-paisa reconciliation (`2be832d`) and partial invoicing with exact
+> taxable allocation (`bc82ce9`) have landed. The api-client now has **122
+> tests** and backend unit tests **657/657**; the contract is **101 paths / 55
 > schemas**. The jobs slice adds
 > `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
 > the returns, logistics and support slices add the `return_request`, `shipment`,
@@ -89,7 +90,7 @@ than merely written, and what is still open. Where this file and
 | **0** | Foundation | **Complete but for the `dev` deploy, which needs credentials** | ~98% |
 | 1 | Core Commerce MVP | **In flight — six of seven exit criteria met and verified against a real database and a real Redis; admin MFA landed end-to-end; remaining work is UI (wizard, admin screens, mobile storefront) plus the throughput run** | ~80% |
 | 2 | Commercial Engine | **In flight — P1–P11 landed (engine, pricing, schemes, stock ledger, credit, payments, invoicing + PDF, prescriptions, outbox relay, notifications and the admin screens incl. payments, audit trail, logistics and support), verified against a real database in the 2026-11-27 pass: `test:all` 568/568, coverage gate passed. Returns receive/credit adds a persisted stock ledger and a GST credit note; shipment dispatch/delivery propagates the order status and now moves stock through shipment lines (2026-12-03). The 2026-11-30 through 2026-12-03 screens are typecheck/lint/build-verified only** | ~94% |
-| 3 | Fulfilment & Finance | **Started — GSTR-1 export landed (`2be832d`): B2B section 4A from the invoice register with a to-the-paisa reconciliation; the returns credit note already satisfies criterion 3. Partial invoicing, e-way bill/ePOD and reconciliation are next** | ~10% |
+| 3 | Fulfilment & Finance | **In flight — criteria 2, 3 and 4 done: partial invoicing with exact taxable allocation (`bc82ce9`), the returns credit note (`c5f7f3b`), and the GSTR-1 export with a to-the-paisa reconciliation (`2be832d`). Remaining: e-way bill/ePOD (criterion 1), nightly payment reconciliation, ageing/statements, read-replica reporting** | ~25% |
 | 4 | Scale & Mobile GA | Not started | 0% |
 | 5 | Intelligence | Not started | 0% |
 | 6 | Compliance & Multi-tenant | Not started | 0% |
@@ -788,6 +789,35 @@ are excluded; a buyer without a GSTIN is counted rather than blanked. It is
 is what makes the claim checkable. Code commit `2be832d`. Not performed here: a
 browser render or a live API call. Plan: [docs/21](21-development-plan-phase3.md).
 
+### 2026-12-03 — Partial invoicing (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **657/657**, 7 new allocation cases |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; **258 files** |
+| Contract | `npm run openapi:generate` (NODE_ENV=test), `npm run api-client:generate` | **101 paths / 55 schemas** |
+| Api-client | `npm run build`, `typecheck`, `test` | **122/122** incl. a partial-issue case |
+| Admin / website | typecheck, lint, build | pass — 31 and 19 routes |
+| Workspace | `npm run typecheck`, `npm run lint`, `npm run build` | **12/12, 8/8, 7/7** |
+| DB-backed | `test:all` vs PostgreSQL 17 | **778 tests**: 774 pass, the 4 failures being the Redis-only idempotency cases |
+| Coverage | `node scripts/check-coverage.mjs` | pass — 61.83% statements, all critical figures ≥96% |
+
+New migration `20261203020000_invoice_shipment_link` (`invoice.shipment_id`).
+`IssueInvoiceDto.lines` makes an invoice partial; omitted, it bills whatever
+remains, so the original whole-order call is unchanged and still idempotent.
+`shipmentId` ties an invoice to a consignment and a re-issue for it replays the
+first. `allocatePartialInvoice` is pure — each slice is proportional to what is
+still uninvoiced, the final slice takes the exact remainder, and the order
+discount is distributed over the whole order — so the invoices always sum to
+the order's post-discount taxable total. **The criterion, stated precisely:
+`order.total` is pre-tax, so the invoices' *taxable* values sum to it exactly;
+each invoice's own tax remains internally consistent. The integration suite
+asserts both, and that cancelled invoices release their quantities.** Code
+commit `bc82ce9`. Not performed here: a browser render or a live API call.
+Plan: [docs/21](21-development-plan-phase3.md).
+
 ---
 
 ## 5. Open items, in priority order
@@ -1185,12 +1215,13 @@ run before trusting any status line in this file.
    (A9, the dependency audit, and A10, the container scan, are closed — see the
    2026-12-02 verification above.)
 3. **Recommended next task:** Phase 3, per [docs/21](21-development-plan-phase3.md).
-   Its first slice, the **GSTR-1 B2B export with reconciliation**, has landed
-   (`2be832d`, exit criterion 4). The next is **partial invoicing** — exit
-   criterion 2, and the only Phase 3 change that touches the money path. It has
-   real consumers already: the shipment lines from `3493943` and the credit note
-   from `c5f7f3b`. B2's remaining gaps (partial return receipt/inspection, a
-   buyer-visible shipment read model) are recorded as P3.6/P3.7 rather than lost.
+   Three of its exit criteria are done — partial invoicing (`bc82ce9`),
+   the returns credit note (`c5f7f3b`) and the GSTR-1 export (`2be832d`). The
+   next slice is **e-way bill + ePOD** (criterion 1): fields on `shipment`, a
+   generated e-way bill number with validity, and proof-of-delivery capture on
+   the delivered transition. Nightly payment reconciliation is the next large
+   one and needs a scheduler entry. B2's remaining gaps (partial return
+   receipt/inspection, a buyer-visible shipment read model) are P3.6/P3.7.
    Re-seed any database to pick up the new `return:receive` / `return:write`
    capabilities and the re-granted `return:approve`; run `migrate deploy` for
    `return_request_line`, `stock_ledger_entry`, `credit_note`, `credit_note_line`

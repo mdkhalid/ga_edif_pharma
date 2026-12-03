@@ -186,7 +186,7 @@ navigation), plus catalogue browse, salt search, cart, checkout, order history a
 buyer returns page (raise against a delivered order, follow approval/receipt/credit) on the
 website. The admin portal has viewers for onboarding, catalogue (with CSV bulk import, categories and category filtering), orders (+ detail with manual status transitions),
 price lists, schemes, stock, credit, invoices, prescriptions, **payments**, the
-**audit trail**, a **users/roles** directory (invite, deactivate/reactivate, role assignment and capability grants, with audit and session revocation), a **reports** summary with CSV export and a **GSTR-1 B2B export** reconciled to the invoice register, an
+**audit trail**, a **users/roles** directory (invite, deactivate/reactivate, role assignment and capability grants, with audit and session revocation), a **reports** summary with CSV export and a **GSTR-1 B2B export** reconciled to the invoice register, **partial invoicing** (bill a dispatched consignment; the order's invoices sum to its taxable total exactly), an
 outbox **jobs** viewer, a **pricing** simulator, a **returns** queue with the full lifecycle (line detail, approve/reject, receive-into-stock and a GST credit note), a **logistics** queue with shipment lines, create/dispatch/status whose dispatch spends stock through the ledger and moves the order status, and a **support** queue with assignment, threads and status workflow; the website has a matching **Support** page to raise and reply to tickets. None of these screens has been rendered in a browser here; every claim
 rests on typecheck, lint and `next build`. See [the roadmap](docs/05-phases-roadmap.md)
 and [Project Status](docs/00-project-status.md) for what was executed rather than merely
