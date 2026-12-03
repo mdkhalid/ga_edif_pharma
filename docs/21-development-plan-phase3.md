@@ -1,8 +1,8 @@
 # 21 — Development Plan (Phase 3: Fulfilment & Finance)
 
 > **Last updated:** 2026-12-03 · **Branch:** `main` (check `git log -1`) ·
-> **Phase in flight:** Phase 3 — **one slice landed** (GSTR-1 export), the rest
-> not started.
+> **Phase in flight:** Phase 3 — **one slice landed** (GSTR-1 export, `2be832d`),
+> CI run 110 green on it; the rest not started.
 >
 > This is the working plan for Phase 3. [docs/05](05-phases-roadmap.md) holds the
 > phase definition; [docs/00](00-project-status.md) holds what has actually been
@@ -77,9 +77,10 @@ Goods leave the warehouse, invoices are legally valid, and money is reconciled.
 1. **Check CI first, not this file.** Public run list:
    `https://api.github.com/repos/mdkhalid/ga_edif_pharma/actions/runs?per_page=5`;
    per-job: `https://api.github.com/repos/mdkhalid/ga_edif_pharma/commits/<sha>/check-runs`.
-   Run 108 (`89f2108`) was green on every job this work touches; only the
-   pre-existing mobile-auth job (A4) is red. The GSTR-1 commit is `2be832d` and
-   had no run at the time of writing.
+   **Run 110 at `04d8c03` is green** on *Tests + coverage*, *Build* (incl. the
+   container scan), *Lint · Typecheck · Boundaries* and *Security scans*; the
+   only red job is the pre-existing mobile-auth one (A4). Run 108 had the same
+   shape. Do not inherit green from this file — check the newest run.
 2. **Next task:** P3.2 partial invoicing. It is the only exit criterion that
    changes the money path, and it has real consumers already: the shipment lines
    from `3493943` and the credit note from `c5f7f3b`.
