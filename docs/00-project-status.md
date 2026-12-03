@@ -23,16 +23,17 @@
 > categories with product assignment (`092829a`). On 2026-12-03 the returns
 > slice gained the full lifecycle (`c5f7f3b`) — line-level returns,
 > receive-into-stock and a GST credit note — and shipment dispatch/delivery now
-> propagates the order status (`2070967`), closing B2's last write gap, and the
-> website gained the buyer `/returns` page (`a94ea88`). The api-client now has
-> **119 tests** and backend unit tests **631/631**; the contract is **99 paths /
-> 53 schemas**. The jobs slice adds
+> propagates the order status (`2070967`), the website gained the buyer
+> `/returns` page (`a94ea88`), and dispatch now moves stock through shipment
+> lines (`3493943`). The api-client now has **120 tests** and backend unit tests
+> **641/641**; the contract is **99 paths / 54 schemas**. The jobs slice adds
 > `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
 > the returns, logistics and support slices add the `return_request`, `shipment`,
 > `support_ticket` and `support_message` tables, categories add the `category`
-> table plus `product.category_id`, and returns receive/credit adds
+> table plus `product.category_id`, returns receive/credit adds
 > `return_request_line`, `stock_ledger_entry`, `credit_note`, `credit_note_line`,
-> `credit_note_sequence` and five `return_request` columns — existing databases
+> `credit_note_sequence` and five `return_request` columns, and stock-on-dispatch
+> adds `shipment_line` plus `shipment.warehouse_id` — existing databases
 > need `migrate deploy`, and a re-seed for the new `return:receive`,
 > `return:write` and re-granted `return:approve` capabilities. `test:all` was **568/568 across 49 suites** in the
 > last DB-backed pass (2026-11-27) and has not been re-run since — Docker was
@@ -81,7 +82,7 @@ than merely written, and what is still open. Where this file and
 |---|---|---|---|
 | **0** | Foundation | **Complete but for the `dev` deploy, which needs credentials** | ~98% |
 | 1 | Core Commerce MVP | **In flight — six of seven exit criteria met and verified against a real database and a real Redis; admin MFA landed end-to-end; remaining work is UI (wizard, admin screens, mobile storefront) plus the throughput run** | ~80% |
-| 2 | Commercial Engine | **In flight — P1–P11 landed (engine, pricing, schemes, stock ledger, credit, payments, invoicing + PDF, prescriptions, outbox relay, notifications and the admin screens incl. payments, audit trail, logistics and support), verified against a real database in the 2026-11-27 pass: `test:all` 568/568, coverage gate passed. Returns receive/credit adds a persisted stock ledger and a GST credit note, and shipment dispatch/delivery propagates the order status (2026-12-03). The 2026-11-30 through 2026-12-03 screens are typecheck/lint/build-verified only** | ~93% |
+| 2 | Commercial Engine | **In flight — P1–P11 landed (engine, pricing, schemes, stock ledger, credit, payments, invoicing + PDF, prescriptions, outbox relay, notifications and the admin screens incl. payments, audit trail, logistics and support), verified against a real database in the 2026-11-27 pass: `test:all` 568/568, coverage gate passed. Returns receive/credit adds a persisted stock ledger and a GST credit note; shipment dispatch/delivery propagates the order status and now moves stock through shipment lines (2026-12-03). The 2026-11-30 through 2026-12-03 screens are typecheck/lint/build-verified only** | ~94% |
 | 3 | Fulfilment & Finance | Not started | 0% |
 | 4 | Scale & Mobile GA | Not started | 0% |
 | 5 | Intelligence | Not started | 0% |
@@ -711,6 +712,31 @@ its own message rather than clamped. The app nav gains Orders and Returns, and
 browser render or live API call. The page deliberately does not compute prior
 returned quantities client-side; the server is authoritative.
 
+### 2026-12-03 — Stock movement on dispatch (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **641/641**, 16 new across lines, stock and the status route |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; **255 files** |
+| Contract | `npm run openapi:generate` (NODE_ENV=test), `npm run api-client:generate` | **99 paths / 54 schemas** (`ShipmentLineDto` added) |
+| Api-client | `npm run build`, `typecheck`, `test --workspace=@medichain/api-client` | **120/120** incl. 2 shipment cases |
+| Admin / website | typecheck, lint, build | pass — 31 and 19 routes |
+| Workspace | `npm run typecheck`, `npm run build` | **12/12** and **7/7** tasks successful |
+| Diff hygiene | `git diff --check` | clean |
+
+New migration `20261203010000_shipment_lines`: `shipment_line` and
+`shipment.warehouse_id`. Create accepts lines (capped at ordered minus earlier
+live shipments; omitted means all remaining), and dispatch requires the source
+warehouse: per line it locks the stock row, decrements quantity, releases the
+reservation and appends a `SALE` ledger entry, in the same transaction as the
+order-status move. The generic status route refuses `CREATED → DISPATCHED`, and a
+re-dispatch after failure moves no stock again. Code commit `3493943`. Not
+performed here: a browser render, a live API call, or a DB-backed run — Docker was
+unavailable, so the rewritten `shipment-propagation` integration suite (now
+dispatch-with-stock) has run only in CI.
+
 ---
 
 ## 5. Open items, in priority order
@@ -1096,9 +1122,9 @@ These are baked into the design and cheap to change now, expensive later:
 
 ## 10. Handoff to the next session (after 2026-12-03)
 
-Everything through the buyer returns page is committed (`c5f7f3b`, `2070967`,
-`a94ea88`) and on `main` once pushed. Check `git log -1` and the newest CI run
-before trusting any status line in this file.
+Everything through stock movement on dispatch is committed (`c5f7f3b`,
+`2070967`, `a94ea88`, `3493943`) and pushed. Check `git log -1` and the newest CI
+run before trusting any status line in this file.
 
 1. **Read** [the current plan](19-development-plan-phase2.md) → its *Resume
    point*, then [the backlog](20-shortfalls-and-estimates.md). Those two files
@@ -1107,13 +1133,13 @@ before trusting any status line in this file.
    authenticated GitHub log artifact — blocked by access, not by local code.
    (A9, the dependency audit, and A10, the container scan, are closed — see the
    2026-12-02 verification above.)
-3. **Recommended next task:** not the Scope A gates. B2's feature surface is
-   complete — returns receive/credit, shipment→order status propagation and the
-   buyer `/returns` page have all landed. The recommended next local slice is
-   **stock movement on dispatch**: it completes the logistics write and now has
-   the persisted `stock_ledger_entry` to record into, but needs line-level
-   shipment quantities (the `return_request_line` shape is the pattern). Partial
-   return receipt/inspection follows.
+3. **Recommended next task:** not the Scope A gates. B2's writes and screens are
+   complete — returns receive/credit, shipment→order status propagation, stock
+   movement on dispatch and the buyer `/returns` page have all landed. The one
+   bounded gap left is **partial return receipt/inspection** (accept fewer units
+   than requested; it needs a receive-quantity model on `return_request_line`).
+   After that, a buyer-visible shipment read model, then Phase 3 (fulfilment &
+   finance), where the stock ledger now has real consumers.
    Re-seed any database to pick up the new `return:receive` / `return:write`
    capabilities and the re-granted `return:approve`; run `migrate deploy` for
    `return_request_line`, `stock_ledger_entry`, `credit_note`, `credit_note_line`

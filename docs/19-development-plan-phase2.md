@@ -49,6 +49,31 @@
 
 ## Where we are (session log)
 
+- **2026-12-03 — Logistics: stock movement on dispatch (shipment lines).** Code
+  commit `3493943`; this docs update follows. Completes the logistics write. A
+  shipment now carries **lines** — `shipment_line` (migration
+  `20261203010000_shipment_lines`) plus `shipment.warehouse_id` — so dispatch can
+  say what left the warehouse. `POST /logistics/shipments` accepts optional
+  lines, capped at ordered-minus-earlier-live-shipments (partial dispatch works,
+  the same units cannot ship twice); omitted, it takes the whole remaining
+  quantity. `POST /logistics/shipments/:id/dispatch` requires the source
+  warehouse when the shipment has lines: it locks the stock row, decrements
+  `quantity`, releases the matching reservation and appends a `SALE`
+  `stock_ledger_entry` per line, in the same transaction as the order-status
+  propagation. The generic status route now refuses `CREATED → DISPATCHED`,
+  because only the dispatch route carries the warehouse and consumes stock, and
+  a re-dispatch after `DELIVERY_FAILED` moves no stock again — consumption is
+  keyed on the out-of-`CREATED` transition. `ShipmentSummary` gains
+  `warehouseId` and `lines`; the admin dispatch control asks for the warehouse.
+  Contract **99 paths / 54 schemas**. Verified locally: backend typecheck ✅,
+  unit **641/641** (16 new), lint ✅ (21-warning baseline), boundaries ✅ (255
+  files), api-client **120/120** (2 new), admin typecheck/lint ✅, workspace
+  typecheck **12/12** and build **7/7**, `git diff --check` clean.
+  **Not verified:** no browser render or live API; Docker was unavailable, so the
+  rewritten `shipment-propagation` integration suite (now dispatch-with-stock)
+  has run only in CI. Deliberately open: partial return receipt/inspection, and a
+  buyer-visible shipment read model.
+
 - **2026-12-03 — Website: buyer returns page.** Code commit `a94ea88`; this docs
   update follows. The storefront gains `/returns`: it lists the caller
   organisation's returns (the API already scopes a buyer to their own org),
@@ -1243,7 +1268,7 @@ order-status movement on a return, and posting to `Organisation.currentExposure`
 
 ## Resume point
 
-### Next session — start here (after the 2026-12-03 buyer returns page)
+### Next session — start here (after the 2026-12-03 stock-on-dispatch slice)
 
 Check `git log -1` for the actual head before doing anything else. Pick up in
 this order:
@@ -1267,22 +1292,20 @@ this order:
    (run 100), the support-conversation docs head `b255f6d` (run 102) and run 104
    at head `d6725f2` repeated that shape; run 104 also applied the category
    migration from scratch and stayed green. Run 105 at `23eda22` repeated it once
-   more. The returns code commit is `c5f7f3b`, the shipment-propagation code
-   commit is `2070967`, and the buyer returns page is `a94ea88`; run 105 predates
-   all three.
-2. **B2's feature surface is complete.** Returns receive/credit (`c5f7f3b`),
-   shipment→order status propagation (`2070967`) and the buyer `/returns` page
-   (`a94ea88`) have all landed. Two bounded gaps remain, both deliberate:
-   **partial return receipt/inspection** (accept fewer units than requested —
-   needs a receive-quantity model) and **stock movement on dispatch** (needs
-   line-level shipment quantities; the returns slice's `return_request_line`
-   is the pattern). The recommended next local slice is **stock movement on
-   dispatch**, because it completes the logistics write and now has a persisted
-   ledger to write to; partial return receipt follows. Otherwise start Phase 3
-   (fulfilment & finance), where AR posting and the stock ledger have real
-   consumers. Neither the buyer page nor any admin screen has been rendered in a
-   browser here — a Playwright run is still blocked on a seeded DB and runner
-   (A3).
+   more. The 2026-12-03 code commits are `c5f7f3b` (returns receive/credit),
+   `2070967` (shipment→order status), `a94ea88` (buyer returns page) and
+   `3493943` (stock on dispatch); run 105 predates all four.
+2. **Every B2 write and screen now exists.** Returns receive/credit, shipment
+   status propagation, stock movement on dispatch and the buyer `/returns` page
+   are all done. One bounded deliberate gap remains: **partial return
+   receipt/inspection** (accept fewer units than were requested — needs a
+   receive-quantity model on `return_request_line`). The recommended next local
+   slice is that, or a **buyer-visible shipment read model** (tracking status is
+   only in the admin portal today). Beyond that, start **Phase 3** (fulfilment &
+   finance): the stock ledger now has real consumers, so AR posting and
+   returns-to-credit exposure become the natural next programme. No screen here
+   has been rendered in a browser — a Playwright run is still blocked on a seeded
+   DB and runner (A3).
 3. **Do not re-estimate blocked work as local code.** A4 needs authenticated CI
    logs, A3 a Playwright runner with a seeded DB and staff fixture, A5 a device,
    and A6–A8 a concrete consumer. The DB-backed payment/audit suites need
