@@ -2204,6 +2204,15 @@ export interface components {
              */
             roundToWholeRupee?: boolean;
         };
+        ShipmentLineDto: {
+            /** Format: uuid */
+            productId: string;
+            /**
+             * @description Decimal string, > 0.
+             * @example 2
+             */
+            quantity: string;
+        };
         CreateShipmentDto: {
             /** Format: uuid */
             orderId: string;
@@ -2214,8 +2223,11 @@ export interface components {
             /** Format: date-time */
             expectedDeliveryAt?: string;
             notes?: string;
+            lines?: components["schemas"]["ShipmentLineDto"][];
         };
         DispatchShipmentDto: {
+            /** @example WH-1 */
+            warehouseId?: string;
             /** @example BlueDart */
             transporterName?: string;
             /** @example AWB123456 */

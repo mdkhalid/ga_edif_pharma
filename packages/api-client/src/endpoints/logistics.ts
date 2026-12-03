@@ -46,8 +46,16 @@ export function createLogisticsApi(client: MediChainClient): LogisticsApi {
     },
 
     async create(input) {
+      // The shared request type is readonly; the generated body type is
+      // mutable. Copying the array is cheaper than widening the contract.
+      const { lines, ...rest } = input;
       return unwrap<ShipmentSummary>(
-        await client.POST('/logistics/shipments', { body: input }),
+        await client.POST('/logistics/shipments', {
+          body: {
+            ...rest,
+            ...(lines === undefined ? {} : { lines: lines.map((line) => ({ ...line })) }),
+          },
+        }),
       );
     },
 

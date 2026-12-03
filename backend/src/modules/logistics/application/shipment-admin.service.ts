@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 
 import {
   OrderStatus,
@@ -18,28 +19,41 @@ import {
 import { TransactionClient, UnitOfWork } from '../../../database/unit-of-work';
 import { AuditService } from '../../audit';
 import { OrderFulfilmentService } from '../../orders';
-import type { CreateShipmentDto, DispatchShipmentDto } from '../api/dto/shipment-write.dto';
+import type {
+  CreateShipmentDto,
+  DispatchShipmentDto,
+} from '../api/dto/shipment-write.dto';
 import { ShipmentQueryService } from './shipment-query.service';
 
 /**
  * Shipment writes for the back office (B2).
  *
- * ## What this slice does and does not touch
+ * ## Stock moves on dispatch, and only once
  *
- * It records the shipment lifecycle: create against a confirmed order, dispatch
- * it, then move it through tracking to delivered/failed. Dispatch and delivery
- * propagate the order's status (see `OrderFulfilmentService`) inside the same
- * transaction, because an order that says `DISPATCHED` while the shipment that
- * caused it rolled back would be a lie. Stock is still **not** moved here:
- * `shipment` carries no line quantities, so it cannot say *how much* left the
- * warehouse; that is the stock ledger's job in a later slice.
+ * A shipment carries lines (`shipment_line`) because the header cannot say what
+ * left the warehouse. Moving a shipment out of `CREATED` into `DISPATCHED`
+ * decrements `warehouse_stock` for each line under a row lock and appends a
+ * `SALE` entry to `stock_ledger_entry` in the same transaction. Consuming stock
+ * is keyed on that transition, so a re-dispatch after `DELIVERY_FAILED` cannot
+ * decrement a second time.
  *
- * ## Why the row is locked
+ * ## Why `changeStatus` refuses CREATED → DISPATCHED
  *
- * Dispatch and a status change racing on one shipment would otherwise both read
- * `CREATED`, and the later write would silently undo the earlier one. The lock
- * serialises them; the loser then fails the transition check or proceeds from
- * the winning state.
+ * The dispatch route is the one that carries the warehouse the goods left from.
+ * Allowing the generic status route to make that move would leave the warehouse
+ * unset and the stock untouched, which is exactly the silent divergence this
+ * slice exists to prevent.
+ *
+ * ## Why the line cap counts previous shipments
+ *
+ * Partial dispatch is allowed, so the sum of a product's lines across the
+ * order's live (non-cancelled) shipments may never exceed the ordered quantity.
+ * The check runs inside the transaction that writes the new lines.
+ *
+ * ## Order status
+ *
+ * Dispatch and delivery propagate the order status through
+ * `OrderFulfilmentService`, in this transaction, under an order row lock.
  */
 @Injectable()
 export class ShipmentAdminService {
@@ -64,7 +78,12 @@ export class ShipmentAdminService {
     const shipmentId = await this.uow.transaction(async (tx) => {
       const order = await tx.customerOrder.findFirst({
         where: { id: dto.orderId, tenantId },
-        select: { id: true, organisationId: true, status: true },
+        select: {
+          id: true,
+          organisationId: true,
+          status: true,
+          orderItems: { select: { productId: true, quantity: true } },
+        },
       });
       if (order === null) throw new NotFoundError('Order not found.');
 
@@ -74,6 +93,8 @@ export class ShipmentAdminService {
             'The order must be confirmed or in processing.',
         );
       }
+
+      const lines = await resolveLines(tx, tenantId, order.id, order.orderItems, dto.lines);
 
       const created = await tx.shipment.create({
         data: {
@@ -86,6 +107,7 @@ export class ShipmentAdminService {
           expectedDeliveryAt,
           notes: dto.notes?.trim() ?? null,
           status: 'CREATED',
+          lines: { create: lines.map(({ productId, lineNo, quantity }) => ({ tenantId, productId, lineNo, quantity })) },
         },
         select: { id: true, shipmentNo: true },
       });
@@ -95,7 +117,11 @@ export class ShipmentAdminService {
         action: 'shipment.created',
         entity: 'Shipment',
         entityId: created.id,
-        metadata: { orderId: order.id, shipmentNo: created.shipmentNo },
+        metadata: {
+          orderId: order.id,
+          shipmentNo: created.shipmentNo,
+          lineCount: lines.length,
+        },
       });
 
       return created.id;
@@ -122,11 +148,42 @@ export class ShipmentAdminService {
         throw new ConflictError(`A shipment in ${locked.status} cannot be dispatched.`);
       }
 
+      const warehouseId = dto.warehouseId?.trim() ?? '';
+      const lines = await tx.shipmentLine.findMany({
+        where: { shipmentId },
+        select: { productId: true, quantity: true },
+        orderBy: { lineNo: 'asc' },
+      });
+
+      if (lines.length > 0) {
+        if (warehouseId === '') {
+          throw new ValidationFailedError(
+            'A shipment with lines needs the warehouse it is dispatched from.',
+          );
+        }
+        if (locked.order_id !== null) {
+          const order = await tx.customerOrder.findFirst({
+            where: { id: locked.order_id },
+            select: { status: true },
+          });
+          if (order?.status === 'CANCELLED') {
+            throw new BusinessRuleViolationError(
+              'A cancelled order cannot have its goods dispatched.',
+            );
+          }
+        }
+
+        for (const line of lines) {
+          await consumeLine(tx, this.uow, tenantId, shipmentId, warehouseId, line, actorId);
+        }
+      }
+
       await tx.shipment.update({
         where: { id: shipmentId },
         data: {
           status: 'DISPATCHED',
           dispatchedAt: new Date(),
+          ...(warehouseId === '' ? {} : { warehouseId }),
           ...(dto.transporterName === undefined
             ? {}
             : { transporterName: dto.transporterName.trim() }),
@@ -145,6 +202,10 @@ export class ShipmentAdminService {
         entity: 'Shipment',
         entityId: shipmentId,
         changes: { status: { from: locked.status, to: 'DISPATCHED' } },
+        metadata: {
+          lineCount: lines.length,
+          ...(warehouseId === '' ? {} : { warehouseId }),
+        },
       });
 
       await this.propagate(tx, tenantId, locked.order_id, actorId, 'Shipment dispatched.');
@@ -176,6 +237,15 @@ export class ShipmentAdminService {
         );
       }
 
+      // The dispatch route is the only path out of CREATED: it carries the
+      // warehouse and consumes stock. Re-dispatch after a failed delivery is
+      // fine — that stock left long ago and must not move again.
+      if (locked.status === 'CREATED' && status === 'DISPATCHED') {
+        throw new BusinessRuleViolationError(
+          'Use POST /logistics/shipments/:id/dispatch to dispatch a created shipment.',
+        );
+      }
+
       const reason = failureReason?.trim() ?? '';
       if (status === 'DELIVERY_FAILED' && reason === '') {
         throw new ValidationFailedError('A delivery failure requires a reason.');
@@ -187,9 +257,7 @@ export class ShipmentAdminService {
         data: {
           status,
           ...(status === 'DISPATCHED' ? { dispatchedAt: now } : {}),
-          ...(status === 'DELIVERED'
-            ? { deliveredAt: now, failureReason: null }
-            : {}),
+          ...(status === 'DELIVERED' ? { deliveredAt: now, failureReason: null } : {}),
           ...(status === 'DELIVERY_FAILED' ? { failureReason: reason } : {}),
         },
       });
@@ -234,6 +302,160 @@ export class ShipmentAdminService {
     if (orderId === null) return;
     await this.fulfilment.propagateFromShipments(tx, tenantId, orderId, actorId, reason);
   }
+}
+
+interface OrderItemRow {
+  readonly productId: string;
+  readonly quantity: { toString(): string };
+}
+
+/**
+ * Resolves the consignment's lines.
+ *
+ * With `requested`, each line is validated against the order and against what
+ * earlier live shipments already carry. Without it, the shipment takes the whole
+ * remaining quantity of every order line — the common "dispatch everything left"
+ * case — so an existing caller that sends no lines still creates a shippable
+ * record. A zero remaining quantity is dropped in that case; an explicit zero is
+ * a validation error.
+ */
+async function resolveLines(
+  tx: TransactionClient,
+  tenantId: string,
+  orderId: string,
+  orderItems: readonly OrderItemRow[],
+  requested: readonly { productId: string; quantity: string }[] | undefined,
+): Promise<
+  { tenantId: string; productId: string; lineNo: number; quantity: Prisma.Decimal }[]
+> {
+  const prior = await tx.shipment.findMany({
+    where: { orderId, status: { not: 'CANCELLED' } },
+    select: { lines: { select: { productId: true, quantity: true } } },
+  });
+
+  const shipped = new Map<string, Prisma.Decimal>();
+  for (const shipment of prior) {
+    for (const line of shipment.lines) {
+      shipped.set(
+        line.productId,
+        (shipped.get(line.productId) ?? new Prisma.Decimal(0)).plus(line.quantity),
+      );
+    }
+  }
+
+  const byProduct = new Map(orderItems.map((item) => [item.productId, item]));
+  const remaining = (productId: string): Prisma.Decimal => {
+    const item = byProduct.get(productId);
+    if (item === undefined) {
+      throw new ValidationFailedError('A shipment line refers to a product not on this order.');
+    }
+    return new Prisma.Decimal(item.quantity.toString()).minus(
+      shipped.get(productId) ?? new Prisma.Decimal(0),
+    );
+  };
+
+  let candidate: { productId: string; quantity: Prisma.Decimal }[];
+  if (requested === undefined) {
+    candidate = orderItems
+      .map((item) => ({ productId: item.productId, quantity: remaining(item.productId) }))
+      .filter((line) => line.quantity.greaterThan(0));
+    if (candidate.length === 0) {
+      throw new BusinessRuleViolationError('Nothing remains to ship for this order.');
+    }
+  } else {
+    candidate = requested.map((line) => ({
+      productId: line.productId,
+      quantity: new Prisma.Decimal(line.quantity),
+    }));
+  }
+
+  const seen = new Set<string>();
+  return candidate.map((line, index) => {
+    if (seen.has(line.productId)) {
+      throw new ValidationFailedError('A product may appear only once in a shipment.');
+    }
+    seen.add(line.productId);
+
+    if (line.quantity.lessThanOrEqualTo(0)) {
+      throw new ValidationFailedError('A shipment quantity must be greater than zero.');
+    }
+    const left = remaining(line.productId);
+    if (line.quantity.greaterThan(left)) {
+      throw new ValidationFailedError(
+        `Only ${left.toString()} of that product can still be shipped on this order.`,
+      );
+    }
+
+    return {
+      tenantId,
+      productId: line.productId,
+      lineNo: index + 1,
+      quantity: line.quantity,
+    };
+  });
+}
+
+/** Decrements one stock row, releases its reservation and appends the ledger row. */
+async function consumeLine(
+  tx: TransactionClient,
+  uow: UnitOfWork,
+  tenantId: string,
+  shipmentId: string,
+  warehouseId: string,
+  line: { readonly productId: string; readonly quantity: Prisma.Decimal },
+  actorId: string,
+): Promise<void> {
+  const stock = await tx.warehouseStock.findFirst({
+    where: { productId: line.productId, warehouseId },
+    select: { id: true },
+  });
+  if (stock === null) {
+    throw new BusinessRuleViolationError(
+      `There is no stock of that product in warehouse ${warehouseId}.`,
+    );
+  }
+
+  const locked = await uow.lockById<{ quantity: string; reserved: string }>(
+    tx,
+    'warehouse_stock',
+    stock.id,
+    tenantId,
+  );
+  if (locked === null) throw new NotFoundError('Warehouse stock row not found.');
+
+  const onHand = new Prisma.Decimal(locked.quantity);
+  if (onHand.lessThan(line.quantity)) {
+    throw new BusinessRuleViolationError(
+      `Only ${onHand.toString()} units are on hand; cannot dispatch ${line.quantity.toString()}.`,
+    );
+  }
+
+  const reserved = new Prisma.Decimal(locked.reserved);
+  const balanceAfter = onHand.minus(line.quantity);
+  // The order reserved this quantity at placement, so dispatch consumes both
+  // the physical stock and the hold. The clamp keeps a legacy row that was
+  // never reserved from going negative.
+  const reservedAfter = reserved.minus(line.quantity);
+  const nextReserved = reservedAfter.isNegative() ? new Prisma.Decimal(0) : reservedAfter;
+
+  await tx.warehouseStock.updateMany({
+    where: { id: stock.id },
+    data: { quantity: balanceAfter, reserved: nextReserved },
+  });
+
+  await tx.stockLedgerEntry.create({
+    data: {
+      tenantId,
+      productId: line.productId,
+      warehouseId,
+      movementType: 'SALE',
+      quantity: line.quantity,
+      balanceAfter,
+      referenceType: 'SHIPMENT',
+      referenceId: shipmentId,
+      actorId,
+    },
+  });
 }
 
 /** `SHP-` plus 8 hex characters. The unique index catches the rare collision. */

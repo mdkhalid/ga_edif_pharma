@@ -10,51 +10,66 @@ import { OrderFulfilmentService } from '../../src/modules/orders/application/ord
 import { asTenantUser, createTestPrisma } from '../support/database';
 
 /**
- * Shipment → order status propagation against a real database.
+ * Dispatch against a real database.
  *
- * The unit spec pins the pure rule and the pure path walk. This one pins the
- * parts only Postgres can show: the order row lock, the history rows committed
- * in the same transaction as the shipment write, and the multi-shipment rule
- * ("partially dispatched" until every shipment is out, "delivered" only when
- * every shipment has arrived).
+ * Pins what a mock cannot: the shipment lines, the stock row lock and the
+ * `SALE` ledger row commit together with the order-status move, and a second
+ * dispatch after a failed delivery does not decrement stock again. The
+ * multi-shipment case is the one that needs a real row lock — two dispatches
+ * must not both conclude "partially dispatched" or spend the same units.
  */
 
 const TENANT_ID = 'c0000000-0000-4000-8000-0000000000c2';
 const TENANT_CODE = 'SHIP-PROP-SPEC';
 const ACTOR_ID = '11111111-1111-4111-8111-111111111111';
+const ORDERED = 10;
+const ON_HAND = 100;
 
-describe('shipment to order propagation (integration)', () => {
+describe('shipment dispatch: stock and order status (integration)', () => {
   let prisma: ExtendedPrismaClient;
   let shipments: ShipmentAdminService;
   let organisationId: string;
+  let productId: string;
 
   beforeAll(async () => {
     prisma = createTestPrisma();
     const uow = new UnitOfWork(prisma);
     const audit = new AuditService(prisma);
-    const query = new ShipmentQueryService(prisma);
     shipments = new ShipmentAdminService(
       uow,
       audit,
-      query,
+      new ShipmentQueryService(prisma),
       new OrderFulfilmentService(uow, audit),
     );
 
     await dropTenant();
     await prisma.tenant.create({
-      data: { id: TENANT_ID, code: TENANT_CODE, name: 'Shipment Propagation Spec' },
+      data: { id: TENANT_ID, code: TENANT_CODE, name: 'Shipment Dispatch Spec' },
     });
-    organisationId = await asTenantUser(TENANT_ID, async () => {
+    await asTenantUser(TENANT_ID, async () => {
       const org = await prisma.organisation.create({
         data: {
           tenantId: TENANT_ID,
           type: 'PHARMACY',
-          legalName: 'Shipment Propagation Buyer',
+          legalName: 'Shipment Dispatch Buyer',
           status: 'ACTIVE',
         },
         select: { id: true },
       });
-      return org.id;
+      organisationId = org.id;
+
+      const product = await prisma.product.create({
+        data: {
+          tenantId: TENANT_ID,
+          name: 'Shipment Dispatch Dolo',
+          schedule: 'OTC',
+          hsnCode: '30049099',
+          gstRate: new Prisma.Decimal(12),
+          price: new Prisma.Decimal(100),
+        },
+        select: { id: true },
+      });
+      productId = product.id;
     });
   });
 
@@ -69,32 +84,61 @@ describe('shipment to order propagation (integration)', () => {
     await requestContext.runUnscoped(async () => {
       await prisma.$transaction(async (tx) => {
         await tx.$executeRawUnsafe(`SET LOCAL medichain.allow_audit_mutation = 'on'`);
+        await tx.stockLedgerEntry.deleteMany({ where: { tenantId: TENANT_ID } });
+        await tx.shipmentLine.deleteMany({ where: { tenantId: TENANT_ID } });
         await tx.shipment.deleteMany({ where: { tenantId: TENANT_ID } });
         await tx.orderStatusHistory.deleteMany({ where: { tenantId: TENANT_ID } });
         await tx.orderItem.deleteMany({ where: { tenantId: TENANT_ID } });
         await tx.customerOrder.deleteMany({ where: { tenantId: TENANT_ID } });
+        await tx.warehouseStock.deleteMany({ where: { tenantId: TENANT_ID } });
+        await tx.product.deleteMany({ where: { tenantId: TENANT_ID } });
         await tx.organisation.deleteMany({ where: { tenantId: TENANT_ID } });
         await tx.auditLog.deleteMany({ where: { tenantId: TENANT_ID } });
         await tx.tenant.deleteMany({ where: { id: TENANT_ID } });
       });
-    }, 'shipment-propagation-spec-teardown');
+    }, 'shipment-dispatch-spec-teardown');
   }
 
-  async function order(status: string): Promise<string> {
+  /** An order, its one line, and a reservation in a warehouse unique to it. */
+  async function order(
+    status: string,
+  ): Promise<{ orderId: string; warehouseId: string }> {
     return asTenantUser(TENANT_ID, async () => {
       const row = await prisma.customerOrder.create({
         data: {
           tenantId: TENANT_ID,
           organisationId,
           status,
-          subtotal: new Prisma.Decimal(500),
+          subtotal: new Prisma.Decimal(1000),
           discount: new Prisma.Decimal(0),
-          total: new Prisma.Decimal(500),
+          total: new Prisma.Decimal(1000),
           currency: 'INR',
         },
         select: { id: true },
       });
-      return row.id;
+
+      await prisma.orderItem.create({
+        data: {
+          tenantId: TENANT_ID,
+          orderId: row.id,
+          productId,
+          quantity: new Prisma.Decimal(ORDERED),
+          price: new Prisma.Decimal(100),
+        },
+      });
+
+      const warehouseId = `WH-${row.id.slice(0, 8)}`;
+      await prisma.warehouseStock.create({
+        data: {
+          tenantId: TENANT_ID,
+          productId,
+          warehouseId,
+          quantity: new Prisma.Decimal(ON_HAND),
+          reserved: new Prisma.Decimal(ORDERED),
+        },
+      });
+
+      return { orderId: row.id, warehouseId };
     });
   }
 
@@ -119,40 +163,79 @@ describe('shipment to order propagation (integration)', () => {
     });
   }
 
-  it('walks a confirmed order through processing to dispatched and delivered', async () => {
-    const orderId = await order('CONFIRMED');
+  async function stockOf(warehouseId: string): Promise<{ quantity: string; reserved: string }> {
+    return asTenantUser(TENANT_ID, async () => {
+      const row = await prisma.warehouseStock.findFirstOrThrow({
+        where: { productId, warehouseId },
+        select: { quantity: true, reserved: true },
+      });
+      return { quantity: row.quantity.toString(), reserved: row.reserved.toString() };
+    });
+  }
+
+  it('walks a confirmed order to dispatched and delivered, consuming stock once', async () => {
+    const { orderId, warehouseId } = await order('CONFIRMED');
 
     const created = await asTenantUser(TENANT_ID, () =>
       shipments.create(TENANT_ID, { orderId }),
     );
+    expect(created.lines).toHaveLength(1);
+    expect(created.lines[0]?.quantity).toBe('10');
     expect(await statusOf(orderId)).toBe('CONFIRMED');
 
-    await asTenantUser(TENANT_ID, () => shipments.dispatch(TENANT_ID, created.id, {}, ACTOR_ID));
+    await asTenantUser(TENANT_ID, () =>
+      shipments.dispatch(TENANT_ID, created.id, { warehouseId }, ACTOR_ID),
+    );
     expect(await statusOf(orderId)).toBe('DISPATCHED');
     expect(await historyOf(orderId)).toEqual(['PROCESSING', 'DISPATCHED']);
+    expect(await stockOf(warehouseId)).toEqual({ quantity: '90', reserved: '0' });
+
+    const ledger = await asTenantUser(TENANT_ID, () =>
+      prisma.stockLedgerEntry.findMany({
+        where: { referenceId: created.id },
+        select: { movementType: true, quantity: true, balanceAfter: true },
+      }),
+    );
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0]).toMatchObject({ movementType: 'SALE' });
+    expect(ledger[0]?.quantity.toString()).toBe('10');
+    expect(ledger[0]?.balanceAfter.toString()).toBe('90');
 
     await asTenantUser(TENANT_ID, () =>
       shipments.changeStatus(TENANT_ID, created.id, 'DELIVERED', undefined, undefined, ACTOR_ID),
     );
     expect(await statusOf(orderId)).toBe('DELIVERED');
-    expect(await historyOf(orderId)).toEqual(['PROCESSING', 'DISPATCHED', 'DELIVERED']);
+    // Delivery moves no stock a second time.
+    expect(await stockOf(warehouseId)).toEqual({ quantity: '90', reserved: '0' });
   });
 
-  it('waits for every shipment before calling a multi-shipment order delivered', async () => {
-    const orderId = await order('PROCESSING');
+  it('waits for every shipment before delivering, and only spends each line once', async () => {
+    const { orderId, warehouseId } = await order('PROCESSING');
 
     const first = await asTenantUser(TENANT_ID, () =>
-      shipments.create(TENANT_ID, { orderId }),
+      shipments.create(TENANT_ID, {
+        orderId,
+        lines: [{ productId, quantity: '4' }],
+      }),
     );
     const second = await asTenantUser(TENANT_ID, () =>
-      shipments.create(TENANT_ID, { orderId }),
+      shipments.create(TENANT_ID, {
+        orderId,
+        lines: [{ productId, quantity: '6' }],
+      }),
     );
 
-    await asTenantUser(TENANT_ID, () => shipments.dispatch(TENANT_ID, first.id, {}, ACTOR_ID));
+    await asTenantUser(TENANT_ID, () =>
+      shipments.dispatch(TENANT_ID, first.id, { warehouseId }, ACTOR_ID),
+    );
     expect(await statusOf(orderId)).toBe('PARTIALLY_DISPATCHED');
+    expect(await stockOf(warehouseId)).toEqual({ quantity: '96', reserved: '6' });
 
-    await asTenantUser(TENANT_ID, () => shipments.dispatch(TENANT_ID, second.id, {}, ACTOR_ID));
+    await asTenantUser(TENANT_ID, () =>
+      shipments.dispatch(TENANT_ID, second.id, { warehouseId }, ACTOR_ID),
+    );
     expect(await statusOf(orderId)).toBe('DISPATCHED');
+    expect(await stockOf(warehouseId)).toEqual({ quantity: '90', reserved: '0' });
 
     await asTenantUser(TENANT_ID, () =>
       shipments.changeStatus(TENANT_ID, first.id, 'DELIVERED', undefined, undefined, ACTOR_ID),
@@ -168,5 +251,37 @@ describe('shipment to order propagation (integration)', () => {
       'DISPATCHED',
       'DELIVERED',
     ]);
+  });
+
+  it('does not spend stock again when a failed delivery is re-dispatched', async () => {
+    const { orderId, warehouseId } = await order('PROCESSING');
+
+    const shipment = await asTenantUser(TENANT_ID, () =>
+      shipments.create(TENANT_ID, { orderId }),
+    );
+    await asTenantUser(TENANT_ID, () =>
+      shipments.dispatch(TENANT_ID, shipment.id, { warehouseId }, ACTOR_ID),
+    );
+    expect(await stockOf(warehouseId)).toEqual({ quantity: '90', reserved: '0' });
+
+    await asTenantUser(TENANT_ID, () =>
+      shipments.changeStatus(
+        TENANT_ID,
+        shipment.id,
+        'DELIVERY_FAILED',
+        'buyer refused',
+        undefined,
+        ACTOR_ID,
+      ),
+    );
+    await asTenantUser(TENANT_ID, () =>
+      shipments.changeStatus(TENANT_ID, shipment.id, 'DISPATCHED', undefined, undefined, ACTOR_ID),
+    );
+
+    expect(await stockOf(warehouseId)).toEqual({ quantity: '90', reserved: '0' });
+    const ledger = await asTenantUser(TENANT_ID, () =>
+      prisma.stockLedgerEntry.count({ where: { referenceId: shipment.id } }),
+    );
+    expect(ledger).toBe(1);
   });
 });

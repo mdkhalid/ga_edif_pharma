@@ -1,6 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { ShipmentPage, ShipmentStatus, ShipmentSummary } from '@medichain/shared-types';
+import type {
+  ShipmentLineSummary,
+  ShipmentPage,
+  ShipmentStatus,
+  ShipmentSummary,
+} from '@medichain/shared-types';
 
 import { NotFoundError } from '../../../common/exceptions/domain.exception';
 import { buildOffsetMeta, resolveOffset } from '../../../common/utils/pagination.util';
@@ -17,12 +22,23 @@ const SHIPMENT_SUMMARY_SELECT = {
   transporterName: true,
   trackingNumber: true,
   status: true,
+  warehouseId: true,
   failureReason: true,
   expectedDeliveryAt: true,
   dispatchedAt: true,
   deliveredAt: true,
   notes: true,
   createdAt: true,
+  lines: {
+    select: {
+      id: true,
+      lineNo: true,
+      productId: true,
+      quantity: true,
+      product: { select: { name: true } },
+    },
+    orderBy: { lineNo: 'asc' as const },
+  },
 } as const;
 
 interface ShipmentRow {
@@ -34,12 +50,22 @@ interface ShipmentRow {
   readonly transporterName: string | null;
   readonly trackingNumber: string | null;
   readonly status: ShipmentStatus;
+  readonly warehouseId: string | null;
   readonly failureReason: string | null;
   readonly expectedDeliveryAt: Date | null;
   readonly dispatchedAt: Date | null;
   readonly deliveredAt: Date | null;
   readonly notes: string | null;
   readonly createdAt: Date;
+  readonly lines: readonly ShipmentLineRow[];
+}
+
+interface ShipmentLineRow {
+  readonly id: string;
+  readonly lineNo: number;
+  readonly productId: string;
+  readonly quantity: { toString(): string };
+  readonly product: { readonly name: string };
 }
 
 /**
@@ -107,12 +133,24 @@ function toSummary(row: ShipmentRow): ShipmentSummary {
     transporterName: row.transporterName,
     trackingNumber: row.trackingNumber,
     status: row.status,
+    warehouseId: row.warehouseId,
     failureReason: row.failureReason,
     expectedDeliveryAt:
       row.expectedDeliveryAt === null ? null : row.expectedDeliveryAt.toISOString(),
     dispatchedAt: row.dispatchedAt === null ? null : row.dispatchedAt.toISOString(),
     deliveredAt: row.deliveredAt === null ? null : row.deliveredAt.toISOString(),
     notes: row.notes,
+    lines: row.lines.map(toLine),
     createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function toLine(row: ShipmentLineRow): ShipmentLineSummary {
+  return {
+    id: row.id,
+    lineNo: row.lineNo,
+    productId: row.productId,
+    productName: row.product.name,
+    quantity: row.quantity.toString(),
   };
 }

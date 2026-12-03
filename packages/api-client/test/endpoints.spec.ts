@@ -601,13 +601,32 @@ describe('logistics writes', () => {
     });
   });
 
-  it('POSTs a dispatch with tracking details', async () => {
+  it('POSTs a dispatch with tracking details and the source warehouse', async () => {
     const harness = createHarness(() => jsonResponse({ data: { id: 's-1', status: 'DISPATCHED' } }));
-    await createLogisticsApi(harness.client).dispatch('s-1', { trackingNumber: 'AWB1' });
+    await createLogisticsApi(harness.client).dispatch('s-1', {
+      warehouseId: 'WH-1',
+      trackingNumber: 'AWB1',
+    });
 
     expect(harness.requests[0]?.method).toBe('POST');
     expect(harness.requests[0]?.url.pathname).toBe('/api/v1/logistics/shipments/s-1/dispatch');
-    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({ trackingNumber: 'AWB1' });
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({
+      warehouseId: 'WH-1',
+      trackingNumber: 'AWB1',
+    });
+  });
+
+  it('sends shipment lines on create', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 's-1', status: 'CREATED' } }));
+    await createLogisticsApi(harness.client).create({
+      orderId: 'o-1',
+      lines: [{ productId: 'p-1', quantity: '2' }],
+    });
+
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({
+      orderId: 'o-1',
+      lines: [{ productId: 'p-1', quantity: '2' }],
+    });
   });
 
   it('POSTs a status change with a failure reason', async () => {

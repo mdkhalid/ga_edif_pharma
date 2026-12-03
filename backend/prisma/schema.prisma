@@ -106,6 +106,7 @@ model Tenant {
   creditNoteSequences     CreditNoteSequence[]
   stockLedgerEntries      StockLedgerEntry[]
   shipments               Shipment[]
+  shipmentLines           ShipmentLine[]
   supportTickets          SupportTicket[]
   supportMessages         SupportMessage[]
   categories              Category[]
@@ -722,6 +723,7 @@ model Product {
   returnLines        ReturnRequestLine[]
   creditNoteLines    CreditNoteLine[]
   stockLedgerEntries StockLedgerEntry[]
+  shipmentLines      ShipmentLine[]
 
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   organisation Organisation? @relation(fields: [organisationId], references: [id], onDelete: SetNull)
@@ -1574,11 +1576,17 @@ model Shipment {
   trackingNumber  String? @map("tracking_number") @db.VarChar(120)
   status          String  @default("CREATED") @db.VarChar(32)
 
+  /// Set at dispatch: the warehouse the goods actually left from. Stock is
+  /// decremented against this warehouse in the dispatch transaction.
+  warehouseId String? @map("warehouse_id") @db.VarChar(100)
+
   failureReason      String?   @map("failure_reason") @db.VarChar(500)
   expectedDeliveryAt DateTime? @map("expected_delivery_at") @db.Timestamptz(6)
   dispatchedAt       DateTime? @map("dispatched_at") @db.Timestamptz(6)
   deliveredAt        DateTime? @map("delivered_at") @db.Timestamptz(6)
   notes              String?   @db.Text
+
+  lines ShipmentLine[]
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1592,6 +1600,31 @@ model Shipment {
   @@index([tenantId, organisationId])
   @@index([tenantId, createdAt])
   @@map("shipment")
+}
+
+/// One product quantity in a consignment.
+///
+/// The shipment header has no line quantities, so before this table a dispatch
+/// could not say *what* left the warehouse. Lines are the unit that moves stock:
+/// dispatch decrements `warehouse_stock` and writes a `SALE` ledger entry per
+/// line, and the sum of a product's live shipment lines can never exceed the
+/// ordered quantity.
+model ShipmentLine {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String  @map("tenant_id") @db.Uuid
+  shipmentId String  @map("shipment_id") @db.Uuid
+  productId  String  @map("product_id") @db.Uuid
+  lineNo     Int     @map("line_no")
+  quantity   Decimal @db.Decimal(18, 4)
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([shipmentId, lineNo])
+  @@unique([shipmentId, productId])
+  @@index([tenantId, shipmentId])
+  @@map("shipment_line")
 }
 
 /// A support ticket raised by a buyer or staff member (Phase 3 scope, surfaced

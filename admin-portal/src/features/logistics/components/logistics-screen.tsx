@@ -101,15 +101,18 @@ export function LogisticsScreen() {
   });
 
   const dispatch = useMutation({
-    mutationFn: (id: string) => callAuthed((client) => createLogisticsApi(client).dispatch(id)),
-    onMutate: (id) => {
-      setBusy(id);
+    mutationFn: (input: { id: string; warehouseId: string }) =>
+      callAuthed((client) =>
+        createLogisticsApi(client).dispatch(input.id, { warehouseId: input.warehouseId }),
+      ),
+    onMutate: (input) => {
+      setBusy(input.id);
       setActionError(null);
       setNotice(null);
     },
     onSuccess: () => {
       refresh();
-      setNotice('Shipment dispatched.');
+      setNotice('Shipment dispatched; stock and the order status were updated.');
     },
     onError: (error) => setActionError(errorMessage(error)),
     onSettled: () => setBusy(null),
@@ -424,7 +427,9 @@ export function LogisticsScreen() {
                           key={`${item.id}:${item.status}`}
                           shipment={item}
                           busy={busy === item.id}
-                          onDispatch={() => dispatch.mutate(item.id)}
+                          onDispatch={(warehouseId) =>
+                            dispatch.mutate({ id: item.id, warehouseId })
+                          }
                           onMove={(nextStatus, failureReason) =>
                             move.mutate({ id: item.id, status: nextStatus, failureReason })
                           }
@@ -476,17 +481,34 @@ function ShipmentWorkflow({
 }: {
   shipment: ShipmentSummary;
   busy: boolean;
-  onDispatch: () => void;
+  onDispatch: (warehouseId: string) => void;
   onMove: (status: ShipmentStatus, failureReason?: string) => void;
 }) {
   const next = SHIPMENT_TRANSITIONS[shipment.status];
   const [nextStatus, setNextStatus] = useState<ShipmentStatus | ''>(next[0] ?? '');
   const [failureReason, setFailureReason] = useState('');
+  const [warehouseId, setWarehouseId] = useState('WH-1');
 
   if (shipment.status === 'CREATED') {
     return (
-      <div className="flex gap-1">
-        <Button size="sm" variant="secondary" type="button" disabled={busy} onClick={onDispatch}>
+      <div className="flex flex-wrap items-center gap-1">
+        {shipment.lines.length > 0 ? (
+          <input
+            aria-label={`Dispatch warehouse for ${shipment.shipmentNo}`}
+            value={warehouseId}
+            onChange={(event) => setWarehouseId(event.target.value)}
+            maxLength={100}
+            placeholder="warehouse"
+            className="h-8 w-28 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-xs"
+          />
+        ) : null}
+        <Button
+          size="sm"
+          variant="secondary"
+          type="button"
+          disabled={busy || (shipment.lines.length > 0 && warehouseId.trim() === '')}
+          onClick={() => onDispatch(warehouseId.trim())}
+        >
           Dispatch
         </Button>
         <Button

@@ -1,7 +1,33 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsISO8601, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 import { ShipmentStatus } from '@medichain/shared-types';
+
+/** Up to four decimal places, matching `numeric(18,4)`. Sent as a string. */
+const QUANTITY = /^\d+(\.\d{1,4})?$/;
+
+export class ShipmentLineDto {
+  @ApiProperty({ type: String, format: 'uuid' })
+  @IsUUID()
+  productId!: string;
+
+  @ApiProperty({ type: String, example: '2', description: 'Decimal string, > 0.' })
+  @IsString()
+  @Matches(QUANTITY, { message: 'quantity must be a decimal string with up to 4 places' })
+  quantity!: string;
+}
 
 export class CreateShipmentDto {
   @ApiProperty({ type: String, format: 'uuid' })
@@ -30,9 +56,32 @@ export class CreateShipmentDto {
   @IsString()
   @MaxLength(2000)
   notes?: string;
+
+  /**
+   * What is in this consignment.
+   *
+   * Required for a shipment that will move stock: without lines a dispatch has
+   * nothing to decrement, so it would silently leave the ledger untouched. An
+   * empty shipment is still allowed for a header-only record, but dispatching it
+   * moves no stock.
+   */
+  @ApiPropertyOptional({ type: [ShipmentLineDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => ShipmentLineDto)
+  lines?: ShipmentLineDto[];
 }
 
 export class DispatchShipmentDto {
+  /** Required when the shipment has lines: stock leaves this warehouse. */
+  @ApiPropertyOptional({ type: String, example: 'WH-1', maxLength: 100 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  warehouseId?: string;
+
   @ApiPropertyOptional({ type: String, example: 'BlueDart' })
   @IsOptional()
   @IsString()

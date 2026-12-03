@@ -14,11 +14,21 @@ function shipmentRow(overrides: Record<string, unknown> = {}) {
     transporterName: 'BlueDart',
     trackingNumber: 'AWB123456',
     status: 'DISPATCHED',
+    warehouseId: 'WH-1',
     failureReason: null,
     expectedDeliveryAt: new Date('2026-12-05T10:00:00.000Z'),
     dispatchedAt: new Date('2026-12-02T10:00:00.000Z'),
     deliveredAt: null,
     notes: null,
+    lines: [
+      {
+        id: 'line-1',
+        lineNo: 1,
+        productId: 'p-1',
+        quantity: { toString: () => '2' },
+        product: { name: 'Dolo 650mg' },
+      },
+    ],
     createdAt: new Date('2026-12-02T09:00:00.000Z'),
     ...overrides,
   };
@@ -91,6 +101,22 @@ describe('ShipmentQueryService', () => {
     const { service } = makeService();
 
     expect((await service.list(TENANT, {})).data[0]?.deliveredAt).toBeNull();
+  });
+
+  it('exposes the warehouse and the lines with their product names', async () => {
+    const { service } = makeService();
+
+    const first = (await service.list(TENANT, {})).data[0];
+    expect(first?.warehouseId).toBe('WH-1');
+    expect(first?.lines).toEqual([
+      {
+        id: 'line-1',
+        lineNo: 1,
+        productId: 'p-1',
+        productName: 'Dolo 650mg',
+        quantity: '2',
+      },
+    ]);
   });
 
   it('never exposes a write method', () => {
