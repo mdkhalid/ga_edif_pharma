@@ -37,5 +37,10 @@ export const config = {
   // The storefront is listed here because it is authenticated, not public: the
   // catalogue and salt-search endpoints require a capability and return prices
   // resolved per organisation. See the note in `(app)/products/page.tsx`.
-  matcher: ['/dashboard/:path*', '/products/:path*', '/salt-search/:path*'],
+  matcher: [
+    '/dashboard/:path*',
+    '/products/:path*',
+    '/salt-search/:path*',
+    '/returns/:path*',
+  ],
 };

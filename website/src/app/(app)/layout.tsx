@@ -62,6 +62,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               <Link href="/salt-search" className="hover:text-slate-900">
                 Search by salt
               </Link>
+              <Link href="/orders" className="hover:text-slate-900">
+                Orders
+              </Link>
+              <Link href="/returns" className="hover:text-slate-900">
+                Returns
+              </Link>
               <Link href="/support" className="hover:text-slate-900">
                 Support
               </Link>
