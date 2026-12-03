@@ -48,13 +48,16 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🔴 **run 105 at head `23eda22`** — *Tests + coverage* ✅ (the category
-> migration applied from scratch), *Lint · Typecheck · Boundaries* ✅, *Security
-> scans* ✅ and *Build* ✅; *Mobile auth (live API)* failed at *Mobile auth flow*,
-> as it has every run since 36 (A4). A9 (dependency
-> audit) and A10 (container scan) were cleared by the dependency refresh in
-> `54f7570`. Run 105 predates the 2026-12-03 returns slice, so it says nothing
-> about the new migration; the next run is the first that can.
+> **CI:** 🔴 **run 107 at head `5785896`** — *Lint · Typecheck · Boundaries* ✅ and
+> *Security scans* ✅, but **Tests + coverage ❌**: the two new DB-backed suites
+> failed with a tenant-context error, a real defect in the tests, not the code
+> (fixed in `243df34`, below). *Build* was skipped because it needs the tests.
+> *Mobile auth (live API)* failed at *Mobile auth flow* as it has every run since
+> 36 (A4). **Do not treat run 107 as green**: the next run at the fix's head is the
+> first that can be. Runs 105 and earlier were green on *Tests + coverage*; run 105
+> predates the 2026-12-03 migrations.
+> A9 (dependency audit) and A10 (container scan) were cleared by the dependency
+> refresh in `54f7570`.
 > **Do not inherit green from any file — check the newest run.**
 > Historically red gates: *Mobile auth (live API)* at *Mobile auth flow*
 > (pre-existing since run 36), *Security scans* at *Dependency audit* (23 blocking
@@ -736,6 +739,20 @@ re-dispatch after failure moves no stock again. Code commit `3493943`. Not
 performed here: a browser render, a live API call, or a DB-backed run — Docker was
 unavailable, so the rewritten `shipment-propagation` integration suite (now
 dispatch-with-stock) has run only in CI.
+
+**CI run 107 then found a real defect in the two new DB-backed suites** — code
+commit `243df34`. *Tests + coverage* went red with "Query on tenant-scoped model
+… ran outside a request context": `asTenantUser` enters the tenant scope, but a
+Prisma promise is lazy, so returning it from the callback issued the query after
+the scope had exited. Four reads in `shipment-propagation` and
+`returns-lifecycle` returned a Prisma promise directly instead of awaiting it
+inside. Fixed by awaiting in the callback, as every other DB spec already does.
+Reproduced and verified against a real PostgreSQL 17: **`test:all` 752/756**,
+the only failures being the four Redis-dependent idempotency cases (no local
+Redis; CI provides one), and **`check:coverage` passes** — 61.19% statements,
+all ten critical files ≥96%. This is the second time a suite that "looked green"
+was only green where its fixtures existed; the lesson recorded at the top of this
+file applies again: check the run.
 
 ---
 

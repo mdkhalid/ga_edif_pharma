@@ -69,10 +69,13 @@
   unit **641/641** (16 new), lint ✅ (21-warning baseline), boundaries ✅ (255
   files), api-client **120/120** (2 new), admin typecheck/lint ✅, workspace
   typecheck **12/12** and build **7/7**, `git diff --check` clean.
-  **Not verified:** no browser render or live API; Docker was unavailable, so the
-  rewritten `shipment-propagation` integration suite (now dispatch-with-stock)
-  has run only in CI. Deliberately open: partial return receipt/inspection, and a
-  buyer-visible shipment read model.
+  **Not verified:** no browser render or live API. CI run 107 then caught a real
+  defect in the two new DB-backed suites — a lazy Prisma promise was returned
+  from `asTenantUser` instead of awaited inside the tenant scope — fixed in
+  `243df34` and verified against a real PostgreSQL 17 (`test:all` 752/756, the
+  four misses being the Redis-dependent idempotency cases; coverage gate passes).
+  Deliberately open: partial return receipt/inspection, and a buyer-visible
+  shipment read model.
 
 - **2026-12-03 — Website: buyer returns page.** Code commit `a94ea88`; this docs
   update follows. The storefront gains `/returns`: it lists the caller
