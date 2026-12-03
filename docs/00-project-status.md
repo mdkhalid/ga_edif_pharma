@@ -20,15 +20,22 @@
 > (`f4b86c3`), the catalogue has CSV bulk import with a dry run behind
 > `catalog:import` (`b802a1e`), support now has the buyer conversation
 > (`561c72d`: raise/list/thread/reply plus staff replies) and the catalogue has
-> categories with product assignment (`092829a`). The api-client now has
-> **115 tests** and backend unit tests **592/592**; the contract is **96 paths /
-> 49 schemas**. The jobs slice adds
+> categories with product assignment (`092829a`). On 2026-12-03 the returns
+> slice gained the full lifecycle (`c5f7f3b`) — line-level returns,
+> receive-into-stock and a GST credit note — closing the last B2 write gap other
+> than order-status propagation from shipments. The api-client now has **119 tests** and backend
+> unit tests **614/614**; the contract is **99 paths / 53 schemas**. The jobs slice adds
 > `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
 > the returns, logistics and support slices add the `return_request`, `shipment`,
-> `support_ticket` and `support_message` tables, and categories add the `category`
-> table plus `product.category_id` — existing databases need `migrate deploy`. `test:all` was **568/568 across 49 suites** in the
+> `support_ticket` and `support_message` tables, categories add the `category`
+> table plus `product.category_id`, and returns receive/credit adds
+> `return_request_line`, `stock_ledger_entry`, `credit_note`, `credit_note_line`,
+> `credit_note_sequence` and five `return_request` columns — existing databases
+> need `migrate deploy`, and a re-seed for the new `return:receive`,
+> `return:write` and re-granted `return:approve` capabilities. `test:all` was **568/568 across 49 suites** in the
 > last DB-backed pass (2026-11-27) and has not been re-run since — Docker was
-> unavailable in this pass. No screen added on 2026-11-30 has been rendered in a
+> unavailable in this pass, so the new returns DB-backed suite has run only in CI.
+> No screen added on 2026-11-30 has been rendered in a
 > browser, and no new endpoint has been exercised against a live API.
 > P11 screens are verified by typecheck, lint and `next build`, not by a browser
 > render; the PDF bytes were verified independently with `pypdf`.
@@ -38,12 +45,13 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🔴 **run 104 at head `d6725f2`** — *Tests + coverage* ✅ (the category
+> **CI:** 🔴 **run 105 at head `23eda22`** — *Tests + coverage* ✅ (the category
 > migration applied from scratch), *Lint · Typecheck · Boundaries* ✅, *Security
 > scans* ✅ and *Build* ✅; *Mobile auth (live API)* failed at *Mobile auth flow*,
 > as it has every run since 36 (A4). A9 (dependency
 > audit) and A10 (container scan) were cleared by the dependency refresh in
-> `54f7570`.
+> `54f7570`. Run 105 predates the 2026-12-03 returns slice, so it says nothing
+> about the new migration; the next run is the first that can.
 > **Do not inherit green from any file — check the newest run.**
 > Historically red gates: *Mobile auth (live API)* at *Mobile auth flow*
 > (pre-existing since run 36), *Security scans* at *Dependency audit* (23 blocking
@@ -71,7 +79,7 @@ than merely written, and what is still open. Where this file and
 |---|---|---|---|
 | **0** | Foundation | **Complete but for the `dev` deploy, which needs credentials** | ~98% |
 | 1 | Core Commerce MVP | **In flight — six of seven exit criteria met and verified against a real database and a real Redis; admin MFA landed end-to-end; remaining work is UI (wizard, admin screens, mobile storefront) plus the throughput run** | ~80% |
-| 2 | Commercial Engine | **In flight — P1–P11 landed (engine, pricing, schemes, stock ledger, credit, payments, invoicing + PDF, prescriptions, outbox relay, notifications and ten admin screens incl. payments, audit trail, logistics and support), verified against a real database in the 2026-11-27 pass: `test:all` 568/568, coverage gate passed. The 2026-11-30 and 2026-12-01/02 screens are typecheck/lint/build-verified only** | ~90% |
+| 2 | Commercial Engine | **In flight — P1–P11 landed (engine, pricing, schemes, stock ledger, credit, payments, invoicing + PDF, prescriptions, outbox relay, notifications and the admin screens incl. payments, audit trail, logistics and support), verified against a real database in the 2026-11-27 pass: `test:all` 568/568, coverage gate passed. Returns receive/credit adds a persisted stock ledger and a GST credit note (2026-12-03). The 2026-11-30 through 2026-12-03 screens are typecheck/lint/build-verified only** | ~92% |
 | 3 | Fulfilment & Finance | Not started | 0% |
 | 4 | Scale & Mobile GA | Not started | 0% |
 | 5 | Intelligence | Not started | 0% |
@@ -628,6 +636,34 @@ real local database. Deleting a category clears `product.category_id` via
 by design; images and XLSX import remain open. Not performed here: browser render
 or live API. The docs head follows.
 
+### 2026-12-03 — Returns receive/credit (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **614/614**, 22 new across raise, receive/credit and detail |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; **254 files** |
+| Contract | `npm run openapi:generate` (NODE_ENV=test), `npm run api-client:generate` | **99 paths / 53 schemas** |
+| Api-client | `npm run build`, `typecheck`, `test --workspace=@medichain/api-client` | **119/119** incl. 4 lifecycle cases |
+| Admin | `npm run typecheck`, `lint`, `build --workspace=@medichain/admin-portal` | pass — 31 routes incl. the expanded `/returns` |
+| Workspace-wide | `npm run typecheck`, `npm run lint`, `npm run build` | **12/12, 8/8 and 7/7** tasks successful |
+| Diff hygiene | `git diff --check` | clean |
+
+New migration `20261203000000_return_receipt_credit`: `return_request_line`,
+`stock_ledger_entry`, `credit_note`, `credit_note_line`, `credit_note_sequence`
+and five `return_request` columns (`received_at/by/warehouse_id`, `credited_at/by`).
+A line-level return snapshots the net taxable value and GST rate taken from the
+same priced order the invoice was built from, so the credit cannot drift with a
+later price change. Receive increments `warehouse_stock` under a row lock and
+writes a `RETURN` ledger entry in the same transaction; the credit note reuses
+the pure `buildInvoice` and its own gapless `CN` series, and one note per return
+is enforced by a unique column as well as the status guard. Not performed here:
+a browser render of the expanded row, a live API call, or a DB-backed run — Docker
+was unavailable, so the new `returns-lifecycle` integration suite has run only in
+CI. Code commit `c5f7f3b`; the CI run at that head is the first that applies the
+new migration.
+
 ---
 
 ## 5. Open items, in priority order
@@ -1011,11 +1047,11 @@ These are baked into the design and cheap to change now, expensive later:
 
 ---
 
-## 10. Handoff to the next session (after 2026-12-02)
+## 10. Handoff to the next session (after 2026-12-03)
 
-Everything through the users/roles write slice is on `main` once its commits are
-pushed. Check `git log -1` and the newest CI run before trusting any status line
-in this file.
+Everything through the returns receive/credit slice is committed (`c5f7f3b`) and
+on `main` once pushed. Check `git log -1` and the newest CI run before trusting
+any status line in this file.
 
 1. **Read** [the current plan](19-development-plan-phase2.md) → its *Resume
    point*, then [the backlog](20-shortfalls-and-estimates.md). Those two files
@@ -1024,21 +1060,17 @@ in this file.
    authenticated GitHub log artifact — blocked by access, not by local code.
    (A9, the dependency audit, and A10, the container scan, are closed — see the
    2026-12-02 verification above.)
-3. **Recommended next task:** not the Scope A gates. Every B2 admin read screen
-   exists, the users/roles write surface is complete — deactivate/reactivate,
-   capability grants (`fdb354e`), invite and role assignment (`9219f99`),
-   support assignment/status (`c59e79d`), logistics create/dispatch/status
-   (`59c188d`), returns approve/reject (`9ede883`) and the buyer support
-   conversation (`561c72d`) — the remaining B2 write work is **returns
-   receive/credit**, which needs a line-level return model, then the stock ledger
-   and a credit note, plus order-status propagation from shipments. Re-seed any
-   database where the new `job:manage` grant must appear; run `migrate deploy`
-   for `return_request`, `shipment`, `support_ticket` and `support_message`.
-   The audit-trail (`6596f38`), returns (`38288f2`), logistics (`6472ac6`),
-   support (`422c3f2`), invite/role-assignment (`9219f99`), support-write
-   (`c59e79d`), logistics-write (`59c188d`), returns-write (`9ede883`), the
-   reports export (`f4b86c3`) and the support conversation (`561c72d`) slices are
-   the patterns to follow:
+3. **Recommended next task:** not the Scope A gates. Returns receive/credit is
+   done (line model, stock receipt with a persisted ledger entry, and a GST
+   credit note), so the only B2 write left is **order-status propagation from
+   shipments**, which needs a deliberate rule for multi-shipment orders.
+   Re-seed any database to pick up the new `return:receive` / `return:write`
+   capabilities and the re-granted `return:approve`; run `migrate deploy` for
+   `return_request_line`, `stock_ledger_entry`, `credit_note`, `credit_note_line`
+   and `credit_note_sequence` plus the new `return_request` columns.
+   The audit-trail (`6596f38`), reports export (`f4b86c3`), support conversation
+   (`561c72d`) and returns-write (`9ede883` → this slice) are the patterns to
+   follow:
    shared type → query service → controller → regenerate OpenAPI (build the
    backend first) → regenerate api-client → endpoint module → admin screen → nav
    entry → docs.

@@ -49,6 +49,37 @@
 
 ## Where we are (session log)
 
+- **2026-12-03 — Returns: receive/credit.** Code commit `c5f7f3b`; this docs
+  update follows. The last
+  B2 write gap other than shipment→order status is closed. New migration
+  `20261203000000_return_receipt_credit` adds `return_request_line`,
+  `stock_ledger_entry`, `credit_note`, `credit_note_line` and
+  `credit_note_sequence`, plus `received_at/by/warehouse_id` and
+  `credited_at/by` on `return_request`. A line snapshots the discounted net
+  taxable value and GST rate from the same priced order the invoice was built
+  from, so a later price change cannot move the credit. Buyer surface:
+  `POST /returns` (`return:write`) raises lines against a delivered order, capped
+  at the ordered quantity minus every earlier non-rejected/cancelled return, so
+  the same units cannot be credited twice. Admin: `GET /returns/:id` reads the
+  lines and credit note; `POST /returns/:id/receive` (`return:receive`) locks the
+  return, increments `warehouse_stock` under a row lock and writes a `RETURN`
+  `stock_ledger_entry` in the same transaction; `POST /returns/:id/credit-note`
+  (`credit-note:write`) reuses the pure `buildInvoice`, allocates a gapless `CN`
+  number from `credit_note_sequence`, and moves the return to `CREDITED`. One
+  note per return is enforced by a unique column as well as the state guard.
+  Capabilities: added `return:write` (buyers) and `return:receive` (tenant admin,
+  warehouse), granted `return:approve` to tenant admin/order manager/finance for
+  the first time, and gave finance `return:read`. Contract **99 paths / 53
+  schemas**. Verified locally: backend typecheck ✅, unit **614/614** (22 new),
+  lint ✅ (21-warning baseline), boundaries ✅ (254 files), api-client **119/119**
+  (4 new), admin typecheck/lint/build ✅ — 31 routes, workspace typecheck/lint/
+  build **12/12, 8/8, 7/7**, `git diff --check` clean. **Not verified:** no
+  browser render, live API, or DB-backed run — Docker was unavailable, so the new
+  `returns-lifecycle` integration suite has run only in CI. Deliberately open:
+  the buyer returns web page, partial receipt/inspection, order-status movement,
+  and any posting to `Organisation.currentExposure` (that column is still not
+  maintained by any flow).
+
 - **2026-12-02 — Catalogue: categories.** Code commit `092829a`; this docs update
   follows. New `Category` model + migration
   (`20261202030000_category_persistence`) and an optional `product.category_id`
@@ -1154,9 +1185,24 @@ library Prisma wraps as `Decimal`); domain must stay pure, so it imports
 | P11 Admin UI | complete — scheme + notification-template screens, then price-list, stock, credit and invoice viewers with PDF download (`/schemes`, `/notifications/templates`, `/price-lists`, `/stock`, `/credit`, `/invoices`); 21 admin routes built at the time (24 as of 2026-11-30). 2026-11-25 also fixed a contract defect: paginated responses were unwrapped as single resources (`meta` lost), now `unwrapPage()` across all five pre-existing paged endpoints |
 | P12 Mobile | partial — auth, home, order history/reorder, catalogue browse, salt search, product detail, cart and checkout; typecheck/lint green, cart quantity unit tests pass. Push, barcode scan and prescription upload pending on native modules; no device render |
 
+## Returns lifecycle (B2, 2026-12-03)
+
+The last stock-and-money write in B2 other than shipment→order status.
+
+| Step | Route | Capability | Effect |
+|---|---|---|---|
+| Raise | `POST /returns` | `return:write` | Lines snapshotted from the delivered order, capped at the still-returnable quantity; `REQUESTED` |
+| Decide | `POST /returns/:id/approve` and `/reject` | `return:approve` | `APPROVED`/`REJECTED`, audited |
+| Receive | `POST /returns/:id/receive` | `return:receive` | `warehouse_stock` incremented under a row lock + `RETURN` ledger entry, `RECEIVED` |
+| Credit | `POST /returns/:id/credit-note` | `credit-note:write` | Gapless `CN` credit note from the line snapshot, `CREDITED` |
+
+Deliberately not done: the buyer returns web page, partial receipt/inspection,
+order-status movement on a return, and posting to `Organisation.currentExposure`
+(no flow maintains that column yet).
+
 ## Resume point
 
-### Next session — start here (after the 2026-12-02 slices)
+### Next session — start here (after the 2026-12-03 returns slice)
 
 Check `git log -1` for the actual head before doing anything else. Pick up in
 this order:
@@ -1179,20 +1225,23 @@ this order:
    export docs head `7763fac` (run 98), the catalogue-import docs head `3e4a903`
    (run 100), the support-conversation docs head `b255f6d` (run 102) and run 104
    at head `d6725f2` repeated that shape; run 104 also applied the category
-   migration from scratch and stayed green.
-2. **Next unblocked feature work: returns receive/credit.** Catalogue categories
-   closed the last catalogue gap other than images/XLSX. Returns receive/credit
-   needs a line-level `return_request_line` model (quantities per product/batch),
-   then a stock-ledger receipt and a credit note; do not guess quantities from
-   the order. Shipment-to-order status propagation is the other remaining B2
-   write, but needs a deliberate rule for multi-shipment orders. Earlier: the users/roles
-   write surface is complete (deactivate/reactivate, capability grants, invite,
-   role assignment), support assignment/status (`c59e79d`), logistics
-   create/dispatch/status (`59c188d`) and returns approve/reject (`9ede883`).
-   What remains is **returns receive/credit** — it needs a line-level return
-   model, then the stock ledger and a credit note, and changes stock and money —
-   plus the buyer-facing support surface (raise, reply) and order-status
-   propagation from shipments.
+   migration from scratch and stayed green. Run 105 at `23eda22` repeated it once
+   more. The returns code commit is `c5f7f3b` and has no run yet; run 105
+   predates both the code and its migration.
+2. **Next unblocked feature work: order-status propagation from shipments.** The
+   returns lifecycle landed on 2026-12-03: `return_request_line` snapshots the
+   discounted net taxable value and GST rate, `POST /returns` raises lines against
+   a delivered order, `POST /returns/:id/receive` increments `warehouse_stock`
+   under a row lock and writes a `RETURN` stock-ledger entry, and
+   `POST /returns/:id/credit-note` issues a gapless `CN` credit note through the
+   same pure invoice builder. One note per return is enforced by a unique column
+   and the status guard. What remains in B2 is shipment-to-order status
+   propagation, which needs a deliberate rule for multi-shipment orders. Also
+   still open: the buyer-facing returns page (the API exists, no website screen),
+   partial receipt/inspection, and order-status movement on a return. The
+   users/roles write surface, support assignment/status (`c59e79d`), logistics
+   create/dispatch/status (`59c188d`) and returns approve/reject (`9ede883`)
+   remain complete.
 3. **Do not re-estimate blocked work as local code.** A4 needs authenticated CI
    logs, A3 a Playwright runner with a seeded DB and staff fixture, A5 a device,
    and A6–A8 a concrete consumer. The DB-backed payment/audit suites need
@@ -1215,8 +1264,10 @@ then invite and role assignment (`9219f99`), then support assignment/status
 (`c59e79d`), logistics create/dispatch/status (`59c188d`), returns
 approve/reject (`9ede883`), the admin order-transition UI (`699dc1a`), reports
 CSV export (`f4b86c3`), catalogue CSV import and categories (`b802a1e`,
-`092829a`) and the support buyer conversation (`561c72d`). The remaining B2 work
-is returns receive/credit and order-status propagation from shipments. A9
+`092829a`) and the support buyer conversation (`561c72d`). On 2026-12-03 the
+returns slice gained lines, receive-into-stock and the GST credit note, so the
+remaining B2 work is **order-status propagation from shipments** (plus the
+buyer-facing returns page and partial receipt/inspection). A9
 (dependency audit) and A10 (container scan)
 are closed; the only remaining red CI job is A4, which needs an authenticated
 log artifact this environment does not have.
