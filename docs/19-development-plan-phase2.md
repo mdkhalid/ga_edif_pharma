@@ -49,6 +49,31 @@
 
 ## Where we are (session log)
 
+- **2026-12-03 — Logistics: shipment→order status propagation.** Code commit
+  `2070967`; this docs update follows. This closes the last B2 write. `OrderFulfilmentService` (orders context)
+  derives the order status from its live (non-cancelled) shipments: every
+  delivered → `DELIVERED`; every failed → `DELIVERY_FAILED`; every one left the
+  warehouse → `DISPATCHED`; some out and some still `CREATED` →
+  `PARTIALLY_DISPATCHED`; nothing out, or a mixed delivered/failed set → no
+  change. The move is made by walking `ORDER_TRANSITIONS` one legal hop at a
+  time, so a dispatch from `CONFIRMED` records `CONFIRMED → PROCESSING →
+  DISPATCHED`; every hop writes `order_status_history` with the acting user and
+  is stamped a millisecond apart so the trail reads back in order. The order row
+  is locked before its shipments are read, so two concurrent dispatches cannot
+  both conclude "partially dispatched". Logistics calls this inside the shipment
+  transaction, so a rolled-back shipment cannot leave the order advanced; the
+  dispatch/status routes now pass the caller's user id. Stock is still **not**
+  moved — a shipment carries no line quantities. Contract unchanged (99 paths /
+  53 schemas — internals only). Verified locally: backend typecheck ✅, unit
+  **631/631** (17 new), lint ✅ (21-warning baseline), boundaries ✅ (255 files),
+  api-client **119/119**, admin typecheck/lint/build ✅ — 31 routes, workspace
+  build 7/7, `git diff --check` clean. **Not verified:** no browser render or
+  live API; no DB-backed run — Docker was unavailable, so the new
+  `shipment-propagation` integration suite has run only in CI. Deliberately
+  open: stock movement on dispatch (needs line-level shipment quantities), a
+  buyer-visible shipment/order-status read model, and cancellation semantics for
+  a shipment whose order is already terminal.
+
 - **2026-12-03 — Returns: receive/credit.** Code commit `c5f7f3b`; this docs
   update follows. The last
   B2 write gap other than shipment→order status is closed. New migration
@@ -1202,7 +1227,7 @@ order-status movement on a return, and posting to `Organisation.currentExposure`
 
 ## Resume point
 
-### Next session — start here (after the 2026-12-03 returns slice)
+### Next session — start here (after the 2026-12-03 shipment propagation)
 
 Check `git log -1` for the actual head before doing anything else. Pick up in
 this order:
@@ -1226,22 +1251,20 @@ this order:
    (run 100), the support-conversation docs head `b255f6d` (run 102) and run 104
    at head `d6725f2` repeated that shape; run 104 also applied the category
    migration from scratch and stayed green. Run 105 at `23eda22` repeated it once
-   more. The returns code commit is `c5f7f3b` and has no run yet; run 105
-   predates both the code and its migration.
-2. **Next unblocked feature work: order-status propagation from shipments.** The
-   returns lifecycle landed on 2026-12-03: `return_request_line` snapshots the
-   discounted net taxable value and GST rate, `POST /returns` raises lines against
-   a delivered order, `POST /returns/:id/receive` increments `warehouse_stock`
-   under a row lock and writes a `RETURN` stock-ledger entry, and
-   `POST /returns/:id/credit-note` issues a gapless `CN` credit note through the
-   same pure invoice builder. One note per return is enforced by a unique column
-   and the status guard. What remains in B2 is shipment-to-order status
-   propagation, which needs a deliberate rule for multi-shipment orders. Also
-   still open: the buyer-facing returns page (the API exists, no website screen),
-   partial receipt/inspection, and order-status movement on a return. The
-   users/roles write surface, support assignment/status (`c59e79d`), logistics
-   create/dispatch/status (`59c188d`) and returns approve/reject (`9ede883`)
-   remain complete.
+   more. The returns code commit is `c5f7f3b` and the shipment-propagation code
+   commit is `2070967`; run 105 predates both.
+2. **B2's write surface is complete.** Returns receive/credit landed
+   (`c5f7f3b`), and shipment→order status propagation landed with this entry:
+   `OrderFulfilmentService` derives the order status from its live shipments and
+   walks `ORDER_TRANSITIONS` one legal hop at a time, inside the shipment
+   transaction and under an order row lock. What is left in B2 is **not** a write
+   surface: the buyer-facing returns web page (the API exists, the website has no
+   `/returns` screen), partial return receipt/inspection, and stock movement on
+   dispatch (which needs line-level shipment quantities). The recommended next
+   local slice is the **buyer returns page** — it exercises the raise/list/detail
+   endpoints against real data and is the last buyer-facing gap in this domain.
+   Alternatively, start Phase 3 (fulfilment & finance), where the stock ledger and
+   AR posting now have real consumers.
 3. **Do not re-estimate blocked work as local code.** A4 needs authenticated CI
    logs, A3 a Playwright runner with a seeded DB and staff fixture, A5 a device,
    and A6–A8 a concrete consumer. The DB-backed payment/audit suites need
@@ -1265,9 +1288,10 @@ then invite and role assignment (`9219f99`), then support assignment/status
 approve/reject (`9ede883`), the admin order-transition UI (`699dc1a`), reports
 CSV export (`f4b86c3`), catalogue CSV import and categories (`b802a1e`,
 `092829a`) and the support buyer conversation (`561c72d`). On 2026-12-03 the
-returns slice gained lines, receive-into-stock and the GST credit note, so the
-remaining B2 work is **order-status propagation from shipments** (plus the
-buyer-facing returns page and partial receipt/inspection). A9
+returns slice gained lines, receive-into-stock and the GST credit note, and
+shipment dispatch/delivery now propagates the order status, so **B2's write
+surface is complete**; what remains is the buyer-facing returns page (plus
+partial receipt/inspection and stock movement on dispatch). A9
 (dependency audit) and A10 (container scan)
 are closed; the only remaining red CI job is A4, which needs an authenticated
 log artifact this environment does not have.
