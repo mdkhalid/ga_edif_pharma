@@ -72,8 +72,10 @@
   **Not verified:** no browser render or live API. CI run 107 then caught a real
   defect in the two new DB-backed suites — a lazy Prisma promise was returned
   from `asTenantUser` instead of awaited inside the tenant scope — fixed in
-  `243df34` and verified against a real PostgreSQL 17 (`test:all` 752/756, the
-  four misses being the Redis-dependent idempotency cases; coverage gate passes).
+  `243df34`, verified against a real PostgreSQL 17 (`test:all` 752/756, the four
+  misses being the Redis-dependent idempotency cases; coverage gate passes), and
+  **green in CI run 108 at `89f2108`** on *Tests + coverage*, *Build*, *Lint ·
+  Typecheck · Boundaries* and *Security scans*.
   Deliberately open: partial return receipt/inspection, and a buyer-visible
   shipment read model.
 

@@ -48,14 +48,14 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🔴 **run 107 at head `5785896`** — *Lint · Typecheck · Boundaries* ✅ and
-> *Security scans* ✅, but **Tests + coverage ❌**: the two new DB-backed suites
-> failed with a tenant-context error, a real defect in the tests, not the code
-> (fixed in `243df34`, below). *Build* was skipped because it needs the tests.
-> *Mobile auth (live API)* failed at *Mobile auth flow* as it has every run since
-> 36 (A4). **Do not treat run 107 as green**: the next run at the fix's head is the
-> first that can be. Runs 105 and earlier were green on *Tests + coverage*; run 105
-> predates the 2026-12-03 migrations.
+> **CI:** 🟢 **run 108 at head `89f2108` is green on every job this work touches** —
+> *Tests + coverage* ✅ (both 2026-12-03 migrations applied from scratch and both
+> new DB-backed suites passing), *Lint · Typecheck · Boundaries* ✅, *Security scans*
+> ✅ and *Build* ✅ (incl. the container scan). The only red job is *Mobile auth
+> (live API)* at *Mobile auth flow*, pre-existing since run 36 (A4). Run 107, one
+> commit earlier, was red on *Tests + coverage*: the two new DB-backed suites
+> returned lazy Prisma promises from the tenant-scope helper — a real defect in the
+> tests, fixed in `243df34` (see the stock-on-dispatch entry in §4).
 > A9 (dependency audit) and A10 (container scan) were cleared by the dependency
 > refresh in `54f7570`.
 > **Do not inherit green from any file — check the newest run.**
@@ -741,7 +741,10 @@ unavailable, so the rewritten `shipment-propagation` integration suite (now
 dispatch-with-stock) has run only in CI.
 
 **CI run 107 then found a real defect in the two new DB-backed suites** — code
-commit `243df34`. *Tests + coverage* went red with "Query on tenant-scoped model
+commit `243df34`, and **run 108 at `89f2108` is green** on *Tests + coverage*,
+*Build* (incl. container scan), *Lint · Typecheck · Boundaries* and *Security
+scans*, with only *Mobile auth* (A4) still red. The detail: run 107's *Tests +
+coverage* went red with "Query on tenant-scoped model
 … ran outside a request context": `asTenantUser` enters the tenant scope, but a
 Prisma promise is lazy, so returning it from the callback issued the query after
 the scope had exited. Four reads in `shipment-propagation` and
