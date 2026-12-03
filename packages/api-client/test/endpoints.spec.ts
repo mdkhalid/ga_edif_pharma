@@ -341,6 +341,50 @@ describe('reports.summary', () => {
   });
 });
 
+describe('reports.gstr1', () => {
+  it('unwraps the section and its reconciliation, keeping the date window', async () => {
+    const reconciliation = {
+      invoiceCount: 1,
+      rowCount: 1,
+      taxable: { gstr1: '100.00', register: '100.00', difference: '0.00', matches: true },
+      totalTax: { gstr1: '12.00', register: '12.00', difference: '0.00', matches: true },
+      invoiceValue: { gstr1: '112.00', register: '112.00', difference: '0.00', matches: true },
+      missingGstinCount: 0,
+      balanced: true,
+    };
+    const harness = createHarness(() =>
+      jsonResponse({
+        data: { period: { from: null, to: null }, rows: [], reconciliation },
+      }),
+    );
+
+    const report = await createReportsApi(harness.client).gstr1({
+      from: '2026-12-01T00:00:00.000Z',
+    });
+
+    expect(report.reconciliation.balanced).toBe(true);
+    expect(harness.requests[0]?.method).toBe('GET');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/reports/gstr1');
+    expect(harness.requests[0]?.url.searchParams.get('from')).toBe('2026-12-01T00:00:00.000Z');
+  });
+
+  it('reads the CSV body as text', async () => {
+    const csv = '"recipient_gstin","invoice_number"\n"27AAAAA0000A1Z5","INV/1"\n';
+    const harness = createHarness(
+      () =>
+        new Response(csv, {
+          status: 200,
+          headers: { 'content-type': 'text/csv; charset=utf-8' },
+        }),
+    );
+
+    const body = await createReportsApi(harness.client).exportGstr1();
+
+    expect(body).toBe(csv);
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/reports/gstr1/export');
+  });
+});
+
 describe('pricing.simulate', () => {
   it('posts the lines and unwraps the result', async () => {
     const harness = createHarness(() =>

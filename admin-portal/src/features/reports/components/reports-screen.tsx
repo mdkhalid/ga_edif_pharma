@@ -4,7 +4,11 @@ import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError, createReportsApi } from '@medichain/api-client';
 import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
-import { Capability, type ReportSummary } from '@medichain/shared-types';
+import {
+  Capability,
+  type Gstr1Report,
+  type ReportSummary,
+} from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
 import { usePermission } from '@/features/auth/use-permission';
@@ -16,12 +20,12 @@ function toIso(value: string, endOfDay: boolean): string | undefined {
 }
 
 /** Saves the server-produced CSV locally without another round trip. */
-function downloadCsv(csv: string): void {
+function downloadCsv(csv: string, filename: string): void {
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = 'report-summary.csv';
+  anchor.download = filename;
   anchor.click();
   URL.revokeObjectURL(url);
 }
@@ -56,9 +60,34 @@ export function ReportsScreen() {
         }),
       ),
     onMutate: () => setExportError(null),
-    onSuccess: (csv) => downloadCsv(csv),
+    onSuccess: (csv) => downloadCsv(csv, 'report-summary.csv'),
     onError: (error) =>
       setExportError(error instanceof ApiError ? error.message : 'The export failed.'),
+  });
+
+  const exportGstr1 = useMutation({
+    mutationFn: () =>
+      callAuthed((client) =>
+        createReportsApi(client).exportGstr1({
+          from: toIso(from, false),
+          to: toIso(to, true),
+        }),
+      ),
+    onMutate: () => setExportError(null),
+    onSuccess: (csv) => downloadCsv(csv, 'gstr1-b2b.csv'),
+    onError: (error) =>
+      setExportError(error instanceof ApiError ? error.message : 'The export failed.'),
+  });
+
+  const gstr1 = useQuery({
+    queryKey: ['reports', 'gstr1', from, to],
+    queryFn: () =>
+      callAuthed((client) =>
+        createReportsApi(client).gstr1({
+          from: toIso(from, false),
+          to: toIso(to, true),
+        }),
+      ),
   });
 
   const report = useQuery({
@@ -162,7 +191,129 @@ export function ReportsScreen() {
       ) : null}
 
       <Summary data={report.data} />
+
+      <Gstr1Panel
+        report={gstr1.data}
+        pending={gstr1.isPending}
+        failed={gstr1.isError}
+        canExport={canExport}
+        exporting={exportGstr1.isPending}
+        onExport={() => exportGstr1.mutate()}
+      />
     </div>
+  );
+}
+
+/**
+ * GSTR-1 B2B section 4A.
+ *
+ * The reconciliation is the point of this panel: the rows are built from
+ * `invoice_line`, the "register" side from the invoice header, and the two are
+ * compared to the paisa. A difference means the export must not be filed, so the
+ * state is shown plainly rather than left to the CSV.
+ */
+function Gstr1Panel({
+  report,
+  pending,
+  failed,
+  canExport,
+  exporting,
+  onExport,
+}: {
+  report: Gstr1Report | undefined;
+  pending: boolean;
+  failed: boolean;
+  canExport: boolean;
+  exporting: boolean;
+  onExport: () => void;
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>GSTR-1 (B2B section 4A)</CardTitle>
+        <CardDescription>
+          Rate-wise outward supplies from this tenant&apos;s issued invoices, reconciled
+          against the invoice register. Round-off is included in the invoice value.
+        </CardDescription>
+      </CardHeader>
+
+      <div className="space-y-3 px-6 pb-6">
+        {pending ? (
+          <div className="h-12 animate-pulse rounded bg-slate-200" />
+        ) : failed || report === undefined ? (
+          <p className="text-sm text-slate-500">Could not build the GSTR-1 report.</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span
+                className={`rounded-full px-2 py-1 text-xs ring-1 ${
+                  report.reconciliation.balanced
+                    ? 'bg-green-50 text-green-700 ring-green-600/20'
+                    : 'bg-amber-50 text-amber-700 ring-amber-600/20'
+                }`}
+              >
+                {report.reconciliation.balanced ? 'reconciled' : 'needs attention'}
+              </span>
+              <span className="text-slate-600">
+                {report.reconciliation.invoiceCount} invoice
+                {report.reconciliation.invoiceCount === 1 ? '' : 's'} ·{' '}
+                {report.reconciliation.rowCount} row
+                {report.reconciliation.rowCount === 1 ? '' : 's'}
+              </span>
+              {report.reconciliation.missingGstinCount > 0 ? (
+                <span className="text-amber-700">
+                  {report.reconciliation.missingGstinCount} invoice
+                  {report.reconciliation.missingGstinCount === 1 ? '' : 's'} without a buyer
+                  GSTIN
+                </span>
+              ) : null}
+            </div>
+
+            <table className="w-full border border-slate-200 text-sm">
+              <thead>
+                <tr className="bg-slate-50 text-left">
+                  <th className="p-2">Figure</th>
+                  <th className="p-2">GSTR-1 rows</th>
+                  <th className="p-2">Invoice register</th>
+                  <th className="p-2">Difference</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  ['Taxable value', report.reconciliation.taxable],
+                  ['Total tax', report.reconciliation.totalTax],
+                  ['Invoice value', report.reconciliation.invoiceValue],
+                ].map(([label, comparison]) => {
+                  const row = comparison as Gstr1Report['reconciliation']['taxable'];
+                  return (
+                    <tr key={label as string} className="border-t border-slate-200">
+                      <td className="p-2 text-slate-700">{label as string}</td>
+                      <td className="p-2 text-slate-900">₹{row.gstr1}</td>
+                      <td className="p-2 text-slate-900">₹{row.register}</td>
+                      <td className={`p-2 ${row.matches ? 'text-green-700' : 'text-red-700'}`}>
+                        ₹{row.difference}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+
+            {canExport ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                type="button"
+                disabled={exporting}
+                onClick={onExport}
+              >
+                {exporting ? 'Exporting…' : 'Export GSTR-1 CSV'}
+              </Button>
+            ) : null}
+          </>
+        )}
+      </div>
+    </Card>
   );
 }
 

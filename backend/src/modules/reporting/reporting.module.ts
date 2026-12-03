@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { ReportsController } from './api/reports.controller';
+import { Gstr1Service } from './application/gstr1.service';
 import { ReportQueryService } from './application/report-query.service';
 
 /**
@@ -17,6 +18,6 @@ import { ReportQueryService } from './application/report-query.service';
  */
 @Module({
   controllers: [ReportsController],
-  providers: [ReportQueryService],
+  providers: [ReportQueryService, Gstr1Service],
 })
 export class ReportingModule {}

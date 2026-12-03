@@ -3409,6 +3409,84 @@
         ]
       }
     },
+    "/reports/gstr1": {
+      "get": {
+        "operationId": "reportsGstr1Report",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "GSTR-1 B2B section 4A with a reconciliation against the invoice register",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/reports/gstr1/export": {
+      "get": {
+        "operationId": "reportsGstr1Export",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download the GSTR-1 B2B section as CSV",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/jobs": {
       "get": {
         "operationId": "jobsList",

@@ -1,9 +1,10 @@
 import { Controller, Get, Header, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 
-import { Capability, type ReportSummary } from '@medichain/shared-types';
+import { Capability, type Gstr1Report, type ReportSummary } from '@medichain/shared-types';
 
 import { CurrentTenant, RequireCapability } from '../../../common/decorators';
+import { Gstr1Service } from '../application/gstr1.service';
 import { summaryToCsv } from '../application/report-csv';
 import { ReportQueryService } from '../application/report-query.service';
 import { SummaryReportQuery } from './dto/report.dto';
@@ -19,7 +20,10 @@ import { SummaryReportQuery } from './dto/report.dto';
 @ApiBearerAuth()
 @Controller('reports')
 export class ReportsController {
-  constructor(private readonly reports: ReportQueryService) {}
+  constructor(
+    private readonly reports: ReportQueryService,
+    private readonly gstr1: Gstr1Service,
+  ) {}
 
   @Get('summary')
   @RequireCapability(Capability.REPORT_READ)
@@ -42,5 +46,30 @@ export class ReportsController {
     @Query() query: SummaryReportQuery,
   ): Promise<string> {
     return summaryToCsv(await this.reports.summary(tenantId, query));
+  }
+
+  @Get('gstr1')
+  @RequireCapability(Capability.REPORT_READ)
+  @ApiOperation({
+    summary: 'GSTR-1 B2B section 4A with a reconciliation against the invoice register',
+  })
+  async gstr1Report(
+    @CurrentTenant() tenantId: string,
+    @Query() query: SummaryReportQuery,
+  ): Promise<{ data: Gstr1Report }> {
+    return { data: await this.gstr1.build(tenantId, query) };
+  }
+
+  @Get('gstr1/export')
+  @RequireCapability(Capability.REPORT_EXPORT)
+  @ApiProduces('text/csv')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="gstr1-b2b.csv"')
+  @ApiOperation({ summary: 'Download the GSTR-1 B2B section as CSV' })
+  async gstr1Export(
+    @CurrentTenant() tenantId: string,
+    @Query() query: SummaryReportQuery,
+  ): Promise<string> {
+    return this.gstr1.csv(tenantId, query);
   }
 }
