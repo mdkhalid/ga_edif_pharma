@@ -1204,12 +1204,29 @@ These are baked into the design and cheap to change now, expensive later:
 
 ## 10. Handoff to the next session (after 2026-12-03)
 
-Everything through stock movement on dispatch is committed (`c5f7f3b`,
-`2070967`, `a94ea88`, `3493943`) and pushed. Check `git log -1` and the newest CI
-run before trusting any status line in this file.
+Everything is committed and pushed at head `8502f68`; the tree is clean. Check
+`git log -1` and the newest CI run before trusting any status line in this file.
 
-1. **Read** [the current plan](19-development-plan-phase2.md) → its *Resume
-   point*, then [the backlog](20-shortfalls-and-estimates.md). Those two files
+**Start in [`docs/21`](21-development-plan-phase3.md#resume-point)** — it carries
+a starting brief with the exact next slice (P3.3 e-way bill + ePOD), where each
+Phase 3 file lives, the local-PostgreSQL recipe for the DB-backed suites, and two
+traps already hit this session (a lazy Prisma promise escaping the tenant scope,
+and the `invoice_line` `(invoice, product)` unique key in fixtures).
+
+The 2026-12-03 commits, in order:
+
+| Commit | Slice |
+|---|---|
+| `c5f7f3b` | returns receive/credit (line model, stock receipt, GST credit note) |
+| `2070967` | shipment → order status propagation |
+| `a94ea88` | buyer `/returns` page |
+| `3493943` | stock movement on dispatch (shipment lines) |
+| `243df34` | fix: await Prisma reads inside the tenant context (found by CI run 107) |
+| `2be832d` | GSTR-1 B2B export with reconciliation (Phase 3) |
+| `bc82ce9` | partial invoicing with exact taxable allocation (Phase 3) |
+
+1. **Read** [the current plan](21-development-plan-phase3.md) → its *Starting
+   brief*, then [the backlog](20-shortfalls-and-estimates.md). Those two files
    carry the next task; this file records what has already been verified.
 2. **Do not start with a red CI gate.** Only A4 remains red, and it needs an
    authenticated GitHub log artifact — blocked by access, not by local code.

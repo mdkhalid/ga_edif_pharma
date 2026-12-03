@@ -80,6 +80,55 @@ Goods leave the warehouse, invoices are legally valid, and money is reconciled.
 
 ## Resume point
 
+### Starting brief (written 2026-12-03, head `8502f68`)
+
+Everything below is committed and pushed; the tree is clean. Pick up here.
+
+**Where the code is.** Phase 3 lives in `backend/src/modules/reporting/` (GSTR-1:
+`domain/gstr1.ts` pure builder + `application/gstr1.service.ts`),
+`backend/src/modules/invoicing/` (partial invoicing:
+`domain/partial-invoice.ts` pure allocator, `issueFromOrder` in
+`application/invoicing.service.ts`), and `backend/src/modules/logistics/`
+(shipment lines, dispatch-with-stock, `application/shipment-admin.service.ts`).
+Order status propagation is `backend/src/modules/orders/application/order-fulfilment.service.ts`.
+
+**Next slice — P3.3 e-way bill + ePOD.** Concretely:
+
+1. Schema: add to `model Shipment` — `ewbNumber String? @map("ewb_number")` (12
+   digits), `ewbValidUntil DateTime?`, `ewbGeneratedAt DateTime?`, and for ePOD
+   `podReceivedBy String?`, `podSignedAt DateTime?`, `podNotes String?`. New
+   migration in `backend/prisma/migrations/` (next stamp after
+   `20261203020000_invoice_shipment_link`). Register nothing new in
+   `tenant-scoping.extension.ts` — these are columns on `Shipment`.
+2. Routes on `ShipmentsController` (`logistics:write`):
+   `POST /logistics/shipments/:id/eway-bill` (lock the row, require the shipment
+   dispatched, generate the number, set validity from the dispatch date) and
+   `POST /logistics/shipments/:id/pod` (lock, require `DELIVERED`, record the
+   receiver and signature). Both audited in-transaction, both idempotent — a
+   second call returns the existing document rather than overwriting it.
+3. Extend `SHIPMENT_SUMMARY_SELECT` and `ShipmentSummary` with the new fields;
+   regenerate the contract and client; add the actions to the admin logistics
+   workflow panel.
+4. Tests: unit cases for the e-way-bill validity rule and the idempotent replay,
+   plus a DB-backed spec that drives dispatch → e-way bill → delivered → ePOD and
+   asserts one document per shipment. Add the receipt to `docs/00`.
+5. Exit criterion 1 then reads *done* except for the audit-trail wording — every
+   step writes an audit row already, so record that explicitly.
+
+**Do not** start P3.5 (ageing) before exposure posting exists; it would report
+zero for every organisation. **Do not** emit a GSTN upload file.
+
+**Environment note.** There is no Docker daemon here. A throwaway PostgreSQL 17
+cluster works: `initdb`/`pg_ctl` from `C:\Program Files\PostgreSQL\17\bin`, start
+on a spare port with `-o "-p 55433"`, `DATABASE_URL=postgresql://medichain@127.0.0.1:55433/medichain?schema=public`,
+then `db:migrate` and `db:seed`. Redis is absent, so the four idempotency cases
+in `test:all` fail locally and only there. Remember to `pg_ctl stop` when done.
+
+**Two traps already hit, worth not repeating.** A Prisma promise handed back from
+`asTenantUser`'s callback runs *after* the tenant scope exits — await inside the
+callback. And `invoice_line` is unique per `(invoice, product)`, so a fixture with
+two rates on one invoice needs two products.
+
 1. **Check CI first, not this file.** Public run list:
    `https://api.github.com/repos/mdkhalid/ga_edif_pharma/actions/runs?per_page=5`;
    per-job: `https://api.github.com/repos/mdkhalid/ga_edif_pharma/commits/<sha>/check-runs`.

@@ -192,9 +192,10 @@ rests on typecheck, lint and `next build`. See [the roadmap](docs/05-phases-road
 and [Project Status](docs/00-project-status.md) for what was executed rather than merely
 written.
 
-**Next session: start at the "Resume point" in the Phase 3 plan,
+**Next session: start at the "Starting brief" in the Phase 3 plan,
 [docs/21-development-plan-phase3.md](docs/21-development-plan-phase3.md#resume-point).**
-Phase 2 is closed for writes; Phase 3 has started with the GSTR-1 export and the
-next slice is partial invoicing.
+It names the next slice (e-way bill + ePOD), the file each Phase 3 piece lives in,
+and the local-PostgreSQL recipe for the DB-backed suites. Phase 2 is closed for
+writes; Phase 3 has GSTR-1 and partial invoicing done.
 The B2 users/roles reader, reports summary, jobs viewer, pricing simulator and returns viewer landed on 2026-12-01; the logistics and support viewers, the users/roles write surface, support assignment/status, logistics create/dispatch/status, returns approve/reject, the buyer support conversation and catalogue categories landed on 2026-12-02, so every B2 read screen exists and users/roles, support and logistics writes are complete. On 2026-12-03 the returns slice (`c5f7f3b`) gained its line model, receive-into-stock (with a persisted stock-ledger entry) and a GST credit note, shipment dispatch/delivery propagates the order status (`2070967`), the website gained the buyer `/returns` page (`a94ea88`), and dispatch now moves stock through shipment lines (`3493943`), so **B2's writes and screens are complete**. What remains is partial return receipt/inspection and a buyer-visible shipment read model. The dependency-audit (A9) and container-scan (A10) gates are cleared; the one remaining red CI job (A4) stays blocked on
 access, not local code.
