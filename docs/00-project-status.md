@@ -51,15 +51,16 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🟢 **run 110 at head `04d8c03` is green on every job this work touches** —
-> *Tests + coverage* ✅ (both 2026-12-03 migrations applied from scratch, both new
-> DB-backed suites and the GSTR-1 integration spec passing), *Lint · Typecheck ·
-> Boundaries* ✅, *Security scans* ✅ and *Build* ✅ (incl. the container scan). The
-> only red job is *Mobile auth (live API)* at *Mobile auth flow*, pre-existing since
-> run 36 (A4). Run 108 (`89f2108`) had the same shape; run 107, one commit earlier,
-> was red on *Tests + coverage*: two DB-backed suites returned lazy Prisma promises
-> from the tenant-scope helper — a real defect in the tests, fixed in `243df34`
-> (see the stock-on-dispatch entry in §4).
+> **CI:** 🟢 **the newest run on this work is green** — at head `005068c` (and
+> `04d8c03` before it): *Tests + coverage* ✅ (the 2026-12-03 migrations applied
+> from scratch, and every new DB-backed suite — returns, shipment propagation,
+> GSTR-1, partial invoicing — passing), *Lint · Typecheck · Boundaries* ✅,
+> *Security scans* ✅ and *Build* ✅ (incl. the container scan). The only red job is
+> *Mobile auth (live API)* at *Mobile auth flow*, pre-existing since run 36 (A4).
+> Run 107 was red on *Tests + coverage*: two DB-backed suites returned lazy Prisma
+> promises from the tenant-scope helper — a real defect in the tests, fixed in
+> `243df34` (see the stock-on-dispatch entry in §4). **Check the newest run;
+> do not inherit any figure here.**
 > A9 (dependency audit) and A10 (container scan) were cleared by the dependency
 > refresh in `54f7570`.
 > **Do not inherit green from any file — check the newest run.**

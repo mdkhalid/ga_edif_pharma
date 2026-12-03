@@ -83,10 +83,10 @@ Goods leave the warehouse, invoices are legally valid, and money is reconciled.
 1. **Check CI first, not this file.** Public run list:
    `https://api.github.com/repos/mdkhalid/ga_edif_pharma/actions/runs?per_page=5`;
    per-job: `https://api.github.com/repos/mdkhalid/ga_edif_pharma/commits/<sha>/check-runs`.
-   **Run 110 at `04d8c03` is green** on *Tests + coverage*, *Build* (incl. the
-   container scan), *Lint · Typecheck · Boundaries* and *Security scans*; the
-   only red job is the pre-existing mobile-auth one (A4). Run 108 had the same
-   shape. Do not inherit green from this file — check the newest run.
+   **The newest run is green** at `005068c` (and `04d8c03` before it) on *Tests +
+   coverage*, *Build* (incl. the container scan), *Lint · Typecheck · Boundaries*
+   and *Security scans*; the only red job is the pre-existing mobile-auth one
+   (A4). Do not inherit green from this file — check the newest run.
 2. **Next task:** P3.3 e-way bill + ePOD. It closes exit criterion 1 (the full
    order lifecycle) and is the smallest remaining slice: fields on `shipment`, a
    generated e-way bill number with validity, and proof-of-delivery capture on
