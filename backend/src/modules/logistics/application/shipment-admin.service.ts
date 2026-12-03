@@ -15,8 +15,9 @@ import {
   NotFoundError,
   ValidationFailedError,
 } from '../../../common/exceptions/domain.exception';
-import { UnitOfWork } from '../../../database/unit-of-work';
+import { TransactionClient, UnitOfWork } from '../../../database/unit-of-work';
 import { AuditService } from '../../audit';
+import { OrderFulfilmentService } from '../../orders';
 import type { CreateShipmentDto, DispatchShipmentDto } from '../api/dto/shipment-write.dto';
 import { ShipmentQueryService } from './shipment-query.service';
 
@@ -25,12 +26,13 @@ import { ShipmentQueryService } from './shipment-query.service';
  *
  * ## What this slice does and does not touch
  *
- * It records shipment lifecycle only: create against a confirmed order, dispatch
- * it, then move it through tracking to delivered/failed. It deliberately does
- * **not** change the order's status or stock — partial dispatch needs
- * line-level quantities that this table does not carry, and inventing an
- * order-level transition here would make the order lie about what physically
- * left the warehouse. Order-status propagation is a separate slice.
+ * It records the shipment lifecycle: create against a confirmed order, dispatch
+ * it, then move it through tracking to delivered/failed. Dispatch and delivery
+ * propagate the order's status (see `OrderFulfilmentService`) inside the same
+ * transaction, because an order that says `DISPATCHED` while the shipment that
+ * caused it rolled back would be a lie. Stock is still **not** moved here:
+ * `shipment` carries no line quantities, so it cannot say *how much* left the
+ * warehouse; that is the stock ledger's job in a later slice.
  *
  * ## Why the row is locked
  *
@@ -52,6 +54,7 @@ export class ShipmentAdminService {
     private readonly uow: UnitOfWork,
     private readonly audit: AuditService,
     private readonly shipments: ShipmentQueryService,
+    private readonly fulfilment: OrderFulfilmentService,
   ) {}
 
   async create(tenantId: string, dto: CreateShipmentDto): Promise<ShipmentSummary> {
@@ -105,9 +108,10 @@ export class ShipmentAdminService {
     tenantId: string,
     shipmentId: string,
     dto: DispatchShipmentDto,
+    actorId: string,
   ): Promise<ShipmentSummary> {
     await this.uow.transaction(async (tx) => {
-      const locked = await this.uow.lockById<{ status: ShipmentStatus }>(
+      const locked = await this.uow.lockById<{ status: ShipmentStatus; order_id: string | null }>(
         tx,
         'shipment',
         shipmentId,
@@ -142,6 +146,8 @@ export class ShipmentAdminService {
         entityId: shipmentId,
         changes: { status: { from: locked.status, to: 'DISPATCHED' } },
       });
+
+      await this.propagate(tx, tenantId, locked.order_id, actorId, 'Shipment dispatched.');
     });
 
     return this.shipments.getById(tenantId, shipmentId);
@@ -153,9 +159,10 @@ export class ShipmentAdminService {
     status: ShipmentStatus,
     failureReason: string | undefined,
     note: string | undefined,
+    actorId: string,
   ): Promise<ShipmentSummary> {
     await this.uow.transaction(async (tx) => {
-      const locked = await this.uow.lockById<{ status: ShipmentStatus }>(
+      const locked = await this.uow.lockById<{ status: ShipmentStatus; order_id: string | null }>(
         tx,
         'shipment',
         shipmentId,
@@ -198,9 +205,34 @@ export class ShipmentAdminService {
           ...(status === 'DELIVERY_FAILED' ? { failureReason: reason } : {}),
         },
       });
+
+      await this.propagate(
+        tx,
+        tenantId,
+        locked.order_id,
+        actorId,
+        `Shipment moved to ${status}.`,
+      );
     });
 
     return this.shipments.getById(tenantId, shipmentId);
+  }
+
+  /**
+   * Lets the orders context decide the order status from its shipments.
+   *
+   * Runs inside the shipment transaction: if the order move fails, the shipment
+   * write rolls back with it, so the two can never disagree.
+   */
+  private async propagate(
+    tx: TransactionClient,
+    tenantId: string,
+    orderId: string | null,
+    actorId: string,
+    reason: string,
+  ): Promise<void> {
+    if (orderId === null) return;
+    await this.fulfilment.propagateFromShipments(tx, tenantId, orderId, actorId, reason);
   }
 }
 

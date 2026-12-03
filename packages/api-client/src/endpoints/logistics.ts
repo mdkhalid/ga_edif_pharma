@@ -11,9 +11,9 @@ import { unwrap, unwrapPage, type MediChainClient } from '../client';
 /**
  * Logistics client (B2).
  *
- * The reads are the viewer; the writes record the shipment lifecycle only. They
- * do not change the order's status or stock — that propagation is a separate
- * slice.
+ * The reads are the viewer; the writes record the shipment lifecycle. Dispatch
+ * and delivery propagate the order's status on the server; stock is not moved,
+ * because a shipment carries no line quantities.
  */
 export interface ListShipmentsOptions {
   readonly status?: ShipmentStatus;

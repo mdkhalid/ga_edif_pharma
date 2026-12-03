@@ -12,6 +12,7 @@ const TENANT = '11111111-1111-1111-1111-111111111111';
 const SHIPMENT = '33333333-3333-3333-3333-333333333333';
 const ORDER = '44444444-4444-4444-4444-444444444444';
 const ORG = '55555555-5555-5555-5555-555555555555';
+const ACTOR = '66666666-6666-6666-6666-666666666666';
 
 const SUMMARY: ShipmentSummary = {
   id: SHIPMENT,
@@ -32,11 +33,11 @@ const SUMMARY: ShipmentSummary = {
 
 function makeService(options: {
   order?: { id: string; organisationId: string; status: string } | null;
-  locked?: { status: string } | null;
+  locked?: { status: string; order_id?: string | null } | null;
 } = {}) {
   const {
     order = { id: ORDER, organisationId: ORG, status: 'CONFIRMED' },
-    locked = { status: 'CREATED' },
+    locked = { status: 'CREATED', order_id: ORDER },
   } = options;
 
   const create = jest.fn(async (_args: Record<string, unknown>) => ({
@@ -50,9 +51,12 @@ function makeService(options: {
     shipment: { create, update },
   };
   const transaction = jest.fn(async (fn: (client: unknown) => Promise<unknown>) => fn(tx));
-  const lockById = jest.fn(async () => locked);
+  const resolvedLocked = locked === null ? null : { order_id: ORDER, ...locked };
+  const lockById = jest.fn(async () => resolvedLocked);
   const recordInTransaction = jest.fn(async () => undefined);
   const getById = jest.fn(async () => SUMMARY);
+
+  const propagateFromShipments = jest.fn(async () => undefined);
 
   const uow = { transaction, lockById } as unknown as ConstructorParameters<
     typeof ShipmentAdminService
@@ -63,14 +67,18 @@ function makeService(options: {
   const shipments = { getById } as unknown as ConstructorParameters<
     typeof ShipmentAdminService
   >[2];
+  const fulfilment = { propagateFromShipments } as unknown as ConstructorParameters<
+    typeof ShipmentAdminService
+  >[3];
 
   return {
-    service: new ShipmentAdminService(uow, audit, shipments),
+    service: new ShipmentAdminService(uow, audit, shipments, fulfilment),
     transaction,
     create,
     update,
     recordInTransaction,
     getById,
+    propagateFromShipments,
   };
 }
 
@@ -124,23 +132,27 @@ describe('ShipmentAdminService — dispatch', () => {
   it('returns not-found for a shipment outside the tenant', async () => {
     const { service } = makeService({ locked: null });
 
-    await expect(service.dispatch(TENANT, SHIPMENT, {})).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.dispatch(TENANT, SHIPMENT, {}, ACTOR)).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 
   it('refuses to dispatch a shipment that is not CREATED', async () => {
     const { service, update } = makeService({ locked: { status: 'DELIVERED' } });
 
-    await expect(service.dispatch(TENANT, SHIPMENT, {})).rejects.toBeInstanceOf(ConflictError);
+    await expect(service.dispatch(TENANT, SHIPMENT, {}, ACTOR)).rejects.toBeInstanceOf(
+      ConflictError,
+    );
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('dispatches, records tracking details and audits the transition', async () => {
-    const { service, update, recordInTransaction } = makeService();
+  it('dispatches, records tracking details, audits and propagates the order', async () => {
+    const { service, update, recordInTransaction, propagateFromShipments } = makeService();
 
     await service.dispatch(TENANT, SHIPMENT, {
       transporterName: 'BlueDart',
       trackingNumber: 'AWB9',
-    });
+    }, ACTOR);
 
     expect(update).toHaveBeenCalledWith({
       where: { id: SHIPMENT },
@@ -155,6 +167,13 @@ describe('ShipmentAdminService — dispatch', () => {
       expect.anything(),
       expect.objectContaining({ action: 'shipment.dispatched' }),
     );
+    expect(propagateFromShipments).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      ORDER,
+      ACTOR,
+      'Shipment dispatched.',
+    );
   });
 });
 
@@ -163,7 +182,7 @@ describe('ShipmentAdminService — status', () => {
     const { service, update } = makeService({ locked: { status: 'CREATED' } });
 
     await expect(
-      service.changeStatus(TENANT, SHIPMENT, 'DELIVERED', undefined, undefined),
+      service.changeStatus(TENANT, SHIPMENT, 'DELIVERED', undefined, undefined, ACTOR),
     ).rejects.toBeInstanceOf(BusinessRuleViolationError);
     expect(update).not.toHaveBeenCalled();
   });
@@ -172,17 +191,24 @@ describe('ShipmentAdminService — status', () => {
     const { service, update } = makeService({ locked: { status: 'DISPATCHED' } });
 
     await expect(
-      service.changeStatus(TENANT, SHIPMENT, 'DELIVERY_FAILED', '  ', undefined),
+      service.changeStatus(TENANT, SHIPMENT, 'DELIVERY_FAILED', '  ', undefined, ACTOR),
     ).rejects.toBeInstanceOf(ValidationFailedError);
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('sets deliveredAt and clears any failure reason', async () => {
-    const { service, update, recordInTransaction } = makeService({
+  it('sets deliveredAt, clears any failure reason and propagates the order', async () => {
+    const { service, update, recordInTransaction, propagateFromShipments } = makeService({
       locked: { status: 'OUT_FOR_DELIVERY' },
     });
 
-    await service.changeStatus(TENANT, SHIPMENT, 'DELIVERED', undefined, 'signed by buyer');
+    await service.changeStatus(
+      TENANT,
+      SHIPMENT,
+      'DELIVERED',
+      undefined,
+      'signed by buyer',
+      ACTOR,
+    );
 
     expect(update).toHaveBeenCalledWith({
       where: { id: SHIPMENT },
@@ -196,6 +222,13 @@ describe('ShipmentAdminService — status', () => {
         metadata: { note: 'signed by buyer' },
       }),
     );
+    expect(propagateFromShipments).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      ORDER,
+      ACTOR,
+      'Shipment moved to DELIVERED.',
+    );
   });
 
   it('records the failure reason on a failed delivery', async () => {
@@ -203,7 +236,14 @@ describe('ShipmentAdminService — status', () => {
       locked: { status: 'DISPATCHED' },
     });
 
-    await service.changeStatus(TENANT, SHIPMENT, 'DELIVERY_FAILED', 'buyer refused', undefined);
+    await service.changeStatus(
+      TENANT,
+      SHIPMENT,
+      'DELIVERY_FAILED',
+      'buyer refused',
+      undefined,
+      ACTOR,
+    );
 
     expect(update).toHaveBeenCalledWith({
       where: { id: SHIPMENT },

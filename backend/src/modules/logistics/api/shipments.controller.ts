@@ -3,12 +3,13 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
   Capability,
+  type AuthenticatedPrincipal,
   type ShipmentPage,
   type ShipmentStatus,
   type ShipmentSummary,
 } from '@medichain/shared-types';
 
-import { CurrentTenant, RequireCapability } from '../../../common/decorators';
+import { CurrentTenant, CurrentUser, RequireCapability } from '../../../common/decorators';
 import { uuidParam } from '../../../common/pipes/parse-uuid.pipe';
 import { ShipmentAdminService } from '../application/shipment-admin.service';
 import { ShipmentQueryService } from '../application/shipment-query.service';
@@ -22,9 +23,9 @@ import {
 /**
  * Shipments, behind `logistics:read` for reads and `logistics:write` for writes.
  *
- * Writes record the shipment lifecycle only; they do not change the order's
- * status or stock. That propagation needs line-level dispatch quantities and is
- * a separate slice.
+ * Dispatch and delivery propagate the order's status inside the same
+ * transaction (see `OrderFulfilmentService`). Stock movement is still not
+ * performed here: a shipment carries no line quantities.
  */
 @ApiTags('logistics')
 @ApiBearerAuth()
@@ -62,10 +63,11 @@ export class ShipmentsController {
   @ApiOperation({ summary: 'Record dispatch details and mark the shipment dispatched' })
   async dispatch(
     @CurrentTenant() tenantId: string,
+    @CurrentUser() principal: AuthenticatedPrincipal,
     @Param('id', uuidParam('id')) id: string,
     @Body() dto: DispatchShipmentDto,
   ): Promise<{ data: ShipmentSummary }> {
-    return { data: await this.admin.dispatch(tenantId, id, dto) };
+    return { data: await this.admin.dispatch(tenantId, id, dto, principal.userId) };
   }
 
   @Post(':id/status')
@@ -74,6 +76,7 @@ export class ShipmentsController {
   @ApiOperation({ summary: 'Move a shipment to another status' })
   async changeStatus(
     @CurrentTenant() tenantId: string,
+    @CurrentUser() principal: AuthenticatedPrincipal,
     @Param('id', uuidParam('id')) id: string,
     @Body() dto: ChangeShipmentStatusDto,
   ): Promise<{ data: ShipmentSummary }> {
@@ -84,6 +87,7 @@ export class ShipmentsController {
         dto.status as ShipmentStatus,
         dto.failureReason,
         dto.note,
+        principal.userId,
       ),
     };
   }

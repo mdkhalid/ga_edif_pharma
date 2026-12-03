@@ -13,3 +13,8 @@
 
 export { OrdersModule } from './orders.module';
 export { OrderService } from './application/order.service';
+export {
+  OrderFulfilmentService,
+  fulfilmentTarget,
+  transitionPath,
+} from './application/order-fulfilment.service';

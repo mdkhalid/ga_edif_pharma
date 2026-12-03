@@ -46,10 +46,10 @@ function errorMessage(error: unknown): string {
 /**
  * Shipment queue with lifecycle writes (B2).
  *
- * Writes record the shipment only: they do not change the order's status or
- * stock, because partial dispatch needs line-level quantities. The server
- * enforces `logistics:write`; this screen only offers transitions the shared
- * state machine allows.
+ * Writes record the shipment and, on dispatch/delivery, move the order's status
+ * on the server (see `OrderFulfilmentService`). Stock is not moved: a shipment
+ * carries no line quantities. The server enforces `logistics:write`; this screen
+ * only offers transitions the shared state machine allows.
  */
 export function LogisticsScreen() {
   const { can } = usePermission();
