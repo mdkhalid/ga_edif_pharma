@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, createReturnsApi } from '@medichain/api-client';
 import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
@@ -40,21 +40,26 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * Return-request queue with approve/reject decisions (B2).
+ * Return-request queue with the full B2 lifecycle.
  *
- * Receiving the goods and crediting the buyer are not offered: they change stock
- * and money and need a line-level return model. The server enforces
- * `return:approve`; this screen only decides a request that is still open.
+ * A request is raised by the buyer, approved or rejected here, then received
+ * into a warehouse (which moves stock) and credited with a GST credit note
+ * (which creates a money document). The three writes are separate capabilities
+ * on the server; this screen only offers the action the request's state and the
+ * caller's capabilities allow.
  */
 export function ReturnsScreen() {
   const { can } = usePermission();
   const queryClient = useQueryClient();
   const canDecide = can(Capability.RETURN_APPROVE);
+  const canReceive = can(Capability.RETURN_RECEIVE);
+  const canCredit = can(Capability.CREDIT_NOTE_WRITE);
 
   const [status, setStatus] = useState<'ALL' | ReturnStatus>('ALL');
   const [organisationId, setOrganisationId] = useState('');
   const [reason, setReason] = useState('');
   const [page, setPage] = useState(1);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -137,8 +142,8 @@ export function ReturnsScreen() {
         <h1 className="text-2xl font-semibold text-slate-900">Returns</h1>
         <p className="mt-1 text-sm text-slate-500">
           {pageData.meta.total} return request{pageData.meta.total === 1 ? '' : 's'} in this
-          tenant. Approve or reject a pending request; receipt and crediting are not available
-          here.
+          tenant. Decide a pending request, receive approved goods into stock, then issue the
+          credit note.
         </p>
       </div>
 
@@ -242,58 +247,85 @@ export function ReturnsScreen() {
                   <th className="p-3">Order / invoice</th>
                   <th className="p-3">Decided</th>
                   <th className="p-3">Decision</th>
+                  <th className="p-3">Detail</th>
                 </tr>
               </thead>
               <tbody>
                 {pageData.data.map((item) => (
-                  <tr key={item.id} className="border-t border-slate-200">
-                    <td className="p-3 text-slate-500">{formatDate(item.requestedAt)}</td>
-                    <td className="p-3">
-                      <span
-                        className={`rounded-full px-2 py-1 text-xs ring-1 ${
-                          STATUS_TONE[item.status] ?? 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {item.status.toLowerCase()}
-                      </span>
-                    </td>
-                    <td className="p-3 font-mono text-xs text-slate-900">{item.reason}</td>
-                    <td className="p-3 font-mono text-xs text-slate-500">
-                      {item.organisationId.slice(0, 8)}
-                    </td>
-                    <td className="p-3 text-slate-500">
-                      {item.orderId === null ? '—' : item.orderId.slice(0, 8)}
-                      {item.invoiceId !== null ? (
-                        <span className="block text-xs">inv {item.invoiceId.slice(0, 8)}</span>
-                      ) : null}
-                    </td>
-                    <td className="p-3 text-slate-500">
-                      {formatDate(item.decidedAt)}
-                      {item.decisionReason !== null ? (
-                        <span className="block text-xs">{item.decisionReason}</span>
-                      ) : null}
-                    </td>
-                    <td className="p-3">
-                      {canDecide && item.status === 'REQUESTED' ? (
-                        <ReturnDecision
-                          key={item.id}
-                          request={item}
-                          busy={busy === item.id}
-                          onApprove={(decisionReason) =>
-                            approve.mutate({
-                              id: item.id,
-                              ...(decisionReason === '' ? {} : { reason: decisionReason }),
-                            })
+                  <Fragment key={item.id}>
+                    <tr className="border-t border-slate-200">
+                      <td className="p-3 text-slate-500">{formatDate(item.requestedAt)}</td>
+                      <td className="p-3">
+                        <span
+                          className={`rounded-full px-2 py-1 text-xs ring-1 ${
+                            STATUS_TONE[item.status] ?? 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {item.status.toLowerCase()}
+                        </span>
+                      </td>
+                      <td className="p-3 font-mono text-xs text-slate-900">{item.reason}</td>
+                      <td className="p-3 font-mono text-xs text-slate-500">
+                        {item.organisationId.slice(0, 8)}
+                      </td>
+                      <td className="p-3 text-slate-500">
+                        {item.orderId === null ? '—' : item.orderId.slice(0, 8)}
+                        {item.invoiceId !== null ? (
+                          <span className="block text-xs">inv {item.invoiceId.slice(0, 8)}</span>
+                        ) : null}
+                      </td>
+                      <td className="p-3 text-slate-500">
+                        {formatDate(item.decidedAt)}
+                        {item.decisionReason !== null ? (
+                          <span className="block text-xs">{item.decisionReason}</span>
+                        ) : null}
+                      </td>
+                      <td className="p-3">
+                        {canDecide && item.status === 'REQUESTED' ? (
+                          <ReturnDecision
+                            key={item.id}
+                            request={item}
+                            busy={busy === item.id}
+                            onApprove={(decisionReason) =>
+                              approve.mutate({
+                                id: item.id,
+                                ...(decisionReason === '' ? {} : { reason: decisionReason }),
+                              })
+                            }
+                            onReject={(decisionReason) =>
+                              reject.mutate({ id: item.id, reason: decisionReason })
+                            }
+                          />
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="p-3">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          type="button"
+                          onClick={() =>
+                            setExpanded((current) => (current === item.id ? null : item.id))
                           }
-                          onReject={(decisionReason) =>
-                            reject.mutate({ id: item.id, reason: decisionReason })
-                          }
-                        />
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </td>
-                  </tr>
+                        >
+                          {expanded === item.id ? 'Hide' : 'View'}
+                        </Button>
+                      </td>
+                    </tr>
+                    {expanded === item.id ? (
+                      <tr className="border-t border-slate-200">
+                        <td colSpan={8} className="bg-slate-50 p-4">
+                          <ReturnDetail
+                            requestId={item.id}
+                            canReceive={canReceive}
+                            canCredit={canCredit}
+                            onChanged={refresh}
+                          />
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -371,6 +403,184 @@ function ReturnDecision({
           Reject
         </Button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Lines and the two stock/money actions, fetched only when a row is expanded.
+ *
+ * `crypto.randomUUID()` is the idempotency key for each attempt: a double click
+ * or a retried request must not receive stock twice or issue two credit notes.
+ */
+function ReturnDetail({
+  requestId,
+  canReceive,
+  canCredit,
+  onChanged,
+}: {
+  requestId: string;
+  canReceive: boolean;
+  canCredit: boolean;
+  onChanged: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [warehouseId, setWarehouseId] = useState('WH-1');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const detail = useQuery({
+    queryKey: ['returns', 'detail', requestId],
+    queryFn: () => callAuthed((client) => createReturnsApi(client).getById(requestId)),
+  });
+
+  function refresh(): void {
+    void queryClient.invalidateQueries({ queryKey: ['returns'] });
+    onChanged();
+  }
+
+  const receive = useMutation({
+    mutationFn: () =>
+      callAuthed((client) =>
+        createReturnsApi(client).receive(
+          requestId,
+          { warehouseId: warehouseId.trim() },
+          crypto.randomUUID(),
+        ),
+      ),
+    onMutate: () => {
+      setActionError(null);
+      setNotice(null);
+    },
+    onSuccess: () => {
+      refresh();
+      setNotice('Goods received into stock.');
+    },
+    onError: (error) => setActionError(errorMessage(error)),
+  });
+
+  const credit = useMutation({
+    mutationFn: () =>
+      callAuthed((client) =>
+        createReturnsApi(client).issueCreditNote(requestId, {}, crypto.randomUUID()),
+      ),
+    onMutate: () => {
+      setActionError(null);
+      setNotice(null);
+    },
+    onSuccess: () => {
+      refresh();
+      setNotice('Credit note issued.');
+    },
+    onError: (error) => setActionError(errorMessage(error)),
+  });
+
+  if (detail.isPending) {
+    return <div className="h-20 animate-pulse rounded bg-slate-200" />;
+  }
+
+  if (detail.isError || detail.data === undefined) {
+    return (
+      <p className="text-sm text-red-700">
+        {detail.error instanceof ApiError
+          ? detail.error.message
+          : 'Could not load this return detail.'}
+      </p>
+    );
+  }
+
+  const data = detail.data;
+
+  return (
+    <div className="space-y-4">
+      {data.lines.length === 0 ? (
+        <p className="text-sm text-slate-500">
+          This request has no lines — it was raised before line-level returns existed, so it
+          cannot be received or credited.
+        </p>
+      ) : (
+        <table className="w-full border border-slate-200 bg-white text-sm">
+          <thead>
+            <tr className="bg-slate-100 text-left text-xs uppercase text-slate-500">
+              <th className="p-2">Product</th>
+              <th className="p-2">Quantity</th>
+              <th className="p-2">Unit price</th>
+              <th className="p-2">Net taxable</th>
+              <th className="p-2">GST rate</th>
+              <th className="p-2">HSN</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.lines.map((line) => (
+              <tr key={line.id} className="border-t border-slate-200">
+                <td className="p-2 text-slate-900">{line.productName ?? line.productId}</td>
+                <td className="p-2 text-slate-700">{line.quantity}</td>
+                <td className="p-2 text-slate-700">₹{line.unitPrice}</td>
+                <td className="p-2 text-slate-700">₹{line.taxableValue}</td>
+                <td className="p-2 text-slate-700">{line.taxRate}%</td>
+                <td className="p-2 font-mono text-xs text-slate-500">{line.hsnCode}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      <div className="flex flex-wrap items-end gap-4 text-sm text-slate-600">
+        <span>
+          Received: {formatDate(data.receivedAt)}
+          {data.receivedWarehouseId !== null ? ` into ${data.receivedWarehouseId}` : ''}
+        </span>
+        {data.creditNote !== null ? (
+          <span>
+            Credit note <span className="font-mono">{data.creditNote.creditNoteNumber}</span> for
+            ₹{data.creditNote.total}
+          </span>
+        ) : null}
+      </div>
+
+      {actionError !== null ? (
+        <p className="text-sm text-red-700">{actionError}</p>
+      ) : null}
+      {notice !== null ? <p className="text-sm text-green-700">{notice}</p> : null}
+
+      {data.status === 'APPROVED' && canReceive ? (
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1">
+            <label
+              className="block text-xs font-medium text-slate-700"
+              htmlFor={`receive-warehouse-${requestId}`}
+            >
+              Receive into warehouse
+            </label>
+            <input
+              id={`receive-warehouse-${requestId}`}
+              value={warehouseId}
+              onChange={(event) => setWarehouseId(event.target.value)}
+              maxLength={100}
+              className="h-9 w-48 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-sm"
+            />
+          </div>
+          <Button
+            size="sm"
+            type="button"
+            disabled={receive.isPending || warehouseId.trim() === ''}
+            onClick={() => receive.mutate()}
+          >
+            Receive goods
+          </Button>
+        </div>
+      ) : null}
+
+      {data.status === 'RECEIVED' && canCredit ? (
+        <Button
+          size="sm"
+          type="button"
+          disabled={credit.isPending || data.lines.length === 0}
+          onClick={() => credit.mutate()}
+        >
+          Issue credit note
+        </Button>
+      ) : null}
     </div>
   );
 }

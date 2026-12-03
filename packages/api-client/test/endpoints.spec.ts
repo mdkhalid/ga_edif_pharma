@@ -526,6 +526,64 @@ describe('returns writes', () => {
   });
 });
 
+describe('returns lifecycle', () => {
+  it('reads a return detail with its lines', async () => {
+    const harness = createHarness(() =>
+      jsonResponse({ data: { id: 'r-1', status: 'RECEIVED', lines: [] } }),
+    );
+    const detail = await createReturnsApi(harness.client).getById('r-1');
+
+    expect(detail).toEqual({ id: 'r-1', status: 'RECEIVED', lines: [] });
+    expect(harness.requests[0]?.method).toBe('GET');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/returns/r-1');
+  });
+
+  it('raises a return with its lines and an Idempotency-Key', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 'r-1' } }));
+    await createReturnsApi(harness.client).raise(
+      {
+        orderId: 'o-1',
+        reason: 'DAMAGED',
+        lines: [{ productId: 'p-1', quantity: '2' }],
+      },
+      'idem-r',
+    );
+
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/returns');
+    expect(harness.requests[0]?.headers.get('idempotency-key')).toBe('idem-r');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({
+      orderId: 'o-1',
+      reason: 'DAMAGED',
+      lines: [{ productId: 'p-1', quantity: '2' }],
+    });
+  });
+
+  it('receives goods into a warehouse with an Idempotency-Key', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 'r-1', status: 'RECEIVED' } }));
+    await createReturnsApi(harness.client).receive('r-1', { warehouseId: 'WH-1' }, 'idem-rv');
+
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/returns/r-1/receive');
+    expect(harness.requests[0]?.headers.get('idempotency-key')).toBe('idem-rv');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({ warehouseId: 'WH-1' });
+  });
+
+  it('issues the credit note with a rounding choice and an Idempotency-Key', async () => {
+    const harness = createHarness(() => jsonResponse({ data: { id: 'r-1', status: 'CREDITED' } }));
+    await createReturnsApi(harness.client).issueCreditNote(
+      'r-1',
+      { roundToWholeRupee: false },
+      'idem-cn',
+    );
+
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/returns/r-1/credit-note');
+    expect(harness.requests[0]?.headers.get('idempotency-key')).toBe('idem-cn');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({ roundToWholeRupee: false });
+  });
+});
+
 describe('logistics writes', () => {
   it('POSTs a new shipment and unwraps it', async () => {
     const harness = createHarness(() => jsonResponse({ data: { id: 's-1', status: 'CREATED' } }));

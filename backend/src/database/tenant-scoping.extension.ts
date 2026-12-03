@@ -79,8 +79,15 @@ export const TENANT_SCOPED_MODELS = [
   'Prescription',
   // Catalogue grouping. Non-null tenant_id, so the extension filters directly.
   'Category',
-  // B2 returns (read-only viewer first; writes are a separate slice).
+  // B2 returns, including the receipt/credit slice. The line, credit-note and
+  // stock-ledger tables all carry a non-null tenant_id, per the schema
+  // convention, so the extension filters them directly.
   'ReturnRequest',
+  'ReturnRequestLine',
+  'CreditNote',
+  'CreditNoteLine',
+  'CreditNoteSequence',
+  'StockLedgerEntry',
   // B2 logistics (read-only viewer first; dispatch/delivery writes are a
   // separate slice).
   'Shipment',

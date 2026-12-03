@@ -188,7 +188,9 @@ export const Capability = {
   LOGISTICS_READ: 'logistics:read',
   LOGISTICS_WRITE: 'logistics:write',
   RETURN_READ: 'return:read',
+  RETURN_WRITE: 'return:write',
   RETURN_APPROVE: 'return:approve',
+  RETURN_RECEIVE: 'return:receive',
   PRESCRIPTION_READ: 'prescription:read',
   PRESCRIPTION_VERIFY: 'prescription:verify',
 

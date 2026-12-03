@@ -3552,6 +3552,73 @@
         "tags": [
           "returns"
         ]
+      },
+      "post": {
+        "operationId": "returnsRaise",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Client-generated unique key (a UUID). A retry with the same key and body replays the original response instead of performing the operation a second time; reusing a key with a different body is rejected with 409 IDEMPOTENCY_KEY_REUSED.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RaiseReturnDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Raise a return against a delivered order",
+        "tags": [
+          "returns"
+        ]
+      }
+    },
+    "/returns/{id}": {
+      "get": {
+        "operationId": "returnsGetById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a return request with its lines and credit note",
+        "tags": [
+          "returns"
+        ]
       }
     },
     "/returns/{id}/approve": {
@@ -3627,6 +3694,102 @@
           }
         ],
         "summary": "Reject a pending return request with a reason",
+        "tags": [
+          "returns"
+        ]
+      }
+    },
+    "/returns/{id}/receive": {
+      "post": {
+        "operationId": "returnsReceive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Client-generated unique key (a UUID). A retry with the same key and body replays the original response instead of performing the operation a second time; reusing a key with a different body is rejected with 409 IDEMPOTENCY_KEY_REUSED.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveReturnDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Receive the approved goods into a warehouse",
+        "tags": [
+          "returns"
+        ]
+      }
+    },
+    "/returns/{id}/credit-note": {
+      "post": {
+        "operationId": "returnsIssueCreditNote",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Client-generated unique key (a UUID). A retry with the same key and body replays the original response instead of performing the operation a second time; reusing a key with a different body is rejected with 409 IDEMPOTENCY_KEY_REUSED.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditNoteReturnDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Issue the GST credit note for a received return",
         "tags": [
           "returns"
         ]
@@ -5248,6 +5411,54 @@
           }
         }
       },
+      "RaiseReturnLineDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "example": "3f3c8c4e-9f2a-4b6d-8e1f-2a3b4c5d6e7f"
+          },
+          "quantity": {
+            "type": "string",
+            "example": "2",
+            "description": "Decimal string, > 0."
+          }
+        },
+        "required": [
+          "productId",
+          "quantity"
+        ]
+      },
+      "RaiseReturnDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "example": "3f3c8c4e-9f2a-4b6d-8e1f-2a3b4c5d6e7f"
+          },
+          "reason": {
+            "type": "string",
+            "example": "DAMAGED",
+            "maxLength": 64
+          },
+          "notes": {
+            "type": "string",
+            "example": "Two strips crushed in transit.",
+            "maxLength": 2000
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RaiseReturnLineDto"
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "reason",
+          "lines"
+        ]
+      },
       "ApproveReturnDto": {
         "type": "object",
         "properties": {
@@ -5268,6 +5479,29 @@
         "required": [
           "reason"
         ]
+      },
+      "ReceiveReturnDto": {
+        "type": "object",
+        "properties": {
+          "warehouseId": {
+            "type": "string",
+            "example": "WH-1",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "warehouseId"
+        ]
+      },
+      "CreditNoteReturnDto": {
+        "type": "object",
+        "properties": {
+          "roundToWholeRupee": {
+            "type": "boolean",
+            "example": true,
+            "description": "Defaults to true when omitted."
+          }
+        }
       },
       "CreateShipmentDto": {
         "type": "object",

@@ -1478,6 +1478,24 @@ export interface paths {
         /** List return requests for the current tenant */
         get: operations["returnsList"];
         put?: never;
+        /** Raise a return against a delivered order */
+        post: operations["returnsRaise"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/returns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a return request with its lines and credit note */
+        get: operations["returnsGetById"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1513,6 +1531,40 @@ export interface paths {
         put?: never;
         /** Reject a pending return request with a reason */
         post: operations["returnsReject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/returns/{id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Receive the approved goods into a warehouse */
+        post: operations["returnsReceive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/returns/{id}/credit-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue the GST credit note for a received return */
+        post: operations["returnsIssueCreditNote"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2115,6 +2167,24 @@ export interface components {
             /** @example Billed to the wrong GSTIN; re-issuing. */
             reason?: string;
         };
+        RaiseReturnLineDto: {
+            /** @example 3f3c8c4e-9f2a-4b6d-8e1f-2a3b4c5d6e7f */
+            productId: string;
+            /**
+             * @description Decimal string, > 0.
+             * @example 2
+             */
+            quantity: string;
+        };
+        RaiseReturnDto: {
+            /** @example 3f3c8c4e-9f2a-4b6d-8e1f-2a3b4c5d6e7f */
+            orderId: string;
+            /** @example DAMAGED */
+            reason: string;
+            /** @example Two strips crushed in transit. */
+            notes?: string;
+            lines: components["schemas"]["RaiseReturnLineDto"][];
+        };
         ApproveReturnDto: {
             /** @example Within the return window */
             reason?: string;
@@ -2122,6 +2192,17 @@ export interface components {
         RejectReturnDto: {
             /** @example Outside the return window */
             reason: string;
+        };
+        ReceiveReturnDto: {
+            /** @example WH-1 */
+            warehouseId: string;
+        };
+        CreditNoteReturnDto: {
+            /**
+             * @description Defaults to true when omitted.
+             * @example true
+             */
+            roundToWholeRupee?: boolean;
         };
         CreateShipmentDto: {
             /** Format: uuid */
@@ -4399,6 +4480,49 @@ export interface operations {
             };
         };
     };
+    returnsRaise: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated unique key (a UUID). A retry with the same key and body replays the original response instead of performing the operation a second time; reusing a key with a different body is rejected with 409 IDEMPOTENCY_KEY_REUSED. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RaiseReturnDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    returnsGetById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     returnsApprove: {
         parameters: {
             query?: never;
@@ -4434,6 +4558,58 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RejectReturnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    returnsReceive: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated unique key (a UUID). A retry with the same key and body replays the original response instead of performing the operation a second time; reusing a key with a different body is rejected with 409 IDEMPOTENCY_KEY_REUSED. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveReturnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    returnsIssueCreditNote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated unique key (a UUID). A retry with the same key and body replays the original response instead of performing the operation a second time; reusing a key with a different body is rejected with 409 IDEMPOTENCY_KEY_REUSED. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditNoteReturnDto"];
             };
         };
         responses: {

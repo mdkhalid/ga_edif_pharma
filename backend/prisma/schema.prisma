@@ -67,13 +67,13 @@ model Tenant {
   status TenantStatus @default(ACTIVE)
 
   /// Shown on invoices and used in notification templates.
-  legalName   String? @map("legal_name") @db.VarChar(300)
+  legalName String? @map("legal_name") @db.VarChar(300)
   /// GSTIN of the pharma company itself — printed on every tax invoice.
-  gstin       String? @db.VarChar(15)
+  gstin     String? @db.VarChar(15)
   /// Two-letter state code; determines CGST+SGST vs IGST on an invoice.
-  stateCode   String? @map("state_code") @db.VarChar(2)
+  stateCode String? @map("state_code") @db.VarChar(2)
   /// Decimal digits after the point. 2 for INR, 3 for KWD, 0 for JPY.
-  currency    String  @default("INR") @db.VarChar(3)
+  currency  String  @default("INR") @db.VarChar(3)
 
   /// Contact details for transactional notifications.
   supportEmail String? @map("support_email") @db.VarChar(320)
@@ -83,33 +83,38 @@ model Tenant {
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  organisations Organisation[]
-  users         User[]
-  roles         Role[]
-  products      Product[]
-  warehouseStocks WarehouseStock[]
-  carts         Cart[]
-  cartItems     CartItem[]
-  customerOrders CustomerOrder[]
-  orderItems    OrderItem[]
-  orderStatusHistory OrderStatusHistory[]
-  priceLists    PriceList[]
-  schemes       Scheme[]
-  invoices      Invoice[]
-  invoiceLines  InvoiceLine[]
-  invoiceSequences InvoiceSequence[]
-  prescriptions Prescription[]
-  returnRequests ReturnRequest[]
-  shipments      Shipment[]
-  supportTickets SupportTicket[]
-  supportMessages SupportMessage[]
-  categories     Category[]
-  notifications Notification[]
+  organisations           Organisation[]
+  users                   User[]
+  roles                   Role[]
+  products                Product[]
+  warehouseStocks         WarehouseStock[]
+  carts                   Cart[]
+  cartItems               CartItem[]
+  customerOrders          CustomerOrder[]
+  orderItems              OrderItem[]
+  orderStatusHistory      OrderStatusHistory[]
+  priceLists              PriceList[]
+  schemes                 Scheme[]
+  invoices                Invoice[]
+  invoiceLines            InvoiceLine[]
+  invoiceSequences        InvoiceSequence[]
+  prescriptions           Prescription[]
+  returnRequests          ReturnRequest[]
+  returnRequestLines      ReturnRequestLine[]
+  creditNotes             CreditNote[]
+  creditNoteLines         CreditNoteLine[]
+  creditNoteSequences     CreditNoteSequence[]
+  stockLedgerEntries      StockLedgerEntry[]
+  shipments               Shipment[]
+  supportTickets          SupportTicket[]
+  supportMessages         SupportMessage[]
+  categories              Category[]
+  notifications           Notification[]
   notificationPreferences NotificationPreference[]
-  notificationTemplates NotificationTemplate[]
-  pushTokens PushToken[]
-  payments   Payment[]
-  paymentEvents PaymentEvent[]
+  notificationTemplates   NotificationTemplate[]
+  pushTokens              PushToken[]
+  payments                Payment[]
+  paymentEvents           PaymentEvent[]
 
   @@map("tenant")
 }
@@ -125,16 +130,16 @@ model Organisation {
   type     OrgType
   status   OrganisationStatus @default(PENDING)
 
-  legalName    String  @map("legal_name") @db.VarChar(300)
-  tradeName    String? @map("trade_name") @db.VarChar(300)
+  legalName     String  @map("legal_name") @db.VarChar(300)
+  tradeName     String? @map("trade_name") @db.VarChar(300)
   /// Drug licence number. Ordering scheduled medicines without a valid licence
   /// is a criminal offence, so this is required before an organisation activates.
   drugLicenceNo String? @map("drug_licence_no") @db.VarChar(64)
   /// 15-character GSTIN. Unique per tenant, not globally: two pharma companies
   /// may legitimately both sell to the same pharmacy.
-  gstin        String? @db.VarChar(15)
-  pan          String? @db.VarChar(10)
-  stateCode    String? @map("state_code") @db.VarChar(2)
+  gstin         String? @db.VarChar(15)
+  pan           String? @db.VarChar(10)
+  stateCode     String? @map("state_code") @db.VarChar(2)
 
   email String? @db.VarChar(320)
   phone String? @db.VarChar(20)
@@ -155,15 +160,16 @@ model Organisation {
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  users  User[]
-  products Product[]
-  carts Cart[]
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  users          User[]
+  products       Product[]
+  carts          Cart[]
   customerOrders CustomerOrder[]
-  invoices Invoice[]
-  prescriptions Prescription[]
-  payments Payment[]
+  invoices       Invoice[]
+  prescriptions  Prescription[]
+  payments       Payment[]
   returnRequests ReturnRequest[]
+  creditNotes    CreditNote[]
   shipments      Shipment[]
   supportTickets SupportTicket[]
 
@@ -252,14 +258,14 @@ model User {
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  tenant       Tenant?        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  organisation Organisation?  @relation(fields: [organisationId], references: [id], onDelete: SetNull)
-  roles        UserRole[]
-  sessions     Session[]
-  otpChallenges OtpChallenge[]
-  notifications Notification[]
+  tenant                  Tenant?                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  organisation            Organisation?            @relation(fields: [organisationId], references: [id], onDelete: SetNull)
+  roles                   UserRole[]
+  sessions                Session[]
+  otpChallenges           OtpChallenge[]
+  notifications           Notification[]
   notificationPreferences NotificationPreference[]
-  pushTokens PushToken[]
+  pushTokens              PushToken[]
 
   /// Sign-in is by email OR phone, so neither is globally unique on its own.
   /// The uniqueness that matters is "one account per identifier per tenant", and
@@ -367,13 +373,13 @@ model Session {
   /// keep using a freshly rotated one.
   familyId String @map("family_id") @db.Uuid
 
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   /// Absolute expiry. A refresh cannot extend a session past this, so a stolen
   /// token cannot be renewed indefinitely.
-  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
   lastUsedAt DateTime @default(now()) @map("last_used_at") @db.Timestamptz(6)
 
-  revokedAt     DateTime?            @map("revoked_at") @db.Timestamptz(6)
+  revokedAt     DateTime?             @map("revoked_at") @db.Timestamptz(6)
   revokedReason SessionRevokedReason? @map("revoked_reason")
 
   user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -441,14 +447,14 @@ model OtpChallenge {
   destination String @db.VarChar(320)
   codeHash    String @map("code_hash") @db.VarChar(64)
 
-  attempts   Int       @default(0)
-  maxAttempts Int      @default(5) @map("max_attempts")
-  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
-  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(6)
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5) @map("max_attempts")
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt  DateTime? @map("consumed_at") @db.Timestamptz(6)
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  user   User?  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId String? @map("user_id") @db.Uuid
 
   @@index([destination, purpose, consumedAt])
@@ -479,9 +485,9 @@ enum PlatformSettingType {
 /// credentials. Tenant-specific configuration belongs in a tenant-scoped table
 /// so one tenant cannot read another's settings.
 model PlatformSetting {
-  id    String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  key   String              @unique @db.VarChar(160)
-  type  PlatformSettingType @default(STRING)
+  id   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key  String              @unique @db.VarChar(160)
+  type PlatformSettingType @default(STRING)
 
   /// Plain value for non-secrets. Null when `type` is SECRET.
   value String? @db.Text
@@ -562,15 +568,15 @@ model AuditLog {
   tenantId String @map("tenant_id") @db.Uuid
 
   /// Machine-readable, e.g. `order.approve`. Stable; the UI maps it to a label.
-  action String @db.VarChar(120)
+  action   String  @db.VarChar(120)
   /// Entity type, e.g. `Order`. Null for actions that are not about one entity.
-  entity String? @db.VarChar(80)
+  entity   String? @db.VarChar(80)
   entityId String? @map("entity_id") @db.Uuid
 
-  actorType ActorType @map("actor_type")
-  actorId   String?   @map("actor_id") @db.Uuid
-  actorEmail String?  @map("actor_email") @db.VarChar(320)
-  actorRole  String?  @map("actor_role") @db.VarChar(64)
+  actorType  ActorType @map("actor_type")
+  actorId    String?   @map("actor_id") @db.Uuid
+  actorEmail String?   @map("actor_email") @db.VarChar(320)
+  actorRole  String?   @map("actor_role") @db.VarChar(64)
 
   outcome AuditOutcome @default(SUCCESS)
 
@@ -628,7 +634,7 @@ model OutboxEvent {
   tenantId String? @map("tenant_id") @db.Uuid
 
   /// Dotted event name, e.g. `order.placed`. Consumers subscribe by prefix.
-  eventType String @map("event_type") @db.VarChar(120)
+  eventType     String @map("event_type") @db.VarChar(120)
   /// Partition key. Events for one aggregate must be processed in order, so the
   /// relay orders by this rather than by insertion time.
   aggregateType String @map("aggregate_type") @db.VarChar(80)
@@ -704,15 +710,18 @@ model Product {
   visibility     ProductVisibility @default(PUBLIC)
 
   // Aliases / salt variations that this product maps to.
-  saltAliases String[] @default([]) @map("salt_aliases")
+  saltAliases      String[] @default([]) @map("salt_aliases")
   // Composition key + ingredient names.
   compositionKey   String?  @map("composition_key") @db.Text
   compositionNames String[] @default([]) @map("composition_names")
 
-  warehouseStock WarehouseStock[]
-  cartItems CartItem[]
-  orderItems OrderItem[]
-  invoiceLines InvoiceLine[]
+  warehouseStock     WarehouseStock[]
+  cartItems          CartItem[]
+  orderItems         OrderItem[]
+  invoiceLines       InvoiceLine[]
+  returnLines        ReturnRequestLine[]
+  creditNoteLines    CreditNoteLine[]
+  stockLedgerEntries StockLedgerEntry[]
 
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   organisation Organisation? @relation(fields: [organisationId], references: [id], onDelete: SetNull)
@@ -732,9 +741,9 @@ model Product {
 /// rules that nothing consumes yet. `parentId` can be added when a screen needs
 /// it, without rewriting the rows.
 model Category {
-  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId String  @map("tenant_id") @db.Uuid
-  name     String  @db.VarChar(120)
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String  @map("tenant_id") @db.Uuid
+  name        String  @db.VarChar(120)
   description String? @db.VarChar(500)
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -808,32 +817,32 @@ model CartItem {
 /// A placed order. Status: PLACED, CONFIRMED, DISPATCHED, DELIVERED, CANCELLED.
 /// Payment: PENDING, PAID, FAILED, REFUNDED.
 model CustomerOrder {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId       String   @map("tenant_id") @db.Uuid
-  organisationId String   @map("organisation_id") @db.Uuid
-  status         String   @default("PLACED") @db.VarChar(20)
-  paymentStatus  String   @default("PENDING") @map("payment_status") @db.VarChar(20)
-  subtotal       Decimal  @default(0) @map("subtotal") @db.Decimal(18, 4)
-  discount       Decimal  @default(0) @map("discount") @db.Decimal(18, 4)
-  total          Decimal  @default(0) @map("total") @db.Decimal(18, 4)
-  currency       String   @default("INR") @db.VarChar(3)
-  deliveryAddress String? @map("delivery_address") @db.Text
-  notes           String? @db.Text
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  organisationId  String    @map("organisation_id") @db.Uuid
+  status          String    @default("PLACED") @db.VarChar(20)
+  paymentStatus   String    @default("PENDING") @map("payment_status") @db.VarChar(20)
+  subtotal        Decimal   @default(0) @map("subtotal") @db.Decimal(18, 4)
+  discount        Decimal   @default(0) @map("discount") @db.Decimal(18, 4)
+  total           Decimal   @default(0) @map("total") @db.Decimal(18, 4)
+  currency        String    @default("INR") @db.VarChar(3)
+  deliveryAddress String?   @map("delivery_address") @db.Text
+  notes           String?   @db.Text
   scheduledAt     DateTime? @map("scheduled_at") @db.Timestamptz(6)
   cancelledAt     DateTime? @map("cancelled_at") @db.Timestamptz(6)
   cancelledReason String?   @map("cancelled_reason") @db.VarChar(200)
   prescriptionId  String?   @map("prescription_id") @db.Uuid
 
-  orderItems OrderItem[]
-  statusHistory OrderStatusHistory[]
-  invoices Invoice[]
-  payments Payment[]
-  prescription Prescription? @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
+  orderItems     OrderItem[]
+  statusHistory  OrderStatusHistory[]
+  invoices       Invoice[]
+  payments       Payment[]
+  prescription   Prescription?        @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
   returnRequests ReturnRequest[]
   shipments      Shipment[]
   supportTickets SupportTicket[]
-  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  tenant         Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  organisation   Organisation         @relation(fields: [organisationId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -851,27 +860,27 @@ model CustomerOrder {
 /// Selling a schedule H/H1/X drug without a VERIFIED, in-date prescription is
 /// blocked server-side in OrderService.place.
 model Prescription {
-  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId          String   @map("tenant_id") @db.Uuid
-  organisationId    String   @map("organisation_id") @db.Uuid
-  patientRef        String?  @map("patient_ref") @db.VarChar(200)
-  doctorName        String?  @map("doctor_name") @db.VarChar(200)
-  referenceNumber   String?  @map("reference_number") @db.VarChar(100)
-  validFrom         DateTime @default(now()) @map("valid_from") @db.Timestamptz(6)
-  validTo           DateTime? @map("valid_to") @db.Timestamptz(6)
-  status            String   @default("PENDING_VERIFICATION") @db.VarChar(30)
-  attachmentKey     String?  @map("attachment_key") @db.VarChar(500)
-  attachmentMimeType String? @map("attachment_mime_type") @db.VarChar(100)
-  verifiedBy        String?  @map("verified_by") @db.Uuid
-  verifiedAt        DateTime? @map("verified_at") @db.Timestamptz(6)
-  rejectionReason   String?  @map("rejection_reason") @db.VarChar(500)
-  dispensingCount   Int      @default(0) @map("dispensing_count")
-  maxDispensings    Int      @default(0) @map("max_dispensings")
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  organisationId     String    @map("organisation_id") @db.Uuid
+  patientRef         String?   @map("patient_ref") @db.VarChar(200)
+  doctorName         String?   @map("doctor_name") @db.VarChar(200)
+  referenceNumber    String?   @map("reference_number") @db.VarChar(100)
+  validFrom          DateTime  @default(now()) @map("valid_from") @db.Timestamptz(6)
+  validTo            DateTime? @map("valid_to") @db.Timestamptz(6)
+  status             String    @default("PENDING_VERIFICATION") @db.VarChar(30)
+  attachmentKey      String?   @map("attachment_key") @db.VarChar(500)
+  attachmentMimeType String?   @map("attachment_mime_type") @db.VarChar(100)
+  verifiedBy         String?   @map("verified_by") @db.Uuid
+  verifiedAt         DateTime? @map("verified_at") @db.Timestamptz(6)
+  rejectionReason    String?   @map("rejection_reason") @db.VarChar(500)
+  dispensingCount    Int       @default(0) @map("dispensing_count")
+  maxDispensings     Int       @default(0) @map("max_dispensings")
 
   orders CustomerOrder[]
 
-  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  organisation   Organisation   @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -971,7 +980,7 @@ model PriceList {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  lines    PriceListLine[]
+  lines     PriceListLine[]
   customers CustomerPriceList[]
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -989,7 +998,7 @@ model PriceListLine {
   priceListId String  @map("price_list_id") @db.Uuid
   productId   String  @map("product_id") @db.Uuid
   /// Minimum line quantity for this tier price to apply.
-  minQty      Int     @map("min_qty") @default(1)
+  minQty      Int     @default(1) @map("min_qty")
   /// Exact per-unit override price in the tenant's currency.
   unitPrice   Decimal @map("unit_price") @db.Decimal(18, 4)
 
@@ -1002,10 +1011,10 @@ model PriceListLine {
 
 /// Links a buying organisation to one price list.
 model CustomerPriceList {
-  id             String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId       String  @map("tenant_id") @db.Uuid
-  organisationId String  @map("organisation_id") @db.Uuid
-  priceListId    String  @map("price_list_id") @db.Uuid
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String @map("tenant_id") @db.Uuid
+  organisationId String @map("organisation_id") @db.Uuid
+  priceListId    String @map("price_list_id") @db.Uuid
 
   priceList PriceList @relation(fields: [priceListId], references: [id], onDelete: Cascade)
 
@@ -1049,37 +1058,37 @@ enum SchemeKind {
 }
 
 model Scheme {
-  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId     String       @map("tenant_id") @db.Uuid
-  name         String       @db.VarChar(200)
-  status       SchemeStatus @default(ACTIVE)
-  kind         SchemeKind
+  id       String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId String       @map("tenant_id") @db.Uuid
+  name     String       @db.VarChar(200)
+  status   SchemeStatus @default(ACTIVE)
+  kind     SchemeKind
 
   /// Per-product target. Null ⇒ not product-scoped (category, combo, or order-level).
-  productId    String?      @map("product_id") @db.Uuid
+  productId  String? @map("product_id") @db.Uuid
   /// Per-category target.
-  categoryId   String?      @map("category_id") @db.Uuid
+  categoryId String? @map("category_id") @db.Uuid
 
   /// PERCENTAGE: percent off (supports fractional, e.g. 12.5).
-  percentOff   Decimal?     @map("percent_off") @db.Decimal(5, 2)
+  percentOff Decimal? @map("percent_off") @db.Decimal(5, 2)
   /// FLAT: fixed amount off the unit price.
-  flatOff      Decimal?     @map("flat_off") @db.Decimal(18, 4)
+  flatOff    Decimal? @map("flat_off") @db.Decimal(18, 4)
 
   /// Minimum line quantity for eligibility.
-  minQty       Int?         @map("min_qty")
+  minQty          Int?     @map("min_qty")
   /// FREE_GOODS: "buy `buyQty`, get `freeQty` free".
-  buyQty       Int?         @map("buy_qty")
-  freeQty      Int?         @map("free_qty")
+  buyQty          Int?     @map("buy_qty")
+  freeQty         Int?     @map("free_qty")
   /// COMBO: the scheme applies only when every id here is on the order.
-  comboProductIds String[]  @map("combo_product_ids")
+  comboProductIds String[] @map("combo_product_ids")
 
-  validFrom    DateTime     @map("valid_from") @db.Timestamptz(6)
-  validTo      DateTime     @map("valid_to") @db.Timestamptz(6)
+  validFrom DateTime @map("valid_from") @db.Timestamptz(6)
+  validTo   DateTime @map("valid_to") @db.Timestamptz(6)
 
   /// Non-stackable schemes are mutually exclusive; engine picks the best offer.
-  stackable    Boolean      @default(true)
+  stackable Boolean @default(true)
   /// Within a stackable group, lower runs first.
-  priority     Int          @default(1)
+  priority  Int     @default(1)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -1108,39 +1117,40 @@ enum InvoiceStatus {
 
 /// A GST tax invoice issued against one order.
 model Invoice {
-  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId       String        @map("tenant_id") @db.Uuid
-  organisationId String        @map("organisation_id") @db.Uuid
-  orderId        String?       @map("order_id") @db.Uuid
+  id             String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String  @map("tenant_id") @db.Uuid
+  organisationId String  @map("organisation_id") @db.Uuid
+  orderId        String? @map("order_id") @db.Uuid
 
   /// Gapless, e.g. `INV/2026-27/000123`. Unique per tenant, never reused.
-  invoiceNumber String        @map("invoice_number") @db.VarChar(64)
-  invoiceDate   DateTime      @map("invoice_date") @db.Timestamptz(6)
-  fiscalYear    String        @map("fiscal_year") @db.VarChar(9)
+  invoiceNumber     String   @map("invoice_number") @db.VarChar(64)
+  invoiceDate       DateTime @map("invoice_date") @db.Timestamptz(6)
+  fiscalYear        String   @map("fiscal_year") @db.VarChar(9)
   /// `CGST_SGST` intra-state, `IGST` inter-state.
-  gstType            String   @map("gst_type") @db.VarChar(10)
-  supplierStateCode  String   @map("supplier_state_code") @db.VarChar(2)
-  customerStateCode  String   @map("customer_state_code") @db.VarChar(2)
+  gstType           String   @map("gst_type") @db.VarChar(10)
+  supplierStateCode String   @map("supplier_state_code") @db.VarChar(2)
+  customerStateCode String   @map("customer_state_code") @db.VarChar(2)
 
-  taxableAmount Decimal @default(0) @map("taxable_amount") @db.Decimal(18, 4)
-  cgst          Decimal @default(0) @db.Decimal(18, 4)
-  sgst          Decimal @default(0) @db.Decimal(18, 4)
-  igst          Decimal @default(0) @db.Decimal(18, 4)
-  totalTax      Decimal @default(0) @map("total_tax") @db.Decimal(18, 4)
-  roundOff      Decimal @default(0) @map("round_off") @db.Decimal(18, 4)
-  total         Decimal @default(0) @db.Decimal(18, 4)
-  currency      String  @default("INR") @db.VarChar(3)
+  taxableAmount Decimal       @default(0) @map("taxable_amount") @db.Decimal(18, 4)
+  cgst          Decimal       @default(0) @db.Decimal(18, 4)
+  sgst          Decimal       @default(0) @db.Decimal(18, 4)
+  igst          Decimal       @default(0) @db.Decimal(18, 4)
+  totalTax      Decimal       @default(0) @map("total_tax") @db.Decimal(18, 4)
+  roundOff      Decimal       @default(0) @map("round_off") @db.Decimal(18, 4)
+  total         Decimal       @default(0) @db.Decimal(18, 4)
+  currency      String        @default("INR") @db.VarChar(3)
   status        InvoiceStatus @default(ISSUED)
 
   notes        String?   @db.Text
   cancelledAt  DateTime? @map("cancelled_at") @db.Timestamptz(6)
   cancelReason String?   @map("cancel_reason") @db.VarChar(200)
 
-  lines InvoiceLine[]
+  lines          InvoiceLine[]
   returnRequests ReturnRequest[]
+  creditNotes    CreditNote[]
 
-  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  organisation Organisation  @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  organisation Organisation   @relation(fields: [organisationId], references: [id], onDelete: Restrict)
   order        CustomerOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -1193,7 +1203,6 @@ model InvoiceSequence {
   @@map("invoice_sequence")
 }
 
-
 /// In-app notification delivered to a user.
 model Notification {
   id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1217,11 +1226,11 @@ model Notification {
 
 /// Per-user channel preference. A missing row means "enabled by default".
 model NotificationPreference {
-  id      String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId String @map("tenant_id") @db.Uuid
-  userId  String  @map("user_id") @db.Uuid
-  channel String  @db.VarChar(30)
-  enabled Boolean @default(true)
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId String  @map("tenant_id") @db.Uuid
+  userId   String  @map("user_id") @db.Uuid
+  channel  String  @db.VarChar(30)
+  enabled  Boolean @default(true)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1235,12 +1244,12 @@ model NotificationPreference {
 
 /// Reusable message template keyed by name + channel.
 model NotificationTemplate {
-  id       String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenantId String? @map("tenant_id") @db.Uuid
-  name     String @db.VarChar(120)
-  channel  String @db.VarChar(30)
+  name     String  @db.VarChar(120)
+  channel  String  @db.VarChar(30)
   subject  String? @db.VarChar(300)
-  body     String @db.Text
+  body     String  @db.Text
 
   tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -1253,12 +1262,12 @@ model NotificationTemplate {
 
 /// Device push token registered by a client for FCM/APNs delivery.
 model PushToken {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId  String   @map("tenant_id") @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  token     String   @db.VarChar(512)
-  platform  String   @db.VarChar(16)
-  provider  String   @default("console") @db.VarChar(16)
+  id       String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+  userId   String @map("user_id") @db.Uuid
+  token    String @db.VarChar(512)
+  platform String @db.VarChar(16)
+  provider String @default("console") @db.VarChar(16)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1283,10 +1292,10 @@ model PushToken {
 // ===========================================================================
 
 model Payment {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId       String   @map("tenant_id") @db.Uuid
-  organisationId String   @map("organisation_id") @db.Uuid
-  orderId        String   @map("order_id") @db.Uuid
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String @map("tenant_id") @db.Uuid
+  organisationId String @map("organisation_id") @db.Uuid
+  orderId        String @map("order_id") @db.Uuid
 
   status   String  @default("PENDING") @db.VarChar(20)
   amount   Decimal @db.Decimal(18, 4)
@@ -1296,7 +1305,7 @@ model Payment {
   /// Gateway's identifier for the payment intent, once it has been requested.
   gatewayReference String? @map("gateway_reference") @db.VarChar(200)
   /// Caller's key: a retry with the same key returns the same payment.
-  idempotencyKey String @map("idempotency_key") @db.VarChar(160)
+  idempotencyKey   String  @map("idempotency_key") @db.VarChar(160)
 
   events PaymentEvent[]
 
@@ -1326,9 +1335,9 @@ model PaymentEvent {
   gatewayReference String? @map("gateway_reference") @db.VarChar(200)
   /// `provider:eventId`. Nullable because locally-originated events have no
   /// gateway event id; Postgres treats NULLs as distinct, as intended.
-  gatewayEventId String? @map("gateway_event_id") @db.VarChar(160)
-  idempotencyKey String? @map("idempotency_key") @db.VarChar(160)
-  metadata       Json?
+  gatewayEventId   String? @map("gateway_event_id") @db.VarChar(160)
+  idempotencyKey   String? @map("idempotency_key") @db.VarChar(160)
+  metadata         Json?
 
   payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -1343,9 +1352,9 @@ model PaymentEvent {
 /// A buyer's request to return goods from a delivered order (Phase 3 scope,
 /// surfaced early as a read-only admin viewer in B2).
 model ReturnRequest {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId       String    @map("tenant_id") @db.Uuid
-  organisationId String    @map("organisation_id") @db.Uuid
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String @map("tenant_id") @db.Uuid
+  organisationId String @map("organisation_id") @db.Uuid
 
   orderId   String? @map("order_id") @db.Uuid
   invoiceId String? @map("invoice_id") @db.Uuid
@@ -1359,18 +1368,191 @@ model ReturnRequest {
   decidedBy      String?   @map("decided_by") @db.Uuid
   decisionReason String?   @map("decision_reason") @db.VarChar(500)
 
+  /// Set when the goods are received back into a warehouse. The warehouse is
+  /// chosen at receipt time, not at request time: the buyer does not know the
+  /// seller's warehouse layout.
+  receivedAt          DateTime? @map("received_at") @db.Timestamptz(6)
+  receivedBy          String?   @map("received_by") @db.Uuid
+  receivedWarehouseId String?   @map("received_warehouse_id") @db.VarChar(100)
+
+  creditedAt DateTime? @map("credited_at") @db.Timestamptz(6)
+  creditedBy String?   @map("credited_by") @db.Uuid
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  organisation   Organisation   @relation(fields: [organisationId], references: [id], onDelete: Cascade)
-  order          CustomerOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  invoice        Invoice?       @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  lines      ReturnRequestLine[]
+  creditNote CreditNote?
+
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  organisation Organisation   @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  order        CustomerOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  invoice      Invoice?       @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, status])
   @@index([tenantId, organisationId])
   @@index([tenantId, requestedAt])
   @@map("return_request")
+}
+
+/// One line of a return request.
+///
+/// The line snapshots the net taxable value and the GST rate at the moment the
+/// return is raised, exactly as the order was priced. A credit note is issued
+/// later, and re-reading the product or the order at that point would let a
+/// price or tax change between the return and the credit — the same defect the
+/// invoice line snapshot prevents. Carries its own `tenant_id` so the scoping
+/// extension can filter it directly, as `order_item` and `invoice_line` do.
+model ReturnRequestLine {
+  id              String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String @map("tenant_id") @db.Uuid
+  returnRequestId String @map("return_request_id") @db.Uuid
+  productId       String @map("product_id") @db.Uuid
+  lineNo          Int    @map("line_no")
+
+  quantity     Decimal @db.Decimal(18, 4)
+  /// Order unit price, kept for traceability. The credit uses `taxableValue`,
+  /// which is the post-discount net value.
+  unitPrice    Decimal @map("unit_price") @db.Decimal(18, 4)
+  /// Net taxable value of the returned quantity, paisa-rounded.
+  taxableValue Decimal @map("taxable_value") @db.Decimal(18, 4)
+  taxRate      Decimal @map("tax_rate") @db.Decimal(5, 2)
+  hsnCode      String  @map("hsn_code") @db.VarChar(16)
+  description  String? @db.VarChar(300)
+
+  returnRequest ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+  product       Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([returnRequestId, lineNo])
+  @@unique([returnRequestId, productId])
+  @@index([tenantId, returnRequestId])
+  @@map("return_request_line")
+}
+
+/// Append-only stock movement log.
+///
+/// `warehouse_stock.quantity` remains the authoritative balance; this table
+/// records how that balance changed. It starts with the return-receipt slice:
+/// stock seeded before this point has no opening entry, so the sum of entries is
+/// deliberately NOT asserted to equal the current balance for pre-existing rows.
+/// New movements always write both, under the same row lock and transaction.
+model StockLedgerEntry {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String  @map("tenant_id") @db.Uuid
+  productId   String  @map("product_id") @db.Uuid
+  warehouseId String  @map("warehouse_id") @db.VarChar(100)
+  batchId     String? @map("batch_id") @db.VarChar(64)
+
+  /// `RECEIPT`, `RETURN`, `SALE`, `ADJUSTMENT`, … — the same vocabulary as the
+  /// in-memory `StockLedger` domain.
+  movementType String  @map("movement_type") @db.VarChar(16)
+  /// Unsigned; the sign is implied by `movementType`, as in the domain ledger.
+  quantity     Decimal @db.Decimal(18, 4)
+  balanceAfter Decimal @map("balance_after") @db.Decimal(18, 4)
+
+  referenceType String? @map("reference_type") @db.VarChar(32)
+  referenceId   String? @map("reference_id") @db.Uuid
+  reason        String? @db.VarChar(64)
+  actorId       String? @map("actor_id") @db.Uuid
+
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, productId, occurredAt])
+  @@index([tenantId, referenceType, referenceId])
+  @@map("stock_ledger_entry")
+}
+
+/// A GST credit note issued for a received return.
+///
+/// One per return request (the unique `return_request_id`), so a retried credit
+/// cannot issue a second document — and the gapless number series is consumed
+/// only inside the transaction that creates the row.
+model CreditNote {
+  id              String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String  @map("tenant_id") @db.Uuid
+  organisationId  String  @map("organisation_id") @db.Uuid
+  invoiceId       String? @map("invoice_id") @db.Uuid
+  returnRequestId String  @unique @map("return_request_id") @db.Uuid
+
+  /// Gapless, e.g. `CN/2026-27/000001`. Unique per tenant, never reused.
+  creditNoteNumber  String   @map("credit_note_number") @db.VarChar(64)
+  noteDate          DateTime @map("note_date") @db.Timestamptz(6)
+  fiscalYear        String   @map("fiscal_year") @db.VarChar(9)
+  gstType           String   @map("gst_type") @db.VarChar(10)
+  supplierStateCode String   @map("supplier_state_code") @db.VarChar(2)
+  customerStateCode String   @map("customer_state_code") @db.VarChar(2)
+
+  taxableAmount Decimal @default(0) @map("taxable_amount") @db.Decimal(18, 4)
+  cgst          Decimal @default(0) @db.Decimal(18, 4)
+  sgst          Decimal @default(0) @db.Decimal(18, 4)
+  igst          Decimal @default(0) @db.Decimal(18, 4)
+  totalTax      Decimal @default(0) @map("total_tax") @db.Decimal(18, 4)
+  roundOff      Decimal @default(0) @map("round_off") @db.Decimal(18, 4)
+  total         Decimal @default(0) @db.Decimal(18, 4)
+  currency      String  @default("INR") @db.VarChar(3)
+  status        String  @default("ISSUED") @db.VarChar(16)
+
+  reason String? @db.VarChar(64)
+
+  lines CreditNoteLine[]
+
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  organisation  Organisation  @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  invoice       Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  returnRequest ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([tenantId, creditNoteNumber])
+  @@index([tenantId, status])
+  @@index([tenantId, organisationId])
+  @@index([tenantId, invoiceId])
+  @@map("credit_note")
+}
+
+/// One line of a credit note, with the tax the builder computed.
+model CreditNoteLine {
+  id           String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String @map("tenant_id") @db.Uuid
+  creditNoteId String @map("credit_note_id") @db.Uuid
+  productId    String @map("product_id") @db.Uuid
+  lineNo       Int    @map("line_no")
+
+  hsnCode      String  @map("hsn_code") @db.VarChar(16)
+  taxRate      Decimal @map("tax_rate") @db.Decimal(5, 2)
+  quantity     Decimal @db.Decimal(18, 4)
+  taxableValue Decimal @map("taxable_value") @db.Decimal(18, 4)
+  cgst         Decimal @default(0) @db.Decimal(18, 4)
+  sgst         Decimal @default(0) @db.Decimal(18, 4)
+  igst         Decimal @default(0) @db.Decimal(18, 4)
+  lineTotal    Decimal @map("line_total") @db.Decimal(18, 4)
+  description  String? @db.VarChar(300)
+
+  creditNote CreditNote @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
+  product    Product    @relation(fields: [productId], references: [id], onDelete: Restrict)
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([creditNoteId, lineNo])
+  @@index([tenantId, creditNoteId])
+  @@map("credit_note_line")
+}
+
+/// Per-tenant, per-fiscal-year credit-note counter, mirroring `invoice_sequence`.
+model CreditNoteSequence {
+  id         String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String @map("tenant_id") @db.Uuid
+  fiscalYear String @map("fiscal_year") @db.VarChar(9)
+  lastNumber Int    @default(0) @map("last_number")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, fiscalYear])
+  @@map("credit_note_sequence")
 }
 
 /// A consignment against an order (Phase 3 scope, surfaced early as a read-only
@@ -1401,9 +1583,9 @@ model Shipment {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  organisation   Organisation   @relation(fields: [organisationId], references: [id], onDelete: Cascade)
-  order          CustomerOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  organisation Organisation   @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  order        CustomerOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, shipmentNo])
   @@index([tenantId, status])
@@ -1431,8 +1613,8 @@ model SupportTicket {
   priority String @default("NORMAL") @db.VarChar(16)
   status   String @default("OPEN") @db.VarChar(24)
 
-  assigneeId String? @map("assignee_id") @db.Uuid
-  raisedBy   String? @map("raised_by") @db.Uuid
+  assigneeId  String? @map("assignee_id") @db.Uuid
+  raisedBy    String? @map("raised_by") @db.Uuid
   description String? @db.Text
 
   resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(6)
@@ -1442,9 +1624,9 @@ model SupportTicket {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   messages     SupportMessage[]
-  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  organisation Organisation   @relation(fields: [organisationId], references: [id], onDelete: Cascade)
-  order        CustomerOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  tenant       Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  organisation Organisation     @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  order        CustomerOrder?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, ticketNo])
   @@index([tenantId, status])
