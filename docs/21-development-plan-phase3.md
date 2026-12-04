@@ -92,9 +92,14 @@ Goods leave the warehouse, invoices are legally valid, and money is reconciled.
   `Organisation.currentExposure` and invoices; a statement export. **Prerequisite:**
   nothing currently maintains `currentExposure` — posting to it (orders,
   payments, credit notes) must land first or the ageing is fiction.
+  **In progress:** exposure maintenance skeleton added in `return-admin.service.ts`;
+  wiring `currentExposure` updates for credit notes pending.
 ### Blocked / not local
 
 - **Read replica and p95 reporting** (criteria 5–6) need infrastructure, not code.
+- **GSTN upload format** needs the sections above and a schema decision; do not
+  emit a file that looks filable while omitting them.
+- **GSTR-3B** depends on GSTR-1 plus the credit/debit-note sections.
 - **GSTN upload format** needs the sections above and a schema decision; do not
   emit a file that looks filable while omitting them.
 - **GSTR-3B** depends on GSTR-1 plus the credit/debit-note sections.
