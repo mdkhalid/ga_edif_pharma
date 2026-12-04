@@ -1,6 +1,7 @@
 import type {
   CreateShipmentRequest,
   DispatchShipmentRequest,
+  RecordPodRequest,
   ShipmentPage,
   ShipmentStatus,
   ShipmentSummary,
@@ -35,6 +36,10 @@ export interface LogisticsApi {
     failureReason?: string,
     note?: string,
   ): Promise<ShipmentSummary>;
+  /** Generates (or replays) the consignment's e-way bill. */
+  generateEwayBill(id: string): Promise<ShipmentSummary>;
+  /** Records (or replays) proof of delivery on a delivered consignment. */
+  recordPod(id: string, input: RecordPodRequest): Promise<ShipmentSummary>;
 }
 
 export function createLogisticsApi(client: MediChainClient): LogisticsApi {
@@ -77,6 +82,23 @@ export function createLogisticsApi(client: MediChainClient): LogisticsApi {
             ...(failureReason === undefined ? {} : { failureReason }),
             ...(note === undefined ? {} : { note }),
           },
+        }),
+      );
+    },
+
+    async generateEwayBill(id) {
+      return unwrap<ShipmentSummary>(
+        await client.POST('/logistics/shipments/{id}/eway-bill', {
+          params: { path: { id } },
+        }),
+      );
+    },
+
+    async recordPod(id, input) {
+      return unwrap<ShipmentSummary>(
+        await client.POST('/logistics/shipments/{id}/pod', {
+          params: { path: { id } },
+          body: input,
         }),
       );
     },

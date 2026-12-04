@@ -32,6 +32,12 @@ const SUMMARY: ShipmentSummary = {
   expectedDeliveryAt: null,
   dispatchedAt: null,
   deliveredAt: null,
+  ewbNumber: null,
+  ewbGeneratedAt: null,
+  ewbValidUntil: null,
+  podReceivedBy: null,
+  podSignedAt: null,
+  podNotes: null,
   notes: null,
   lines: [],
   createdAt: '2026-12-02T09:00:00.000Z',
@@ -44,7 +50,16 @@ function makeService(options: {
     status: string;
     orderItems?: readonly { productId: string; quantity: { toString(): string } }[];
   } | null;
-  locked?: { status: string; order_id?: string | null } | null;
+  locked?: {
+    status: string;
+    order_id?: string | null;
+    dispatched_at?: Date | null;
+    ewb_number?: string | null;
+    ewb_generated_at?: Date | null;
+    ewb_valid_until?: Date | null;
+    pod_received_by?: string | null;
+    pod_signed_at?: Date | null;
+  } | null;
   shipmentLines?: readonly { productId: string; quantity: unknown }[];
   priorShipments?: readonly unknown[];
   stock?: { id: string } | null;
@@ -68,7 +83,7 @@ function makeService(options: {
     id: SHIPMENT,
     shipmentNo: 'SHP-ABCD1234',
   }));
-  const update = jest.fn(async () => ({}));
+  const update = jest.fn(async (_args: Record<string, unknown>) => ({}));
   const findOrder = jest.fn(async () => order);
   const shipmentFindMany = jest.fn(async () => priorShipments);
   const shipmentLineFindMany = jest.fn(async () => shipmentLines);
@@ -85,7 +100,19 @@ function makeService(options: {
     stockLedgerEntry: { create: ledgerCreate },
   };
   const transaction = jest.fn(async (fn: (client: unknown) => Promise<unknown>) => fn(tx));
-  const resolvedLocked = locked === null ? null : { order_id: ORDER, ...locked };
+  const resolvedLocked =
+    locked === null
+      ? null
+      : {
+          order_id: ORDER,
+          dispatched_at: null,
+          ewb_number: null,
+          ewb_generated_at: null,
+          ewb_valid_until: null,
+          pod_received_by: null,
+          pod_signed_at: null,
+          ...locked,
+        };
   const lockById = jest.fn(async (_tx: unknown, table: string) =>
     table === 'warehouse_stock' ? stockLocked : resolvedLocked,
   );
@@ -439,5 +466,154 @@ describe('ShipmentAdminService — status', () => {
         metadata: { failureReason: 'buyer refused' },
       }),
     );
+  });
+});
+
+describe('ShipmentAdminService — e-way bill', () => {
+  const DISPATCHED_AT = new Date('2026-12-03T09:00:00.000Z');
+
+  it('returns not-found for a shipment outside the tenant', async () => {
+    const { service } = makeService({ locked: null });
+
+    await expect(service.generateEwayBill(TENANT, SHIPMENT, ACTOR)).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
+  it.each(['CREATED', 'DELIVERED', 'CANCELLED', 'DELIVERY_FAILED'])(
+    'refuses a %s consignment',
+    async (status) => {
+      const { service, update, recordInTransaction } = makeService({
+        locked: { status, dispatched_at: DISPATCHED_AT },
+      });
+
+      await expect(service.generateEwayBill(TENANT, SHIPMENT, ACTOR)).rejects.toBeInstanceOf(
+        BusinessRuleViolationError,
+      );
+      expect(update).not.toHaveBeenCalled();
+      expect(recordInTransaction).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses a dispatched consignment with no dispatch time', async () => {
+    const { service, update } = makeService({ locked: { status: 'DISPATCHED' } });
+
+    await expect(service.generateEwayBill(TENANT, SHIPMENT, ACTOR)).rejects.toBeInstanceOf(
+      ConflictError,
+    );
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('generates a 12-digit document with a one-day window and audits it', async () => {
+    const { service, update, recordInTransaction, getById } = makeService({
+      locked: { status: 'DISPATCHED', dispatched_at: DISPATCHED_AT },
+    });
+
+    const result = await service.generateEwayBill(TENANT, SHIPMENT, ACTOR);
+
+    const data = (update.mock.calls[0]?.[0] as { data: Record<string, unknown> }).data;
+    expect(data.ewbNumber).toMatch(/^[1-9]\d{11}$/);
+    expect(data.ewbGeneratedAt).toBeInstanceOf(Date);
+    expect(data.ewbValidUntil).toEqual(new Date('2026-12-04T09:00:00.000Z'));
+    expect(recordInTransaction).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: 'shipment.eway_bill_generated',
+        entityId: SHIPMENT,
+        metadata: {
+          ewbNumber: data.ewbNumber,
+          ewbValidUntil: '2026-12-04T09:00:00.000Z',
+        },
+      }),
+    );
+    expect(getById).toHaveBeenCalledWith(TENANT, SHIPMENT);
+    expect(result).toBe(SUMMARY);
+  });
+
+  it('replays the first document rather than minting a second', async () => {
+    const { service, update, recordInTransaction } = makeService({
+      locked: {
+        status: 'IN_TRANSIT',
+        dispatched_at: DISPATCHED_AT,
+        ewb_number: '123456789012',
+        ewb_generated_at: DISPATCHED_AT,
+        ewb_valid_until: new Date('2026-12-04T09:00:00.000Z'),
+      },
+    });
+
+    await expect(service.generateEwayBill(TENANT, SHIPMENT, ACTOR)).resolves.toBe(SUMMARY);
+    expect(update).not.toHaveBeenCalled();
+    expect(recordInTransaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('ShipmentAdminService — proof of delivery', () => {
+  it('returns not-found for a shipment outside the tenant', async () => {
+    const { service } = makeService({ locked: null });
+
+    await expect(
+      service.recordPod(TENANT, SHIPMENT, { receivedBy: 'R. Sharma' }, ACTOR),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it.each(['CREATED', 'DISPATCHED', 'IN_TRANSIT', 'DELIVERY_FAILED'])(
+    'refuses a %s consignment',
+    async (status) => {
+      const { service, update, recordInTransaction } = makeService({ locked: { status } });
+
+      await expect(
+        service.recordPod(TENANT, SHIPMENT, { receivedBy: 'R. Sharma' }, ACTOR),
+      ).rejects.toBeInstanceOf(BusinessRuleViolationError);
+      expect(update).not.toHaveBeenCalled();
+      expect(recordInTransaction).not.toHaveBeenCalled();
+    },
+  );
+
+  it('records the receiver, signature time and notes, and audits the capture', async () => {
+    const { service, update, recordInTransaction, getById } = makeService({
+      locked: { status: 'DELIVERED' },
+    });
+
+    const result = await service.recordPod(
+      TENANT,
+      SHIPMENT,
+      { receivedBy: '  R. Sharma  ', notes: '  Seal intact.  ' },
+      ACTOR,
+    );
+
+    expect(update).toHaveBeenCalledWith({
+      where: { id: SHIPMENT },
+      data: {
+        podReceivedBy: 'R. Sharma',
+        podSignedAt: expect.any(Date),
+        podNotes: 'Seal intact.',
+      },
+    });
+    expect(recordInTransaction).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: 'shipment.pod_recorded',
+        entityId: SHIPMENT,
+        metadata: { receivedBy: 'R. Sharma', notes: 'Seal intact.' },
+      }),
+    );
+    expect(getById).toHaveBeenCalledWith(TENANT, SHIPMENT);
+    expect(result).toBe(SUMMARY);
+  });
+
+  it('replays the signed POD rather than overwriting it', async () => {
+    const { service, update, recordInTransaction } = makeService({
+      locked: {
+        status: 'DELIVERED',
+        pod_received_by: 'R. Sharma',
+        pod_signed_at: new Date('2026-12-04T12:00:00.000Z'),
+      },
+    });
+
+    await expect(
+      service.recordPod(TENANT, SHIPMENT, { receivedBy: 'Someone Else' }, ACTOR),
+    ).resolves.toBe(SUMMARY);
+    expect(update).not.toHaveBeenCalled();
+    expect(recordInTransaction).not.toHaveBeenCalled();
   });
 });

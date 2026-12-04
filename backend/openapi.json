@@ -4062,6 +4062,76 @@
         ]
       }
     },
+    "/logistics/shipments/{id}/eway-bill": {
+      "post": {
+        "description": "One document per shipment: a repeat call returns the first number instead of minting another. The window is one day from dispatch.",
+        "operationId": "shipmentsGenerateEwayBill",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Generate the consignment's e-way bill number and validity window",
+        "tags": [
+          "logistics"
+        ]
+      }
+    },
+    "/logistics/shipments/{id}/pod": {
+      "post": {
+        "description": "Requires DELIVERED. The capture is idempotent: a repeat call returns the signed document rather than overwriting it.",
+        "operationId": "shipmentsRecordPod",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordPodDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record proof of delivery on a delivered consignment",
+        "tags": [
+          "logistics"
+        ]
+      }
+    },
     "/support/tickets": {
       "get": {
         "operationId": "supportTicketsList",
@@ -5706,6 +5776,23 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "RecordPodDto": {
+        "type": "object",
+        "properties": {
+          "receivedBy": {
+            "type": "string",
+            "example": "R. Sharma",
+            "maxLength": 200
+          },
+          "notes": {
+            "type": "string",
+            "example": "Two cartons, seal intact."
+          }
+        },
+        "required": [
+          "receivedBy"
         ]
       },
       "CreateSupportTicketDto": {

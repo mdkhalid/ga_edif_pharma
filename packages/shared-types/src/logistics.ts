@@ -34,6 +34,20 @@ export interface ShipmentSummary {
   readonly dispatchedAt: string | null;
   /** ISO 8601. */
   readonly deliveredAt: string | null;
+
+  /** The 12-digit e-way bill number; generated for a dispatched consignment. */
+  readonly ewbNumber: string | null;
+  /** ISO 8601 — when the e-way bill document was generated. */
+  readonly ewbGeneratedAt: string | null;
+  /** ISO 8601 — the end of the e-way bill's validity window. */
+  readonly ewbValidUntil: string | null;
+
+  /** Proof of delivery: who received the consignment. */
+  readonly podReceivedBy: string | null;
+  /** ISO 8601 — when the POD was signed. */
+  readonly podSignedAt: string | null;
+  readonly podNotes: string | null;
+
   readonly notes: string | null;
   readonly lines: readonly ShipmentLineSummary[];
   /** ISO 8601. */
@@ -73,4 +87,11 @@ export interface ChangeShipmentStatusRequest {
   /** Required when moving to DELIVERY_FAILED. */
   readonly failureReason?: string;
   readonly note?: string;
+}
+
+/** Records proof of delivery on a DELIVERED consignment. */
+export interface RecordPodRequest {
+  /** Who signed for the goods (required). */
+  readonly receivedBy: string;
+  readonly notes?: string;
 }

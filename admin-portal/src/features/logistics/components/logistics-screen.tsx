@@ -166,6 +166,42 @@ export function LogisticsScreen() {
     onSettled: () => setBusy(null),
   });
 
+  const ewayBill = useMutation({
+    mutationFn: (id: string) =>
+      callAuthed((client) => createLogisticsApi(client).generateEwayBill(id)),
+    onMutate: (id) => {
+      setBusy(id);
+      setActionError(null);
+      setNotice(null);
+    },
+    onSuccess: (result) => {
+      refresh();
+      setNotice(
+        `E-way bill ${result.ewbNumber ?? ''} generated; valid until ${formatDate(result.ewbValidUntil)}.`,
+      );
+    },
+    onError: (error) => setActionError(errorMessage(error)),
+    onSettled: () => setBusy(null),
+  });
+
+  const pod = useMutation({
+    mutationFn: (input: { id: string; receivedBy: string }) =>
+      callAuthed((client) =>
+        createLogisticsApi(client).recordPod(input.id, { receivedBy: input.receivedBy }),
+      ),
+    onMutate: (input) => {
+      setBusy(input.id);
+      setActionError(null);
+      setNotice(null);
+    },
+    onSuccess: () => {
+      refresh();
+      setNotice('Proof of delivery recorded.');
+    },
+    onError: (error) => setActionError(errorMessage(error)),
+    onSettled: () => setBusy(null),
+  });
+
   if (shipments.isPending) {
     return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
   }
@@ -194,7 +230,8 @@ export function LogisticsScreen() {
         <h1 className="text-2xl font-semibold text-slate-900">Logistics</h1>
         <p className="mt-1 text-sm text-slate-500">
           {pageData.meta.total} shipment{pageData.meta.total === 1 ? '' : 's'} in this tenant.
-          Dispatch and delivery changes are audited. Order status and stock are not changed here.
+          Dispatch, delivery, e-way bills and POD are audited; dispatch also
+          moves stock and the order status on the server.
         </p>
       </div>
 
@@ -432,6 +469,14 @@ export function LogisticsScreen() {
                       {item.trackingNumber !== null ? (
                         <span className="block font-mono text-xs">{item.trackingNumber}</span>
                       ) : null}
+                      {item.ewbNumber !== null ? (
+                        <span className="block font-mono text-xs text-blue-700">
+                          EWB {item.ewbNumber}
+                          <span className="block text-slate-400">
+                            valid to {formatDate(item.ewbValidUntil)}
+                          </span>
+                        </span>
+                      ) : null}
                     </td>
                     <td className="p-3 font-mono text-xs text-slate-500">
                       {item.organisationId.slice(0, 8)}
@@ -448,6 +493,14 @@ export function LogisticsScreen() {
                       {item.dispatchedAt !== null ? (
                         <span className="block text-xs">
                           dispatched {formatDate(item.dispatchedAt)}
+                        </span>
+                      ) : null}
+                      {item.podReceivedBy !== null ? (
+                        <span className="block text-xs text-green-700">
+                          POD {item.podReceivedBy}
+                          <span className="block text-slate-400">
+                            signed {formatDate(item.podSignedAt)}
+                          </span>
                         </span>
                       ) : null}
                     </td>
@@ -476,6 +529,10 @@ export function LogisticsScreen() {
                           onMove={(nextStatus, failureReason) =>
                             move.mutate({ id: item.id, status: nextStatus, failureReason })
                           }
+                          onEwayBill={
+                            item.ewbNumber === null ? () => ewayBill.mutate(item.id) : undefined
+                          }
+                          onPod={(receivedBy) => pod.mutate({ id: item.id, receivedBy })}
                         />
                       ) : (
                         <span className="text-slate-400">—</span>
@@ -522,17 +579,66 @@ function ShipmentWorkflow({
   onDispatch,
   onMove,
   onInvoice,
+  onEwayBill,
+  onPod,
 }: {
   shipment: ShipmentSummary;
   busy: boolean;
   onDispatch: (warehouseId: string) => void;
   onMove: (status: ShipmentStatus, failureReason?: string) => void;
   onInvoice?: () => void;
+  onEwayBill?: () => void;
+  onPod: (receivedBy: string) => void;
 }) {
   const next = SHIPMENT_TRANSITIONS[shipment.status];
   const [nextStatus, setNextStatus] = useState<ShipmentStatus | ''>(next[0] ?? '');
   const [failureReason, setFailureReason] = useState('');
   const [warehouseId, setWarehouseId] = useState('WH-1');
+  const [podReceiver, setPodReceiver] = useState('');
+
+  // An e-way bill belongs to goods in transport, not to a consignment still
+  // in the warehouse or already signed for. The server enforces the same rule;
+  // this only decides which buttons are worth showing.
+  const inTransit =
+    shipment.status === 'DISPATCHED' ||
+    shipment.status === 'IN_TRANSIT' ||
+    shipment.status === 'OUT_FOR_DELIVERY';
+  const ewayBillButton =
+    inTransit && shipment.ewbNumber === null && onEwayBill !== undefined ? (
+      <Button
+        size="sm"
+        variant="secondary"
+        type="button"
+        disabled={busy}
+        onClick={onEwayBill}
+      >
+        E-way bill
+      </Button>
+    ) : null;
+
+  // POD is captured once, on the delivered transition's consignment.
+  const podForm =
+    shipment.status === 'DELIVERED' && shipment.podSignedAt === null ? (
+      <div className="flex items-center gap-1">
+        <input
+          aria-label={`POD receiver for ${shipment.shipmentNo}`}
+          value={podReceiver}
+          onChange={(event) => setPodReceiver(event.target.value)}
+          maxLength={200}
+          placeholder="signed by"
+          className="h-8 w-32 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-xs"
+        />
+        <Button
+          size="sm"
+          variant="secondary"
+          type="button"
+          disabled={busy || podReceiver.trim() === ''}
+          onClick={() => onPod(podReceiver.trim())}
+        >
+          Record POD
+        </Button>
+      </div>
+    ) : null;
 
   // Once the goods have left, the consignment can be billed — that is what
   // makes a partial dispatch produce its own invoice.
@@ -590,8 +696,11 @@ function ShipmentWorkflow({
 
   if (next.length === 0) {
     return (
-      <div className="flex flex-wrap items-center gap-1">
-        {invoiceButton}
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center gap-1">
+          {invoiceButton}
+          {podForm}
+        </div>
         <span className="text-xs text-slate-400">No further changes.</span>
       </div>
     );
@@ -636,6 +745,7 @@ function ShipmentWorkflow({
       >
         Move
       </Button>
+      {ewayBillButton}
       {invoiceButton}
     </div>
   );

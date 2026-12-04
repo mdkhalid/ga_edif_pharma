@@ -18,14 +18,16 @@ import {
   ChangeShipmentStatusDto,
   CreateShipmentDto,
   DispatchShipmentDto,
+  RecordPodDto,
 } from './dto/shipment-write.dto';
 
 /**
  * Shipments, behind `logistics:read` for reads and `logistics:write` for writes.
  *
  * Dispatch and delivery propagate the order's status inside the same
- * transaction (see `OrderFulfilmentService`). Stock movement is still not
- * performed here: a shipment carries no line quantities.
+ * transaction (see `OrderFulfilmentService`), and dispatch moves stock through
+ * the shipment's lines. The e-way bill and proof-of-delivery routes record one
+ * document each per consignment; both are idempotent.
  */
 @ApiTags('logistics')
 @ApiBearerAuth()
@@ -90,5 +92,40 @@ export class ShipmentsController {
         principal.userId,
       ),
     };
+  }
+
+  @Post(':id/eway-bill')
+  @RequireCapability(Capability.LOGISTICS_WRITE)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Generate the consignment's e-way bill number and validity window",
+    description:
+      'One document per shipment: a repeat call returns the first number ' +
+      'instead of minting another. The window is one day from dispatch.',
+  })
+  async generateEwayBill(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Param('id', uuidParam('id')) id: string,
+  ): Promise<{ data: ShipmentSummary }> {
+    return { data: await this.admin.generateEwayBill(tenantId, id, principal.userId) };
+  }
+
+  @Post(':id/pod')
+  @RequireCapability(Capability.LOGISTICS_WRITE)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Record proof of delivery on a delivered consignment',
+    description:
+      'Requires DELIVERED. The capture is idempotent: a repeat call returns ' +
+      'the signed document rather than overwriting it.',
+  })
+  async recordPod(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Param('id', uuidParam('id')) id: string,
+    @Body() dto: RecordPodDto,
+  ): Promise<{ data: ShipmentSummary }> {
+    return { data: await this.admin.recordPod(tenantId, id, dto, principal.userId) };
   }
 }

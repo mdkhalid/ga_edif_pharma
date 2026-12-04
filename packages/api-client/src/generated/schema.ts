@@ -1657,6 +1657,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/logistics/shipments/{id}/eway-bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate the consignment's e-way bill number and validity window
+         * @description One document per shipment: a repeat call returns the first number instead of minting another. The window is one day from dispatch.
+         */
+        post: operations["shipmentsGenerateEwayBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/logistics/shipments/{id}/pod": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record proof of delivery on a delivered consignment
+         * @description Requires DELIVERED. The capture is idempotent: a repeat call returns the signed document rather than overwriting it.
+         */
+        post: operations["shipmentsRecordPod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/support/tickets": {
         parameters: {
             query?: never;
@@ -2284,6 +2324,12 @@ export interface components {
             /** @example Buyer refused the delivery */
             failureReason?: string;
             note?: string;
+        };
+        RecordPodDto: {
+            /** @example R. Sharma */
+            receivedBy: string;
+            /** @example Two cartons, seal intact. */
+            notes?: string;
         };
         CreateSupportTicketDto: {
             /** @example Short delivery on order #1234 */
@@ -4796,6 +4842,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ChangeShipmentStatusDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    shipmentsGenerateEwayBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    shipmentsRecordPod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordPodDto"];
             };
         };
         responses: {

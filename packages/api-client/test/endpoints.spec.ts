@@ -699,6 +699,35 @@ describe('logistics writes', () => {
       failureReason: 'refused',
     });
   });
+
+  it('POSTs an e-way bill generation with no body and unwraps the shipment', async () => {
+    const harness = createHarness(() =>
+      jsonResponse({ data: { id: 's-1', ewbNumber: '123456789012' } }),
+    );
+    const result = await createLogisticsApi(harness.client).generateEwayBill('s-1');
+
+    expect(result).toEqual({ id: 's-1', ewbNumber: '123456789012' });
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/logistics/shipments/s-1/eway-bill');
+    expect(harness.requests[0]?.body ?? '').toBe('');
+  });
+
+  it('POSTs POD capture with the receiver and notes', async () => {
+    const harness = createHarness(() =>
+      jsonResponse({ data: { id: 's-1', podReceivedBy: 'R. Sharma' } }),
+    );
+    await createLogisticsApi(harness.client).recordPod('s-1', {
+      receivedBy: 'R. Sharma',
+      notes: 'Seal intact',
+    });
+
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/logistics/shipments/s-1/pod');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({
+      receivedBy: 'R. Sharma',
+      notes: 'Seal intact',
+    });
+  });
 });
 
 describe('support conversation', () => {

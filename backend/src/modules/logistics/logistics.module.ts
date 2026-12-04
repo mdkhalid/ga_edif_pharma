@@ -8,9 +8,9 @@ import { ShipmentQueryService } from './application/shipment-query.service';
 /**
  * Logistics module (B2).
  *
- * The viewer is joined by shipment-lifecycle writes, which propagate the
- * order's status through `OrdersModule` in the same transaction. Stock movement
- * remains a separate slice: a shipment carries no line quantities.
+ * Shipment lifecycle writes, which propagate the order's status through
+ * `OrdersModule` in the same transaction. Dispatch moves stock from the
+ * shipment's lines; e-way bill and POD capture the consignment's paperwork.
  */
 @Module({
   imports: [OrdersModule],

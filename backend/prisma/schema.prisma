@@ -1585,6 +1585,26 @@ model Shipment {
   /// decremented against this warehouse in the dispatch transaction.
   warehouseId String? @map("warehouse_id") @db.VarChar(100)
 
+  /// E-way bill (Phase 3): the 12-digit EWB number and its validity window.
+  ///
+  /// Generated for a dispatched consignment; one document per shipment, because
+  /// a re-issue replays the first rather than minting a second number. The
+  /// real NIC portal computes validity from distance (a day per 200 km); this
+  /// system has no distance data, so the window is one day from dispatch —
+  /// the honest floor, recorded rather than faked.
+  ewbNumber      String?   @map("ewb_number") @db.VarChar(15)
+  ewbGeneratedAt DateTime? @map("ewb_generated_at") @db.Timestamptz(6)
+  ewbValidUntil  DateTime? @map("ewb_valid_until") @db.Timestamptz(6)
+
+  /// Proof of delivery (Phase 3): captured against the delivered transition.
+  ///
+  /// The receiver's name and the signature timestamp are the document; notes
+  /// carry what the driver wrote down. One POD per shipment — the capture is
+  /// idempotent like the e-way bill.
+  podReceivedBy String?   @map("pod_received_by") @db.VarChar(200)
+  podSignedAt   DateTime? @map("pod_signed_at") @db.Timestamptz(6)
+  podNotes      String?   @map("pod_notes") @db.Text
+
   failureReason      String?   @map("failure_reason") @db.VarChar(500)
   expectedDeliveryAt DateTime? @map("expected_delivery_at") @db.Timestamptz(6)
   dispatchedAt       DateTime? @map("dispatched_at") @db.Timestamptz(6)

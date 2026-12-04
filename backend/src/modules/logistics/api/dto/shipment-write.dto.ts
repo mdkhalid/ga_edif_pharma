@@ -118,3 +118,16 @@ export class ChangeShipmentStatusDto {
   @MaxLength(500)
   note?: string;
 }
+
+export class RecordPodDto {
+  @ApiProperty({ type: String, example: 'R. Sharma', maxLength: 200 })
+  @IsString()
+  @MaxLength(200)
+  receivedBy!: string;
+
+  @ApiPropertyOptional({ type: String, example: 'Two cartons, seal intact.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  notes?: string;
+}

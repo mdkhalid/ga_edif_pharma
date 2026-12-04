@@ -27,6 +27,12 @@ const SHIPMENT_SUMMARY_SELECT = {
   expectedDeliveryAt: true,
   dispatchedAt: true,
   deliveredAt: true,
+  ewbNumber: true,
+  ewbGeneratedAt: true,
+  ewbValidUntil: true,
+  podReceivedBy: true,
+  podSignedAt: true,
+  podNotes: true,
   notes: true,
   createdAt: true,
   lines: {
@@ -55,6 +61,12 @@ interface ShipmentRow {
   readonly expectedDeliveryAt: Date | null;
   readonly dispatchedAt: Date | null;
   readonly deliveredAt: Date | null;
+  readonly ewbNumber: string | null;
+  readonly ewbGeneratedAt: Date | null;
+  readonly ewbValidUntil: Date | null;
+  readonly podReceivedBy: string | null;
+  readonly podSignedAt: Date | null;
+  readonly podNotes: string | null;
   readonly notes: string | null;
   readonly createdAt: Date;
   readonly lines: readonly ShipmentLineRow[];
@@ -139,6 +151,12 @@ function toSummary(row: ShipmentRow): ShipmentSummary {
       row.expectedDeliveryAt === null ? null : row.expectedDeliveryAt.toISOString(),
     dispatchedAt: row.dispatchedAt === null ? null : row.dispatchedAt.toISOString(),
     deliveredAt: row.deliveredAt === null ? null : row.deliveredAt.toISOString(),
+    ewbNumber: row.ewbNumber,
+    ewbGeneratedAt: row.ewbGeneratedAt === null ? null : row.ewbGeneratedAt.toISOString(),
+    ewbValidUntil: row.ewbValidUntil === null ? null : row.ewbValidUntil.toISOString(),
+    podReceivedBy: row.podReceivedBy,
+    podSignedAt: row.podSignedAt === null ? null : row.podSignedAt.toISOString(),
+    podNotes: row.podNotes,
     notes: row.notes,
     lines: row.lines.map(toLine),
     createdAt: row.createdAt.toISOString(),

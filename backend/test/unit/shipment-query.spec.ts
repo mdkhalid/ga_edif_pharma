@@ -19,6 +19,12 @@ function shipmentRow(overrides: Record<string, unknown> = {}) {
     expectedDeliveryAt: new Date('2026-12-05T10:00:00.000Z'),
     dispatchedAt: new Date('2026-12-02T10:00:00.000Z'),
     deliveredAt: null,
+    ewbNumber: null,
+    ewbGeneratedAt: null,
+    ewbValidUntil: null,
+    podReceivedBy: null,
+    podSignedAt: null,
+    podNotes: null,
     notes: null,
     lines: [
       {
@@ -117,6 +123,29 @@ describe('ShipmentQueryService', () => {
         quantity: '2',
       },
     ]);
+  });
+
+  it('maps the e-way bill and POD dates to ISO strings', async () => {
+    const { service } = makeService([
+      shipmentRow({
+        ewbNumber: '123456789012',
+        ewbGeneratedAt: new Date('2026-12-02T10:05:00.000Z'),
+        ewbValidUntil: new Date('2026-12-03T10:00:00.000Z'),
+        podReceivedBy: 'R. Sharma',
+        podSignedAt: new Date('2026-12-04T12:10:00.000Z'),
+        podNotes: 'Seal intact',
+      }),
+    ]);
+
+    const first = (await service.list(TENANT, {})).data[0];
+    expect(first).toMatchObject({
+      ewbNumber: '123456789012',
+      ewbGeneratedAt: '2026-12-02T10:05:00.000Z',
+      ewbValidUntil: '2026-12-03T10:00:00.000Z',
+      podReceivedBy: 'R. Sharma',
+      podSignedAt: '2026-12-04T12:10:00.000Z',
+      podNotes: 'Seal intact',
+    });
   });
 
   it('never exposes a write method', () => {

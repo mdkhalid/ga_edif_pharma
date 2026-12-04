@@ -19,9 +19,11 @@ import {
 import { TransactionClient, UnitOfWork } from '../../../database/unit-of-work';
 import { AuditService } from '../../audit';
 import { OrderFulfilmentService } from '../../orders';
+import { canGenerateEwayBill, ewayBillValidUntil, generateEwayBillNumber } from '../domain/eway-bill';
 import type {
   CreateShipmentDto,
   DispatchShipmentDto,
+  RecordPodDto,
 } from '../api/dto/shipment-write.dto';
 import { ShipmentQueryService } from './shipment-query.service';
 
@@ -301,6 +303,157 @@ export class ShipmentAdminService {
   ): Promise<void> {
     if (orderId === null) return;
     await this.fulfilment.propagateFromShipments(tx, tenantId, orderId, actorId, reason);
+  }
+
+  /**
+   * Generates the consignment's e-way bill (Phase 3, criterion 1).
+   *
+   * ## Why idempotent
+   *
+   * An EWB number is a legal identity for the movement of goods: two numbers
+   * for one consignment is exactly the paperwork divergence this phase exists
+   * to prevent. So a second call does not mint a second number — it returns the
+   * first document, the way an invoice re-issue does.
+   *
+   * ## Why the validity window is one flat day
+   *
+   * The NIC portal computes validity from the goods' distance (one day per
+   * 200 km). Nothing on a shipment measures distance, so the rule's floor —
+   * one day — is what is recorded, in `domain/eway-bill.ts`, rather than a
+   * window invented from nothing.
+   */
+  async generateEwayBill(tenantId: string, shipmentId: string, actorId: string): Promise<ShipmentSummary> {
+    await this.uow.transaction(async (tx) => {
+      const locked = await this.uow.lockById<{
+        status: ShipmentStatus;
+        dispatched_at: Date | null;
+        ewb_number: string | null;
+        ewb_generated_at: Date | null;
+        ewb_valid_until: Date | null;
+      }>(
+        tx,
+        'shipment',
+        shipmentId,
+        tenantId,
+      );
+      if (locked === null) throw new NotFoundError('Shipment not found.');
+
+      // Replay: the document already exists, so the answer is it.
+      if (
+        locked.ewb_number !== null &&
+        locked.ewb_generated_at !== null &&
+        locked.ewb_valid_until !== null
+      ) {
+        return;
+      }
+
+      if (!canGenerateEwayBill(locked.status)) {
+        throw new BusinessRuleViolationError(
+          `An e-way bill cannot be generated for a shipment in ${locked.status}. ` +
+            'The consignment must have been dispatched.',
+        );
+      }
+      if (locked.dispatched_at === null) {
+        // Defensive: the status machine cannot reach DISPATCHED without a
+        // dispatch timestamp, but the validity window is computed from it, so
+        // a null here must fail loudly rather than write a bogus date.
+        throw new ConflictError('A dispatched shipment must carry its dispatch time.');
+      }
+
+      const now = new Date();
+      const ewbNumber = generateEwayBillNumber();
+      const validUntil = ewayBillValidUntil(locked.dispatched_at);
+      await tx.shipment.update({
+        where: { id: shipmentId },
+        data: {
+          ewbNumber,
+          ewbGeneratedAt: now,
+          ewbValidUntil: validUntil,
+        },
+      });
+
+      await this.audit.recordInTransaction(tx, {
+        tenantId,
+        actorId,
+        action: 'shipment.eway_bill_generated',
+        entity: 'Shipment',
+        entityId: shipmentId,
+        metadata: {
+          ewbNumber,
+          ewbValidUntil: validUntil.toISOString(),
+        },
+      });
+    });
+
+    return this.shipments.getById(tenantId, shipmentId);
+  }
+
+  /**
+   * Records proof of delivery on a consignment already DELIVERED.
+   *
+   * Idempotent like the e-way bill: the signed POD is evidence, and evidence is
+   * not overwritten by a retry. A second call returns the recorded document.
+   */
+  async recordPod(
+    tenantId: string,
+    shipmentId: string,
+    dto: RecordPodDto,
+    actorId: string,
+  ): Promise<ShipmentSummary> {
+    await this.uow.transaction(async (tx) => {
+      const locked = await this.uow.lockById<{
+        status: ShipmentStatus;
+        pod_received_by: string | null;
+        pod_signed_at: Date | null;
+      }>(
+        tx,
+        'shipment',
+        shipmentId,
+        tenantId,
+      );
+      if (locked === null) throw new NotFoundError('Shipment not found.');
+
+      // Replay: the POD is already signed, so the answer is it.
+      if (locked.pod_received_by !== null && locked.pod_signed_at !== null) {
+        return;
+      }
+
+      if (locked.status !== 'DELIVERED') {
+        throw new BusinessRuleViolationError(
+          `Proof of delivery cannot be recorded for a shipment in ${locked.status}. ` +
+            'The consignment must be delivered first.',
+        );
+      }
+
+      const receivedBy = dto.receivedBy.trim();
+      const now = new Date();
+      await tx.shipment.update({
+        where: { id: shipmentId },
+        data: {
+          podReceivedBy: receivedBy,
+          podSignedAt: now,
+          ...(dto.notes === undefined ? {} : { podNotes: dto.notes.trim() }),
+        },
+      });
+
+      await this.audit.recordInTransaction(tx, {
+        tenantId,
+        actorId,
+        action: 'shipment.pod_recorded',
+        entity: 'Shipment',
+        entityId: shipmentId,
+        metadata: {
+          receivedBy,
+          ...(dto.notes === undefined ? {} : { notes: dto.notes.trim() }),
+        },
+      });
+
+      // The transition itself was already audited by `changeStatus`; this row
+      // records the capture, so the audit trail reads dispatch → delivery →
+      // POD without a duplicate status hop.
+    });
+
+    return this.shipments.getById(tenantId, shipmentId);
   }
 }
 
