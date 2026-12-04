@@ -58,15 +58,14 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🟢 on every job this phase can affect, at code head `ba9e0af`
-> (run 115) and docs head `b6ae9af` (run 116): *Tests + coverage* ✅ (the new
-> migration applies from scratch and the new e-way bill/ePOD DB-backed suite
-> passes on the runner), *Build* ✅ (incl. the container scan), *Lint ·
-> Typecheck · Boundaries* ✅ and *Security scans* ✅. The aggregate *CI complete*
-> and *Mobile auth (live API)* are ❌ — the pre-existing A4 failure, which needs
-> an authenticated log artifact, not local code. Run 112 at `005068c` had the
-> same shape; the earlier claim that it was green was wrong about the aggregate
-> job. **Check the newest run; do not inherit any figure here.**
+> **CI:** 🟢 on every job this phase can affect, at docs head `f82da17`
+> (run 119, which includes code head `4275dad`): *Tests + coverage* ✅ (the
+> new DB-backed reconciliation suite passes on the runner), *Build* ✅ (incl.
+> the container scan), *Lint · Typecheck · Boundaries* ✅ and *Security scans*
+> ✅. Run 118 at the code-only head was cancelled by the following docs push.
+> The aggregate *CI complete* and *Mobile auth (live API)* are ❌ — the
+> pre-existing A4 failure, which needs an authenticated log artifact, not local
+> code. **Check the newest run; do not inherit any figure here.**
 > Run 107 was red on *Tests + coverage*: two DB-backed suites returned lazy Prisma
 > promises from the tenant-scope helper — a real defect in the tests, fixed in
 > `243df34` (see the stock-on-dispatch entry in §4). **Check the newest run;

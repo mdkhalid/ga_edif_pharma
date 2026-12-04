@@ -157,10 +157,11 @@ a client of it — a parallel admin typecheck can otherwise read a stale `dist`.
 1. **Check CI first, not this file.** Public run list:
    `https://api.github.com/repos/mdkhalid/ga_edif_pharma/actions/runs?per_page=5`;
    per-job: `https://api.github.com/repos/mdkhalid/ga_edif_pharma/commits/<sha>/check-runs`.
-   The last observed runs were 115 (code head `ba9e0af`) and 116 (docs head
-   `b6ae9af`): *Tests + coverage*, *Build*, *Lint · Typecheck · Boundaries* and
+   The last observed run was 119 at docs head `f82da17` (including code head
+   `4275dad`): *Tests + coverage*, *Build*, *Lint · Typecheck · Boundaries* and
    *Security scans* green; aggregate *CI complete* and the pre-existing mobile
-   auth (A4) red. Do not inherit green from this file — check the newest run.
+   auth (A4) red. Run 118 at the code-only head was cancelled by the docs push.
+   Do not inherit green from this file — check the newest run.
 2. **Next task:** P3.6 buyer-visible shipment read model. It is the smallest
    remaining slice: a buyer-scoped read route reusing `ShipmentQueryService`,
    a typed client method and a storefront panel. Criteria 1, 2, 3, 4 and 7 now
