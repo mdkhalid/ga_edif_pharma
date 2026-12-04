@@ -1,10 +1,13 @@
 # 00 — Project Status
 
-> **Last updated:** 2026-12-02 · **Branch:** `main` (check
+> **Last updated:** 2026-12-04 · **Branch:** `main` (check
 > `git log -1` for the current head) ·
-> **Phase in flight:** Phase 2 — **P1–P11 complete, including the invoice PDF;
-> P12 Mobile partial** (order history/reorder, catalogue, salt search, cart and
-> checkout; push, barcode and prescription upload remain).
+> **Phase in flight:** Phase 3 — **four slices landed** (GSTR-1, partial
+> invoicing, returns credit note and, on 2026-12-04, e-way bill + ePOD);
+> the payment reconciliation, ageing/read-replica work remains. Phase 2's
+> P1–P11 (engine, pricing, schemes, stock ledger, credit, payments, invoicing
+> + PDF, prescriptions, outbox relay, notifications and the admin screens) and
+> the partial P12 mobile slice are complete.
 > On 2026-11-30 the admin portal gained two B2 slices: a payments viewer with a
 > reasoned refund (`206eb9d`) and a read-only audit trail (`6596f38`). On
 > 2026-12-01 it gained a read-only users/roles directory (`ad1eb25`), a
@@ -26,23 +29,25 @@
 > propagates the order status (`2070967`), the website gained the buyer
 > `/returns` page (`a94ea88`), and dispatch now moves stock through shipment
 > lines (`3493943`). Phase 3 has started: the GSTR-1 B2B export with a
-> to-the-paisa reconciliation (`2be832d`) and partial invoicing with exact
-> taxable allocation (`bc82ce9`) have landed. The api-client now has **122
-> tests** and backend unit tests **657/657**; the contract is **101 paths / 55
+> to-the-paisa reconciliation (`2be832d`), partial invoicing with exact
+> taxable allocation (`bc82ce9`) and, on 2026-12-04, the e-way bill + ePOD
+> documents (`ba9e0af`) have landed. The api-client now has **124
+> tests** and backend unit tests **676/676**; the contract is **103 paths / 56
 > schemas**. The jobs slice adds
 > `job:manage` to `TENANT_ADMIN` in the seed — existing databases need a re-seed;
 > the returns, logistics and support slices add the `return_request`, `shipment`,
 > `support_ticket` and `support_message` tables, categories add the `category`
 > table plus `product.category_id`, returns receive/credit adds
 > `return_request_line`, `stock_ledger_entry`, `credit_note`, `credit_note_line`,
-> `credit_note_sequence` and five `return_request` columns, and stock-on-dispatch
-> adds `shipment_line` plus `shipment.warehouse_id` — existing databases
-> need `migrate deploy`, and a re-seed for the new `return:receive`,
-> `return:write` and re-granted `return:approve` capabilities. `test:all` was **568/568 across 49 suites** in the
-> last DB-backed pass (2026-11-27) and has not been re-run since — Docker was
-> unavailable in this pass, so the new returns DB-backed suite has run only in CI.
-> No screen added on 2026-11-30 has been rendered in a
-> browser, and no new endpoint has been exercised against a live API.
+> `credit_note_sequence` and five `return_request` columns, stock-on-dispatch
+> adds `shipment_line` plus `shipment.warehouse_id`, and e-way bill/ePOD add six
+> `shipment` columns — existing databases need `migrate deploy`, and a re-seed
+> for the new `return:receive`, `return:write` and re-granted `return:approve`
+> capabilities. `test:all` was **799 tests locally on 2026-12-04**: 795
+> passed, the four failures being the Redis-dependent idempotency cases (no
+> Redis here; CI supplies one). No screen added since 2026-11-30 has been
+> rendered in a browser, and no new endpoint has been exercised against a live
+> API.
 > P11 screens are verified by typecheck, lint and `next build`, not by a browser
 > render; the PDF bytes were verified independently with `pypdf`.
 > P8 Prescriptions and P9 Notifications (in-app centre, preferences, template admin
@@ -51,12 +56,14 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
-> **CI:** 🟢 **the newest run on this work is green** — at head `005068c` (and
-> `04d8c03` before it): *Tests + coverage* ✅ (the 2026-12-03 migrations applied
-> from scratch, and every new DB-backed suite — returns, shipment propagation,
-> GSTR-1, partial invoicing — passing), *Lint · Typecheck · Boundaries* ✅,
-> *Security scans* ✅ and *Build* ✅ (incl. the container scan). The only red job is
-> *Mobile auth (live API)* at *Mobile auth flow*, pre-existing since run 36 (A4).
+> **CI:** the last *completed* run at the previous head (`007a347`, run 114)
+> had *Tests + coverage* ✅, *Lint · Typecheck · Boundaries* ✅,
+> *Security scans* ✅ and *Build* ✅ (incl. the container scan); the aggregate
+> *CI complete* and the pre-existing *Mobile auth (live API)* (A4) were red.
+> Run 112 at `005068c` had the same shape — the earlier claim that it was
+> green was wrong about the aggregate job. Run 115, at the new code head
+> `ba9e0af`, was queued when this was written; see the newest run before
+> trusting any status line here.
 > Run 107 was red on *Tests + coverage*: two DB-backed suites returned lazy Prisma
 > promises from the tenant-scope helper — a real defect in the tests, fixed in
 > `243df34` (see the stock-on-dispatch entry in §4). **Check the newest run;
@@ -91,13 +98,13 @@ than merely written, and what is still open. Where this file and
 | **0** | Foundation | **Complete but for the `dev` deploy, which needs credentials** | ~98% |
 | 1 | Core Commerce MVP | **In flight — six of seven exit criteria met and verified against a real database and a real Redis; admin MFA landed end-to-end; remaining work is UI (wizard, admin screens, mobile storefront) plus the throughput run** | ~80% |
 | 2 | Commercial Engine | **In flight — P1–P11 landed (engine, pricing, schemes, stock ledger, credit, payments, invoicing + PDF, prescriptions, outbox relay, notifications and the admin screens incl. payments, audit trail, logistics and support), verified against a real database in the 2026-11-27 pass: `test:all` 568/568, coverage gate passed. Returns receive/credit adds a persisted stock ledger and a GST credit note; shipment dispatch/delivery propagates the order status and now moves stock through shipment lines (2026-12-03). The 2026-11-30 through 2026-12-03 screens are typecheck/lint/build-verified only** | ~94% |
-| 3 | Fulfilment & Finance | **In flight — criteria 2, 3 and 4 done: partial invoicing with exact taxable allocation (`bc82ce9`), the returns credit note (`c5f7f3b`), and the GSTR-1 export with a to-the-paisa reconciliation (`2be832d`). Remaining: e-way bill/ePOD (criterion 1), nightly payment reconciliation, ageing/statements, read-replica reporting** | ~25% |
+| 3 | Fulfilment & Finance | **In flight — criteria 1, 2, 3 and 4 done: e-way bill + ePOD (`ba9e0af`), partial invoicing (`bc82ce9`), the returns credit note (`c5f7f3b`) and the GSTR-1 export (`2be832d`). Remaining: nightly payment reconciliation, ageing/statements, read-replica reporting** | ~35% |
 | 4 | Scale & Mobile GA | Not started | 0% |
 | 5 | Intelligence | Not started | 0% |
 | 6 | Compliance & Multi-tenant | Not started | 0% |
 
-**Overall: ~29% of the seven-phase programme.** Phase 3 has started with the
-GSTR-1 export; its plan is [docs/21](21-development-plan-phase3.md). Two things changed the phase
+**Overall: ~30% of the seven-phase programme.** Phase 3 has four slices down;
+its plan is [docs/21](21-development-plan-phase3.md). Two things changed the phase
 fundamentally in this pass. The Phase 1 migration had never run — it was invalid
 SQL — so nothing above it could be verified; it now applies from scratch, which
 unblocked end-to-end testing. And the verification that followed found a real
@@ -819,6 +826,41 @@ asserts both, and that cancelled invoices release their quantities.** Code
 commit `bc82ce9`. Not performed here: a browser render or a live API call.
 Plan: [docs/21](21-development-plan-phase3.md).
 
+### 2026-12-04 — E-way bill + ePOD (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Shared + backend build | `npm run build:shared`, `npm run build --workspace=@medichain/backend` | pass |
+| Backend typecheck | `npm run typecheck --workspace=@medichain/backend` | pass (both configs) |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **676/676**, 19 new across the validity rule, the query projection and the two writes |
+| Backend lint / boundaries | `npm run lint --workspace=@medichain/backend`, `npm run check:module-boundaries` | 0 errors, 21-warning baseline; **259 files** |
+| Contract | `npm run openapi:generate` (NODE_ENV=test), `npm run api-client:generate` | **103 paths / 56 schemas** |
+| Api-client | `npm run build`, `typecheck`, `test --workspace=@medichain/api-client` | **124/124** incl. two new endpoint cases |
+| Admin / website | typecheck, lint, build | pass — 31 and 19 routes |
+| Workspace | `npm run typecheck`, `npm run lint`, `npm run build` | **12/12, 8/8, 7/7** |
+| Migration | `npm run db:migrate` on throwaway PostgreSQL 17 | all 21 migrations applied from scratch, including `20261204000000_eway_bill_pod` |
+| DB-backed | `npm run test:all --workspace=@medichain/backend` vs PostgreSQL 17 | **799 tests: 795 pass**, the four failures being the Redis-only idempotency cases |
+| Coverage | `npm run check:coverage` | pass — 62.03% statements, all critical files ≥96% |
+| Diff hygiene | `git diff --check` | clean |
+
+New migration `20261204000000_eway_bill_pod` adds six columns to `shipment` —
+`ewb_number`, `ewb_generated_at`, `ewb_valid_until`, `pod_received_by`,
+`pod_signed_at` and `pod_notes`. No new table: each document belongs to one
+consignment and is idempotent, so one row each is the whole model. Two routes,
+both behind `logistics:write`: `POST /logistics/shipments/:id/eway-bill`
+(requires the goods out but not delivered) and `POST .../pod` (requires
+`DELIVERED`). Both lock the shipment, write an in-transaction audit row, and
+replay the first document on a second call rather than minting another — the
+DB-backed suite races two concurrent e-way bill calls and asserts one number,
+and the audit metadata records the same number that was stored, so the trail
+cannot silently drift from the document. The number is a locally generated
+12-digit stand-in, not an NIC portal number, and the validity window is one
+flat day from dispatch: the floor of the real distance-based rule, because no
+consignment carries a distance. The admin logistics panel captures both
+documents and displays the number, validity and receiver. Code commit
+`ba9e0af`. Not performed here: a browser render or a live-API call. Plan:
+[docs/21](21-development-plan-phase3.md).
+
 ---
 
 ## 5. Open items, in priority order
@@ -1202,18 +1244,20 @@ These are baked into the design and cheap to change now, expensive later:
 
 ---
 
-## 10. Handoff to the next session (after 2026-12-03)
+## 10. Handoff to the next session (after 2026-12-04)
 
-Everything is committed and pushed at head `8502f68`; the tree is clean. Check
+Everything is committed and pushed at head `ba9e0af`; the tree is clean. Check
 `git log -1` and the newest CI run before trusting any status line in this file.
 
 **Start in [`docs/21`](21-development-plan-phase3.md#resume-point)** — it carries
-a starting brief with the exact next slice (P3.3 e-way bill + ePOD), where each
-Phase 3 file lives, the local-PostgreSQL recipe for the DB-backed suites, and two
-traps already hit this session (a lazy Prisma promise escaping the tenant scope,
-and the `invoice_line` `(invoice, product)` unique key in fixtures).
+a starting brief with the exact next slice (P3.4 nightly payment
+reconciliation), where each Phase 3 file lives, the local-PostgreSQL recipe for
+the DB-backed suites, and the traps hit in these sessions (a lazy Prisma
+promise escaping the tenant scope; the `invoice_line` `(invoice, product)`
+unique key in fixtures; and generating one number for both the row and its
+audit metadata rather than two).
 
-The 2026-12-03 commits, in order:
+The 2026-12-03/04 commits, in order:
 
 | Commit | Slice |
 |---|---|
@@ -1224,6 +1268,7 @@ The 2026-12-03 commits, in order:
 | `243df34` | fix: await Prisma reads inside the tenant context (found by CI run 107) |
 | `2be832d` | GSTR-1 B2B export with reconciliation (Phase 3) |
 | `bc82ce9` | partial invoicing with exact taxable allocation (Phase 3) |
+| `ba9e0af` | e-way bill + ePOD, one document per consignment (Phase 3) |
 
 1. **Read** [the current plan](21-development-plan-phase3.md) → its *Starting
    brief*, then [the backlog](20-shortfalls-and-estimates.md). Those two files
@@ -1233,26 +1278,25 @@ The 2026-12-03 commits, in order:
    (A9, the dependency audit, and A10, the container scan, are closed — see the
    2026-12-02 verification above.)
 3. **Recommended next task:** Phase 3, per [docs/21](21-development-plan-phase3.md).
-   Three of its exit criteria are done — partial invoicing (`bc82ce9`),
-   the returns credit note (`c5f7f3b`) and the GSTR-1 export (`2be832d`). The
-   next slice is **e-way bill + ePOD** (criterion 1): fields on `shipment`, a
-   generated e-way bill number with validity, and proof-of-delivery capture on
-   the delivered transition. Nightly payment reconciliation is the next large
-   one and needs a scheduler entry. B2's remaining gaps (partial return
-   receipt/inspection, a buyer-visible shipment read model) are P3.6/P3.7.
-   Re-seed any database to pick up the new `return:receive` / `return:write`
-   capabilities and the re-granted `return:approve`; run `migrate deploy` for
-   `return_request_line`, `stock_ledger_entry`, `credit_note`, `credit_note_line`
-   and `credit_note_sequence` plus the new `return_request` columns.
-   The audit-trail (`6596f38`), reports export (`f4b86c3`), support conversation
-   (`561c72d`) and returns-write (`9ede883` → this slice) are the patterns to
-   follow:
-   shared type → query service → controller → regenerate OpenAPI (build the
-   backend first) → regenerate api-client → endpoint module → admin screen → nav
-   entry → docs.
+   Four of its exit criteria are done — e-way bill + ePOD (`ba9e0af`), partial
+   invoicing (`bc82ce9`), the returns credit note (`c5f7f3b`) and the GSTR-1
+   export (`2be832d`). The next slice is **nightly payment reconciliation**
+   (criterion 7): match `payment_event` against invoices and report unexplained
+   differences, with the outbox relay's advisory-lock loop as the precedent.
+   Ageing/statements (P3.5) is blocked until something posts to
+   `currentExposure`; read-replica reporting (criteria 5–6) needs infrastructure.
+   B2's remaining gaps (partial return receipt/inspection, a buyer-visible
+   shipment read model) are P3.6/P3.7. Existing databases need `migrate deploy`
+   for the six new `shipment` columns. The patterns to follow are the ones in
+   the last four commits: shared type → query service → controller →
+   regenerate OpenAPI (build the backend first) → regenerate api-client →
+   endpoint module → admin screen → nav entry → docs.
 4. **Gates for any slice:** `npm run build:shared` after changing shared types,
    `openapi:generate` **after** a backend build (the generator reads `dist`), then
    `api-client:generate`, typecheck/lint/build for every affected workspace, and
-   `git diff --check`. Say plainly that no browser/DB/live-API check was possible.
+   `git diff --check`. A real database is available locally without Docker: see
+   the recipe in [docs/21](21-development-plan-phase3.md#resume-point) — use it
+   instead of saying no DB-backed check was possible. No browser render or
+   live-API call was possible here; say so plainly.
 5. **Commit pattern used here:** code first, docs with the real SHA second, CI
    observation third; push after each, and never copy "green" from a document.

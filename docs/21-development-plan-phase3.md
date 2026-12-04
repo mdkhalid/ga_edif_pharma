@@ -1,8 +1,8 @@
 # 21 — Development Plan (Phase 3: Fulfilment & Finance)
 
-> **Last updated:** 2026-12-03 · **Branch:** `main` (check `git log -1`) ·
-> **Phase in flight:** Phase 3 — **two slices landed** (GSTR-1 export `2be832d`,
-> partial invoicing `bc82ce9`); the rest not started.
+> **Last updated:** 2026-12-04 · **Branch:** `main` (check `git log -1`) ·
+> **Phase in flight:** Phase 3 — **three slices landed** (GSTR-1 `2be832d`,
+> partial invoicing `bc82ce9`, e-way bill + ePOD `ba9e0af`); the rest not started.
 >
 > This is the working plan for Phase 3. [docs/05](05-phases-roadmap.md) holds the
 > phase definition; [docs/00](00-project-status.md) holds what has actually been
@@ -17,7 +17,7 @@ Goods leave the warehouse, invoices are legally valid, and money is reconciled.
 
 | # | Criterion | State |
 |---|---|---|
-| 1 | Full order lifecycle: order → dispatch → e-way bill → delivery → ePOD → invoice, complete audit trail | **partial** — dispatch, delivery and order status propagate; e-way bill and ePOD do not exist |
+| 1 | Full order lifecycle: order → dispatch → e-way bill → delivery → ePOD → invoice, complete audit trail | **done** — `ba9e0af` closes the last gap: one e-way bill and one POD per consignment, both audited and idempotent. Dispatch, delivery and order-status propagation landed earlier (`3493943`, `2070967`); invoicing is `bc82ce9`. |
 | 2 | A partial dispatch produces two invoices whose totals equal the order total | **done, stated precisely** — `bc82ce9`. `order.total` is pre-tax, so the invoices' **taxable** values sum to it exactly; each invoice's own tax is internally consistent. The integration suite asserts both. |
 | 3 | An accepted return produces a credit note that reverses the tax correctly | **done for the document** — `c5f7f3b`, reconciled to the paisa; posting to exposure/AR is not done |
 | 4 | GSTR-1 export matches the invoice register to the paisa | **done** — `2be832d`; the export carries its own reconciliation |
@@ -29,6 +29,18 @@ Goods leave the warehouse, invoices are legally valid, and money is reconciled.
 
 ### Landed
 
+- [x] **P3.3 — E-way bill + ePOD** (`ba9e0af`). Six columns on `shipment` (no new
+  table): `ewb_number`, `ewb_generated_at`, `ewb_valid_until`, `pod_received_by`,
+  `pod_signed_at`, `pod_notes`. `POST /logistics/shipments/:id/eway-bill`
+  (`logistics:write`) generates a 12-digit document for a consignment that has
+  left the warehouse but is not delivered; `POST .../pod` captures the receiver
+  on `DELIVERED`. Both lock the shipment, audit in-transaction and replay the
+  existing document on a repeat call — one document per consignment, verified
+  under a real two-call race against PostgreSQL. The number is a local stand-in
+  for NIC's portal number and the window is one flat day from dispatch: the
+  floor of the real distance-based rule, because no consignment carries a
+  distance. Admin logistics panel captures and displays both. **Not done:** NIC
+  integration, distance-based validity extensions, a GSTN filable EWB file.
 - [x] **P3.2 — Partial invoicing** (`bc82ce9`). `IssueInvoiceDto.lines` makes an
   invoice partial; omitted, it bills whatever remains, so the original
   whole-order call is unchanged and still idempotent. `shipmentId` ties an
@@ -53,9 +65,6 @@ Goods leave the warehouse, invoices are legally valid, and money is reconciled.
 
 ### Next, in recommended order
 
-- [ ] **P3.3 — E-way bill + ePOD.** E-way bill number and validity on the
-  shipment, proof-of-delivery capture on the delivered transition. Both are
-  fields and a document; the order lifecycle (criterion 1) closes with them.
 - [ ] **P3.4 — Payment reconciliation (nightly).** Match `payment_event` against
   invoices and report unexplained differences. Needs a scheduler entry and a
   reconciliation report; the outbox relay is the precedent for a background loop
@@ -80,7 +89,7 @@ Goods leave the warehouse, invoices are legally valid, and money is reconciled.
 
 ## Resume point
 
-### Starting brief (written 2026-12-03, head `8502f68`)
+### Starting brief (written 2026-12-04, head `ba9e0af`)
 
 Everything below is committed and pushed; the tree is clean. Pick up here.
 
@@ -88,60 +97,63 @@ Everything below is committed and pushed; the tree is clean. Pick up here.
 `domain/gstr1.ts` pure builder + `application/gstr1.service.ts`),
 `backend/src/modules/invoicing/` (partial invoicing:
 `domain/partial-invoice.ts` pure allocator, `issueFromOrder` in
-`application/invoicing.service.ts`), and `backend/src/modules/logistics/`
-(shipment lines, dispatch-with-stock, `application/shipment-admin.service.ts`).
-Order status propagation is `backend/src/modules/orders/application/order-fulfilment.service.ts`.
+`application/invoicing.service.ts`), `backend/src/modules/logistics/`
+(shipment lines, dispatch-with-stock, e-way bill/POD in
+`application/shipment-admin.service.ts` and the pure rules in
+`domain/eway-bill.ts`), and `backend/src/modules/orders/application/order-fulfilment.service.ts`
+(order-status propagation).
 
-**Next slice — P3.3 e-way bill + ePOD.** Concretely:
+**Next slice — P3.4 nightly payment reconciliation.** Concretely:
 
-1. Schema: add to `model Shipment` — `ewbNumber String? @map("ewb_number")` (12
-   digits), `ewbValidUntil DateTime?`, `ewbGeneratedAt DateTime?`, and for ePOD
-   `podReceivedBy String?`, `podSignedAt DateTime?`, `podNotes String?`. New
-   migration in `backend/prisma/migrations/` (next stamp after
-   `20261203020000_invoice_shipment_link`). Register nothing new in
-   `tenant-scoping.extension.ts` — these are columns on `Shipment`.
-2. Routes on `ShipmentsController` (`logistics:write`):
-   `POST /logistics/shipments/:id/eway-bill` (lock the row, require the shipment
-   dispatched, generate the number, set validity from the dispatch date) and
-   `POST /logistics/shipments/:id/pod` (lock, require `DELIVERED`, record the
-   receiver and signature). Both audited in-transaction, both idempotent — a
-   second call returns the existing document rather than overwriting it.
-3. Extend `SHIPMENT_SUMMARY_SELECT` and `ShipmentSummary` with the new fields;
-   regenerate the contract and client; add the actions to the admin logistics
-   workflow panel.
-4. Tests: unit cases for the e-way-bill validity rule and the idempotent replay,
-   plus a DB-backed spec that drives dispatch → e-way bill → delivered → ePOD and
-   asserts one document per shipment. Add the receipt to `docs/00`.
-5. Exit criterion 1 then reads *done* except for the audit-trail wording — every
-   step writes an audit row already, so record that explicitly.
+1. Read `backend/src/modules/payments/domain/payment-ledger.ts` first: the event
+   types (`INTENT_CREATED`, `GATEWAY_CAPTURED`, `WEBHOOK_RECEIVED`, `REFUND_*`)
+   and `PaymentStatus` decide what "matched" means. Reconciliation is a pure
+   matcher over `payment_event` and the invoice register — a captured payment
+   with no invoice, an invoice with no captured payment, and a paid amount that
+   differs from the invoice total are the three difference classes worth
+   reporting to the paisa.
+2. Add a reconciliation report behind `report:read` in `reporting/`, reusing the
+   `docs/21` GSTR-1 pattern (pure builder → query service → controller →
+   regenerate contract/client → admin screen). A nightly loop should use
+   `UnitOfWork.withAdvisoryLock` — the same primitive the outbox relay uses —
+   so two pods cannot double-run it. **Do not** invent money movement: this
+   slice reports differences, it does not post them.
+3. Extend `docs/00` with the receipt and mark criterion 7 done only if the
+   report really reports zero unexplained differences against seeded data.
 
 **Do not** start P3.5 (ageing) before exposure posting exists; it would report
 zero for every organisation. **Do not** emit a GSTN upload file.
 
-**Environment note.** There is no Docker daemon here. A throwaway PostgreSQL 17
-cluster works: `initdb`/`pg_ctl` from `C:\Program Files\PostgreSQL\17\bin`, start
-on a spare port with `-o "-p 55433"`, `DATABASE_URL=postgresql://medichain@127.0.0.1:55433/medichain?schema=public`,
-then `db:migrate` and `db:seed`. Redis is absent, so the four idempotency cases
-in `test:all` fail locally and only there. Remember to `pg_ctl stop` when done.
+**Environment note.** There is no Docker daemon here, but a throwaway PostgreSQL
+17 cluster works and was used for the 2026-12-04 receipt: `initdb`/`pg_ctl` from
+`C:\Program Files\PostgreSQL\17\bin`, data dir under the approved temp folder,
+start on a spare port with `-o "-p 55433"`, then set
+`DATABASE_URL=postgresql://medichain@127.0.0.1:55433/medichain?schema=public`
+and run `db:migrate` and `db:seed`. Redis is absent, so the four idempotency
+cases in `test:all` fail locally and only there. Remember to `pg_ctl stop` when
+done. (The `backend/.env` URL points at 55432, where no server is running — set
+`DATABASE_URL` explicitly; real environment variables win over `.env` in the
+test support loader.)
 
-**Two traps already hit, worth not repeating.** A Prisma promise handed back from
+**Traps already hit, worth not repeating.** A Prisma promise handed back from
 `asTenantUser`'s callback runs *after* the tenant scope exits — await inside the
-callback. And `invoice_line` is unique per `(invoice, product)`, so a fixture with
-two rates on one invoice needs two products.
+callback. `invoice_line` is unique per `(invoice, product)`, so a fixture with
+two rates on one invoice needs two products. A generated document number must be
+computed **once** and reused for both the row and its audit metadata; drawing it
+twice produces a trail that disagrees with the document. The EWB rule deliberately
+uses a flat one-day window from dispatch (no distance is modelled anywhere) — do
+not present it as a complete NIC calculation.
 
 1. **Check CI first, not this file.** Public run list:
    `https://api.github.com/repos/mdkhalid/ga_edif_pharma/actions/runs?per_page=5`;
    per-job: `https://api.github.com/repos/mdkhalid/ga_edif_pharma/commits/<sha>/check-runs`.
-   **The newest run is green** at `005068c` (and `04d8c03` before it) on *Tests +
-   coverage*, *Build* (incl. the container scan), *Lint · Typecheck · Boundaries*
-   and *Security scans*; the only red job is the pre-existing mobile-auth one
-   (A4). Do not inherit green from this file — check the newest run.
-2. **Next task:** P3.3 e-way bill + ePOD. It closes exit criterion 1 (the full
-   order lifecycle) and is the smallest remaining slice: fields on `shipment`, a
-   generated e-way bill number with validity, and proof-of-delivery capture on
-   the delivered transition. The money path (P3.2, `bc82ce9`) and the tax
-   export (P3.1, `2be832d`) are done; payment reconciliation (P3.4) is the next
-   large one and needs a scheduler entry.
+   The last observed green run was at `005068c`; the code head is now `ba9e0af`.
+   Do not inherit green from this file — check the newest run.
+2. **Next task:** P3.4 nightly payment reconciliation. It closes exit criterion
+   7 and is the next large slice: a pure matcher over `payment_event` and the
+   invoice register, a read-only report, and a scheduler loop under an advisory
+   lock. The order lifecycle (criterion 1) now closes with `ba9e0af`; the money
+   path (`bc82ce9`) and tax export (`2be832d`) are done.
 3. **Gates for any slice:** `npm run build:shared`, backend build then
    `openapi:generate`, `api-client:generate`, typecheck/lint/build for affected
    workspaces, `check:module-boundaries`, and — for a DB-backed change — run
