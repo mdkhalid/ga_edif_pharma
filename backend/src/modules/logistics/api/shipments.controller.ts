@@ -13,7 +13,7 @@ import { CurrentTenant, CurrentUser, RequireCapability } from '../../../common/d
 import { uuidParam } from '../../../common/pipes/parse-uuid.pipe';
 import { ShipmentAdminService } from '../application/shipment-admin.service';
 import { ShipmentQueryService } from '../application/shipment-query.service';
-import { ListShipmentsQuery } from './dto/shipment.dto';
+import { ListMyShipmentsQuery, ListShipmentsQuery } from './dto/shipment.dto';
 import {
   ChangeShipmentStatusDto,
   CreateShipmentDto,
@@ -46,6 +46,25 @@ export class ShipmentsController {
     @Query() query: ListShipmentsQuery,
   ): Promise<ShipmentPage> {
     return this.shipments.list(tenantId, query);
+  }
+
+  @Get('mine')
+  @RequireCapability(Capability.LOGISTICS_READ)
+  @ApiOperation({
+    summary: 'List shipments for the caller’s own organisation',
+    description:
+      'The organisation comes from the authenticated principal; the query cannot widen it. ' +
+      'Staff use the tenant-wide list instead.',
+  })
+  async mine(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Query() query: ListMyShipmentsQuery,
+  ): Promise<ShipmentPage> {
+    // Fail closed: a principal with no organisation gets an id that cannot
+    // exist, so it sees an empty page rather than the whole tenant.
+    const organisationId = principal.organisationId ?? '00000000-0000-0000-0000-000000000000';
+    return this.shipments.listMine(tenantId, organisationId, query);
   }
 
   @Post()

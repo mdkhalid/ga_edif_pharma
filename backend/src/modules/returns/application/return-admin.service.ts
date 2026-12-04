@@ -106,18 +106,40 @@ export class ReturnAdminService {
         );
       }
 
-      const lines = await tx.returnRequestLine.findMany({
+      const requestLines = await tx.returnRequestLine.findMany({
         where: { returnRequestId: returnId },
-        select: { productId: true, quantity: true },
+        select: {
+          id: true,
+          productId: true,
+          quantity: true,
+          receiveQuantity: true,
+        },
         orderBy: { lineNo: 'asc' },
       });
-      if (lines.length === 0) {
+      if (requestLines.length === 0) {
         throw new BusinessRuleViolationError(
           'This return has no lines, so there is nothing to receive.',
         );
       }
 
-      for (const line of lines) {
+      // Build a map of productId -> receiveQuantity from the DTO, if provided.
+      // If a product is not in the map, the full requested quantity is received.
+      const receiveMap = new Map<string, Prisma.Decimal>();
+      if (dto.lines && dto.lines.length > 0) {
+        for (const dtoLine of dto.lines) {
+          const qty = new Prisma.Decimal(dtoLine.receiveQuantity);
+          if (qty.lessThanOrEqualTo(0)) {
+            throw new ValidationFailedError(
+              `Receive quantity must be greater than zero for product ${dtoLine.productId}.`,
+            );
+          }
+          receiveMap.set(dtoLine.productId, qty);
+        }
+      }
+
+      for (const line of requestLines) {
+        const receiveQty = receiveMap.get(line.productId) ?? line.quantity;
+
         // `skipDuplicates` makes the create race-safe for two different returns
         // of the same product arriving at once; the row lock below serialises
         // the increment itself.
@@ -148,7 +170,7 @@ export class ReturnAdminService {
         );
         if (row === null) throw new NotFoundError('Warehouse stock row not found.');
 
-        const balanceAfter = new Prisma.Decimal(row.quantity).plus(line.quantity);
+        const balanceAfter = new Prisma.Decimal(row.quantity).plus(receiveQty);
         await tx.warehouseStock.updateMany({
           where: { id: stock.id },
           data: { quantity: balanceAfter },
@@ -160,7 +182,7 @@ export class ReturnAdminService {
             productId: line.productId,
             warehouseId: dto.warehouseId,
             movementType: 'RETURN',
-            quantity: line.quantity,
+            quantity: receiveQty,
             balanceAfter,
             referenceType: 'RETURN',
             referenceId: returnId,
@@ -186,7 +208,7 @@ export class ReturnAdminService {
         entityId: returnId,
         actorId,
         changes: { status: { from: locked.status, to: 'RECEIVED' } },
-        metadata: { warehouseId: dto.warehouseId, lineCount: lines.length },
+        metadata: { warehouseId: dto.warehouseId, lineCount: requestLines.length },
       });
     });
 

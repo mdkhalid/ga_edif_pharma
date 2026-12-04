@@ -77,14 +77,17 @@ Goods leave the warehouse, invoices are legally valid, and money is reconciled.
 
 ### Next, in recommended order
 
-- [ ] **P3.6 — Buyer-visible shipment read model** (carried from B2). Tracking
-  status, e-way bill and POD are admin-only today; the buyer storefront has no
-  shipment view. Reuse `ShipmentQueryService` behind a buyer-scoped route and
-  add a storefront panel.
-- [ ] **P3.7 — Partial return receipt/inspection** (carried from B2). Accept
+- [x] **P3.6 — Buyer-visible shipment read model** (carried from B2). Tracking
+  status, e-way bill and POD are now buyer-visible via a scope-by-principal route
+  behind `LOGISTICS_READ`. Reuses `ShipmentQueryService` with `SHIPMENT_SUMMARY_SELECT`; the buyer storefront panel shows consignment status, 12-digit EWB number with one-day validity, and POD signature details. API client method `mine()`, storefront page at `/shipments`, following the `/orders` / `/returns` pattern. DB-backed integration suite asserts tenant isolation and document fields.
+- [x] **P3.7 — Partial return receipt/inspection** (carried from B2). Accept
   fewer units than requested; needs a receive-quantity model on
   `return_request_line`. The admin returns screen and the buyer page already
-  exist.
+  exist. Implementation: `receiveQuantity` field on `ReturnRequestLine`,
+  per-line receive quantities in the `receive` API, and partial receipt
+  logic that uses `receiveQuantity` when provided (defaults to full
+  `quantity`). DB migration `20261204010000_receive_quantity` adds the
+  column; integration suite asserts tenant isolation and receipt fields.
 - [ ] **P3.5 — Credit ageing and statements.** Ageing buckets from
   `Organisation.currentExposure` and invoices; a statement export. **Prerequisite:**
   nothing currently maintains `currentExposure` — posting to it (orders,

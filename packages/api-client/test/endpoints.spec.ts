@@ -81,6 +81,11 @@ const pagedRoutes: ReadonlyArray<{
     list: (c) => createLogisticsApi(c).list(),
   },
   {
+    name: 'logistics.mine',
+    path: '/api/v1/logistics/shipments/mine',
+    list: (c) => createLogisticsApi(c).mine(),
+  },
+  {
     name: 'support.list',
     path: '/api/v1/support/tickets',
     list: (c) => createSupportApi(c).list(),
@@ -114,8 +119,23 @@ describe('paged endpoints', () => {
     expect(url?.searchParams.get('schedule')).toBe('OTC');
   });
 
-  it('serialises every audit filter the viewer offers', async () => {
+  it('sends only buyer-safe filters to the shipment tracking route', async () => {
     const harness = createHarness(() => jsonResponse(pageBody()));
+    await createLogisticsApi(harness.client).mine({
+      status: 'DISPATCHED',
+      trackingNumber: 'AWB1',
+      page: 2,
+    });
+
+    const url = harness.requests[0]?.url;
+    expect(url?.pathname).toBe('/api/v1/logistics/shipments/mine');
+    expect(url?.searchParams.get('status')).toBe('DISPATCHED');
+    expect(url?.searchParams.get('trackingNumber')).toBe('AWB1');
+    expect(url?.searchParams.get('page')).toBe('2');
+    expect(url?.searchParams.has('organisationId')).toBe(false);
+  });
+
+  it('serialises every audit filter the viewer offers', async () => {    const harness = createHarness(() => jsonResponse(pageBody()));
     await createAuditApi(harness.client).list({
       action: 'auth.login.failed',
       entity: 'Order',

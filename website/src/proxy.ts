@@ -42,5 +42,6 @@ export const config = {
     '/products/:path*',
     '/salt-search/:path*',
     '/returns/:path*',
+    '/shipments/:path*',
   ],
 };

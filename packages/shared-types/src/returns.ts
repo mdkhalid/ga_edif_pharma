@@ -43,6 +43,7 @@ export interface ReturnRequestLineSummary {
   readonly productId: string;
   readonly productName: string | null;
   readonly quantity: DecimalString;
+  readonly receiveQuantity: DecimalString;
   readonly unitPrice: DecimalString;
   readonly taxableValue: DecimalString;
   readonly taxRate: DecimalString;

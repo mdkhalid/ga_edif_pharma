@@ -67,12 +67,30 @@ export class RaiseReturnDto {
   lines!: RaiseReturnLineDto[];
 }
 
+export class ReceiveLineDto {
+  @ApiProperty({ example: '3f3c8c4e-9f2a-4b6d-8e1f-2a3b4c5d6e7f' })
+  @IsUUID()
+  productId!: string;
+
+  @ApiProperty({ type: String, example: '3', description: 'Decimal string, >= 0 and <= requested quantity.' })
+  @IsString()
+  @Matches(/^\d+(\.\d{1,4})?$/, { message: 'receive quantity must be a decimal string with up to 4 places' })
+  receiveQuantity!: string;
+}
+
 export class ReceiveReturnDto {
   @ApiProperty({ example: 'WH-1', maxLength: 100 })
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
   warehouseId!: string;
+
+  @ApiPropertyOptional({ type: [ReceiveLineDto], description: 'Per-line receive quantities. If omitted, the full line quantity is received.' })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ReceiveLineDto)
+  lines?: ReceiveLineDto[];
 }
 
 export class CreditNoteReturnDto {

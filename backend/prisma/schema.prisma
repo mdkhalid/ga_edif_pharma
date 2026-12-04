@@ -1426,6 +1426,7 @@ model ReturnRequestLine {
   taxRate      Decimal @map("tax_rate") @db.Decimal(5, 2)
   hsnCode      String  @map("hsn_code") @db.VarChar(16)
   description  String? @db.VarChar(300)
+  receiveQuantity Decimal @default(0) @map("receive_quantity") @db.Decimal(18, 4)
 
   returnRequest ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
   product       Product       @relation(fields: [productId], references: [id], onDelete: Restrict)

@@ -109,6 +109,26 @@ describe('ShipmentQueryService', () => {
     expect((await service.list(TENANT, {})).data[0]?.deliveredAt).toBeNull();
   });
 
+  it('forces the caller organisation in the buyer list, with no query override', async () => {
+    const { service, findMany } = makeService();
+
+    await service.listMine(TENANT, ORG, { status: 'DISPATCHED', pageSize: 10 });
+
+    expect(findMany.mock.calls[0]?.[0]).toMatchObject({
+      where: { tenantId: TENANT, organisationId: ORG, status: 'DISPATCHED' },
+      take: 10,
+    });
+  });
+
+  it('uses the same projection for buyer and admin lists', async () => {
+    const { service, findMany } = makeService();
+
+    await service.listMine(TENANT, ORG, {});
+    await service.list(TENANT, {});
+
+    expect(findMany.mock.calls[0]?.[0].select).toEqual(findMany.mock.calls[1]?.[0].select);
+  });
+
   it('exposes the warehouse and the lines with their product names', async () => {
     const { service } = makeService();
 
@@ -153,6 +173,8 @@ describe('ShipmentQueryService', () => {
     expect(Object.getOwnPropertyNames(Object.getPrototypeOf(service))).toEqual([
       'constructor',
       'list',
+      'listMine',
+      'page',
       'getById',
     ]);
   });

@@ -10,7 +10,7 @@ import type {
 import { NotFoundError } from '../../../common/exceptions/domain.exception';
 import { buildOffsetMeta, resolveOffset } from '../../../common/utils/pagination.util';
 import { ExtendedPrismaClient, PRISMA_EXTENDED } from '../../../database/prisma.service';
-import type { ListShipmentsQuery } from '../api/dto/shipment.dto';
+import type { ListMyShipmentsQuery, ListShipmentsQuery } from '../api/dto/shipment.dto';
 
 /** Shared by the list and the post-write read so the two cannot drift. */
 const SHIPMENT_SUMMARY_SELECT = {
@@ -47,6 +47,15 @@ const SHIPMENT_SUMMARY_SELECT = {
   },
 } as const;
 
+/** The filters both the admin and the buyer list share. */
+interface ShipmentListFilters {
+  readonly status?: string;
+  readonly orderId?: string;
+  readonly trackingNumber?: string;
+  readonly page?: number;
+  readonly pageSize?: number;
+}
+
 interface ShipmentRow {
   readonly id: string;
   readonly tenantId: string;
@@ -81,25 +90,52 @@ interface ShipmentLineRow {
 }
 
 /**
- * Read-only shipment viewer (B2).
+ * Read-only shipment viewer (B2 read, Phase 3 buyer read).
  *
  * The tenant is filtered twice, as in the other readers. The `Shipment` model is
  * tenant-scoped in the extension, and the explicit `tenantId` here is defence in
  * depth. There is no create/dispatch/deliver method: those change stock and
  * order status, so they belong to an audited write slice.
+ *
+ * Both lists use the same projection, so the buyer's e-way bill and POD fields
+ * cannot drift from the admin's. The buyer list takes its organisation from the
+ * principal — allowing it in the query would turn a tracking page into a
+ * cross-organisation reader.
  */
 @Injectable()
 export class ShipmentQueryService {
   constructor(@Inject(PRISMA_EXTENDED) private readonly prisma: ExtendedPrismaClient) {}
 
   async list(tenantId: string, query: ListShipmentsQuery): Promise<ShipmentPage> {
+    return this.page(tenantId, query, query.organisationId);
+  }
+
+  /**
+   * Buyer view (Phase 3): the organisation comes from the authenticated
+   * principal, never from the query. The admin DTO has an `organisationId`
+   * filter; the buyer DTO does not have that field at all, and this method
+   * ignores it even if a caller sends one in the body of a request.
+   */
+  async listMine(
+    tenantId: string,
+    organisationId: string,
+    query: ListMyShipmentsQuery,
+  ): Promise<ShipmentPage> {
+    return this.page(tenantId, query, organisationId);
+  }
+
+  private async page(
+    tenantId: string,
+    query: ShipmentListFilters,
+    organisationId: string | undefined,
+  ): Promise<ShipmentPage> {
     const resolved = resolveOffset(query.page, query.pageSize);
     const trackingNumber = query.trackingNumber?.trim() ?? '';
 
     const where = {
       tenantId,
       ...(query.status !== undefined ? { status: query.status as never } : {}),
-      ...(query.organisationId !== undefined ? { organisationId: query.organisationId } : {}),
+      ...(organisationId !== undefined ? { organisationId } : {}),
       ...(query.orderId !== undefined ? { orderId: query.orderId } : {}),
       ...(trackingNumber !== ''
         ? { trackingNumber: { contains: trackingNumber, mode: 'insensitive' as const } }

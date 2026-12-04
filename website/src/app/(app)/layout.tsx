@@ -65,6 +65,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               <Link href="/orders" className="hover:text-slate-900">
                 Orders
               </Link>
+              <Link href="/shipments" className="hover:text-slate-900">
+                Shipments
+              </Link>
               <Link href="/returns" className="hover:text-slate-900">
                 Returns
               </Link>

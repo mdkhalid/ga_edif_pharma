@@ -157,6 +157,7 @@ describe('ReturnQueryService', () => {
         productId: '66666666-6666-6666-6666-666666666666',
         productName: 'Dolo 650mg',
         quantity: '2',
+        receiveQuantity: '2',
         unitPrice: '100.00',
         taxableValue: '180.00',
         taxRate: '12',

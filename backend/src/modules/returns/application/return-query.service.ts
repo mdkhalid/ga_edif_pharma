@@ -56,6 +56,7 @@ const RETURN_DETAIL_SELECT = {
       lineNo: true,
       productId: true,
       quantity: true,
+      receiveQuantity: true,
       unitPrice: true,
       taxableValue: true,
       taxRate: true,
@@ -104,6 +105,7 @@ interface ReturnLineRow {
   readonly lineNo: number;
   readonly productId: string;
   readonly quantity: DecimalLike;
+  readonly receiveQuantity: DecimalLike;
   readonly unitPrice: DecimalLike;
   readonly taxableValue: DecimalLike;
   readonly taxRate: DecimalLike;
@@ -234,6 +236,7 @@ function toLine(row: ReturnLineRow): ReturnRequestLineSummary {
     productId: row.productId,
     productName: row.product.name,
     quantity: row.quantity.toString(),
+    receiveQuantity: row.receiveQuantity?.toString() ?? row.quantity.toString(),
     unitPrice: paisa(row.unitPrice.toString()),
     taxableValue: paisa(row.taxableValue.toString()),
     taxRate: row.taxRate.toString(),

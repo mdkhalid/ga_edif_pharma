@@ -26,8 +26,13 @@ export interface ListShipmentsOptions {
   readonly pageSize?: number;
 }
 
+/** The buyer view has no organisation filter — that comes from the session. */
+export type ListMyShipmentsOptions = Omit<ListShipmentsOptions, 'organisationId'>;
+
 export interface LogisticsApi {
   list(options?: ListShipmentsOptions): Promise<ShipmentPage>;
+  /** Buyer view: only the caller's own organisation's shipments. */
+  mine(options?: ListMyShipmentsOptions): Promise<ShipmentPage>;
   create(input: CreateShipmentRequest): Promise<ShipmentSummary>;
   dispatch(id: string, input?: DispatchShipmentRequest): Promise<ShipmentSummary>;
   changeStatus(
@@ -47,6 +52,12 @@ export function createLogisticsApi(client: MediChainClient): LogisticsApi {
     async list(options = {}) {
       return unwrapPage<ShipmentPage>(
         await client.GET('/logistics/shipments', { params: { query: options } }),
+      );
+    },
+
+    async mine(options = {}) {
+      return unwrapPage<ShipmentPage>(
+        await client.GET('/logistics/shipments/mine', { params: { query: options } }),
       );
     },
 

@@ -4063,6 +4063,81 @@
         ]
       }
     },
+    "/logistics/shipments/mine": {
+      "get": {
+        "description": "The organisation comes from the authenticated principal; the query cannot widen it. Staff use the tenant-wide list instead.",
+        "operationId": "shipmentsMine",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CREATED",
+                "DISPATCHED",
+                "IN_TRANSIT",
+                "OUT_FOR_DELIVERY",
+                "DELIVERED",
+                "DELIVERY_FAILED",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "name": "orderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "trackingNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "AWB123456",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List shipments for the caller’s own organisation",
+        "tags": [
+          "logistics"
+        ]
+      }
+    },
     "/logistics/shipments/{id}/dispatch": {
       "post": {
         "operationId": "shipmentsDispatch",
