@@ -147,8 +147,10 @@ not present it as a complete NIC calculation.
 1. **Check CI first, not this file.** Public run list:
    `https://api.github.com/repos/mdkhalid/ga_edif_pharma/actions/runs?per_page=5`;
    per-job: `https://api.github.com/repos/mdkhalid/ga_edif_pharma/commits/<sha>/check-runs`.
-   The last observed green run was at `005068c`; the code head is now `ba9e0af`.
-   Do not inherit green from this file — check the newest run.
+   The last observed runs were 115 (code head `ba9e0af`) and 116 (docs head
+   `b6ae9af`): *Tests + coverage*, *Build*, *Lint · Typecheck · Boundaries* and
+   *Security scans* green; aggregate *CI complete* and the pre-existing mobile
+   auth (A4) red. Do not inherit green from this file — check the newest run.
 2. **Next task:** P3.4 nightly payment reconciliation. It closes exit criterion
    7 and is the next large slice: a pure matcher over `payment_event` and the
    invoice register, a read-only report, and a scheduler loop under an advisory
