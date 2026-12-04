@@ -105,11 +105,17 @@ model Tenant {
   creditNoteLines         CreditNoteLine[]
   creditNoteSequences     CreditNoteSequence[]
   stockLedgerEntries      StockLedgerEntry[]
+  /// Phase 4 — Scale: table partitioning for stock_ledger.
+  /// Each tenant's stock_ledger will be range-partitioned by `createdAt` month.
+  /// The migration 2026xxxx_stock_ledger_partition adds partition tables.
   shipments               Shipment[]
   shipmentLines           ShipmentLine[]
   supportTickets          SupportTicket[]
   supportMessages         SupportMessage[]
   categories              Category[]
+  /// Phase 4 — Scale: table partitioning for audit_log.
+  /// Each tenant's audit_log will be range-partitioned by `createdAt` month.
+  /// The migration 2026xxxx_audit_log_partition adds partition tables.
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
   notificationTemplates   NotificationTemplate[]
