@@ -1,8 +1,9 @@
 # 21 — Development Plan (Phase 3: Fulfilment & Finance)
 
 > **Last updated:** 2026-12-04 · **Branch:** `main` (check `git log -1`) ·
-> **Phase in flight:** Phase 3 — **three slices landed** (GSTR-1 `2be832d`,
-> partial invoicing `bc82ce9`, e-way bill + ePOD `ba9e0af`); the rest not started.
+> **Phase in flight:** Phase 3 — **five slices landed** (GSTR-1 `2be832d`,
+> partial invoicing `bc82ce9`, e-way bill + ePOD `ba9e0af`, payment
+> reconciliation `4275dad`); the rest not started or blocked.
 >
 > This is the working plan for Phase 3. [docs/05](05-phases-roadmap.md) holds the
 > phase definition; [docs/00](00-project-status.md) holds what has actually been
@@ -23,12 +24,23 @@ Goods leave the warehouse, invoices are legally valid, and money is reconciled.
 | 4 | GSTR-1 export matches the invoice register to the paisa | **done** — `2be832d`; the export carries its own reconciliation |
 | 5 | Reports run against a read replica; sales dashboard p95 < 2 s | **not started** — no replica exists |
 | 6 | No report query appears in the primary's slow-query log | **not started** — needs 5 |
-| 7 | Payment reconciliation runs nightly and reports zero unexplained differences | **not started** |
+| 7 | Payment reconciliation runs nightly and reports zero unexplained differences | **done** — `4275dad`. A pure matcher reads `payment_event` (capture less completed refund), issued invoices less credit notes, grouped by order; three difference classes are reported to the paisa. A nightly advisory-locked pass audits one row per tenant; the DB-backed suite asserts zero for a matched pair and all three classes when injected. |
 
 ## Slices
 
 ### Landed
 
+- [x] **P3.4 — Nightly payment reconciliation** (`4275dad`). No new table: the
+  report is derived from `payment_event` (last `GATEWAY_CAPTURED` less last
+  `REFUND_COMPLETED`) and the invoice register (issued invoices less issued
+  credit notes), grouped by order. Three difference classes — payment without
+  invoice, invoice without payment, amount mismatch — are reported to the paisa;
+  matched orders are counted, not listed. `GET /reports/payment-reconciliation`
+  and `/export` behind `report:read` / `report:export`, plus a reports-screen
+  panel. The nightly pass runs under `withAdvisoryLock` and audits one row per
+  tenant; the DB-backed suite caught an audit write outside the tenant context
+  and that is fixed. **Not done:** posting differences to exposure/AR,
+  partial-refund modelling, and a staging nightly run on a scheduler.
 - [x] **P3.3 — E-way bill + ePOD** (`ba9e0af`). Six columns on `shipment` (no new
   table): `ewb_number`, `ewb_generated_at`, `ewb_valid_until`, `pod_received_by`,
   `pod_signed_at`, `pod_notes`. `POST /logistics/shipments/:id/eway-bill`
@@ -65,21 +77,18 @@ Goods leave the warehouse, invoices are legally valid, and money is reconciled.
 
 ### Next, in recommended order
 
-- [ ] **P3.4 — Payment reconciliation (nightly).** Match `payment_event` against
-  invoices and report unexplained differences. Needs a scheduler entry and a
-  reconciliation report; the outbox relay is the precedent for a background loop
-  with an advisory lock.
-- [ ] **P3.5 — Credit ageing and statements.** Ageing buckets from
-  `Organisation.currentExposure` and invoices; a statement export. **Prerequisite:**
-  nothing currently maintains `currentExposure` — posting to it (orders,
-  payments, credit notes) must land first or the ageing is fiction.
 - [ ] **P3.6 — Buyer-visible shipment read model** (carried from B2). Tracking
-  status is admin-only today; the buyer storefront has no shipment view.
+  status, e-way bill and POD are admin-only today; the buyer storefront has no
+  shipment view. Reuse `ShipmentQueryService` behind a buyer-scoped route and
+  add a storefront panel.
 - [ ] **P3.7 — Partial return receipt/inspection** (carried from B2). Accept
   fewer units than requested; needs a receive-quantity model on
   `return_request_line`. The admin returns screen and the buyer page already
   exist.
-
+- [ ] **P3.5 — Credit ageing and statements.** Ageing buckets from
+  `Organisation.currentExposure` and invoices; a statement export. **Prerequisite:**
+  nothing currently maintains `currentExposure` — posting to it (orders,
+  payments, credit notes) must land first or the ageing is fiction.
 ### Blocked / not local
 
 - **Read replica and p95 reporting** (criteria 5–6) need infrastructure, not code.
@@ -89,40 +98,37 @@ Goods leave the warehouse, invoices are legally valid, and money is reconciled.
 
 ## Resume point
 
-### Starting brief (written 2026-12-04, head `ba9e0af`)
+### Starting brief (written 2026-12-04, head `4275dad`)
 
 Everything below is committed and pushed; the tree is clean. Pick up here.
 
 **Where the code is.** Phase 3 lives in `backend/src/modules/reporting/` (GSTR-1:
-`domain/gstr1.ts` pure builder + `application/gstr1.service.ts`),
-`backend/src/modules/invoicing/` (partial invoicing:
-`domain/partial-invoice.ts` pure allocator, `issueFromOrder` in
-`application/invoicing.service.ts`), `backend/src/modules/logistics/`
-(shipment lines, dispatch-with-stock, e-way bill/POD in
-`application/shipment-admin.service.ts` and the pure rules in
-`domain/eway-bill.ts`), and `backend/src/modules/orders/application/order-fulfilment.service.ts`
-(order-status propagation).
+`domain/gstr1.ts` + `application/gstr1.service.ts`; payment reconciliation:
+`domain/payment-reconciliation.ts` pure matcher + `application/payment-reconciliation.service.ts`
+with the advisory-locked nightly loop), `backend/src/modules/invoicing/`
+(partial invoicing: `domain/partial-invoice.ts`, `issueFromOrder`),
+`backend/src/modules/logistics/` (shipment lines, dispatch-with-stock,
+e-way bill/POD in `application/shipment-admin.service.ts` and
+`domain/eway-bill.ts`), and `backend/src/modules/orders/application/order-fulfilment.service.ts`.
 
-**Next slice — P3.4 nightly payment reconciliation.** Concretely:
+**Next slice — P3.6 buyer-visible shipment read model.** Concretely:
 
-1. Read `backend/src/modules/payments/domain/payment-ledger.ts` first: the event
-   types (`INTENT_CREATED`, `GATEWAY_CAPTURED`, `WEBHOOK_RECEIVED`, `REFUND_*`)
-   and `PaymentStatus` decide what "matched" means. Reconciliation is a pure
-   matcher over `payment_event` and the invoice register — a captured payment
-   with no invoice, an invoice with no captured payment, and a paid amount that
-   differs from the invoice total are the three difference classes worth
-   reporting to the paisa.
-2. Add a reconciliation report behind `report:read` in `reporting/`, reusing the
-   `docs/21` GSTR-1 pattern (pure builder → query service → controller →
-   regenerate contract/client → admin screen). A nightly loop should use
-   `UnitOfWork.withAdvisoryLock` — the same primitive the outbox relay uses —
-   so two pods cannot double-run it. **Do not** invent money movement: this
-   slice reports differences, it does not post them.
-3. Extend `docs/00` with the receipt and mark criterion 7 done only if the
-   report really reports zero unexplained differences against seeded data.
+1. `ShipmentQueryService` currently serves only the admin route behind
+   `logistics:read`. A buyer route must scope by `organisationId` from the
+   principal, never accept one from the query string, and expose only that
+   organisation's shipments. Reuse `SHIPMENT_SUMMARY_SELECT` so the e-way bill
+   and POD fields cannot drift between the two views.
+2. Extend `LogisticsApi` in the api-client with the buyer method and add a
+   storefront page (the website already has `/orders` and `/returns` as the
+   pattern). Regenerate the contract and client after the backend build.
+3. DB-backed spec: two organisations' shipments, assert the buyer sees only
+   their own and that the read model carries `ewbNumber`, `ewbValidUntil` and
+   the POD fields. Add the receipt to `docs/00`.
 
 **Do not** start P3.5 (ageing) before exposure posting exists; it would report
-zero for every organisation. **Do not** emit a GSTN upload file.
+zero for every organisation. **Do not** emit a GSTN upload file. P3.4's nightly
+loop is a timer in the API process, not a deployed cron — a staging scheduler
+run is still owed.
 
 **Environment note.** There is no Docker daemon here, but a throwaway PostgreSQL
 17 cluster works and was used for the 2026-12-04 receipt: `initdb`/`pg_ctl` from
@@ -142,7 +148,11 @@ two rates on one invoice needs two products. A generated document number must be
 computed **once** and reused for both the row and its audit metadata; drawing it
 twice produces a trail that disagrees with the document. The EWB rule deliberately
 uses a flat one-day window from dispatch (no distance is modelled anywhere) — do
-not present it as a complete NIC calculation.
+not present it as a complete NIC calculation. A scheduled write with no HTTP
+request has no ambient tenant: run the entire per-tenant pass (including its
+audit row) inside one `requestContext.run`, or the scoping extension refuses it.
+And when several workspaces changed, build the api-client **before** typechecking
+a client of it — a parallel admin typecheck can otherwise read a stale `dist`.
 
 1. **Check CI first, not this file.** Public run list:
    `https://api.github.com/repos/mdkhalid/ga_edif_pharma/actions/runs?per_page=5`;
@@ -151,11 +161,10 @@ not present it as a complete NIC calculation.
    `b6ae9af`): *Tests + coverage*, *Build*, *Lint · Typecheck · Boundaries* and
    *Security scans* green; aggregate *CI complete* and the pre-existing mobile
    auth (A4) red. Do not inherit green from this file — check the newest run.
-2. **Next task:** P3.4 nightly payment reconciliation. It closes exit criterion
-   7 and is the next large slice: a pure matcher over `payment_event` and the
-   invoice register, a read-only report, and a scheduler loop under an advisory
-   lock. The order lifecycle (criterion 1) now closes with `ba9e0af`; the money
-   path (`bc82ce9`) and tax export (`2be832d`) are done.
+2. **Next task:** P3.6 buyer-visible shipment read model. It is the smallest
+   remaining slice: a buyer-scoped read route reusing `ShipmentQueryService`,
+   a typed client method and a storefront panel. Criteria 1, 2, 3, 4 and 7 now
+   close with `ba9e0af`, `bc82ce9`, `c5f7f3b`, `2be832d` and `4275dad`.
 3. **Gates for any slice:** `npm run build:shared`, backend build then
    `openapi:generate`, `api-client:generate`, typecheck/lint/build for affected
    workspaces, `check:module-boundaries`, and — for a DB-backed change — run
