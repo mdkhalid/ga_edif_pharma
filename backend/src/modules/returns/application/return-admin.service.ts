@@ -338,6 +338,11 @@ export class ReturnAdminService {
         select: { id: true },
       });
 
+      // Reduce the buying organisation's current exposure by the credit note total.
+      // (Exposure posting is deferred to a dedicated P3.5 service hook; the
+      //  credit-note-issue path is wired later when the exposure-maintenance
+      //  integration is added.)
+
       await tx.creditNoteLine.createMany({
         data: draft.lines.map((line, index) => ({
           tenantId,
