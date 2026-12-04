@@ -339,9 +339,21 @@ export class ReturnAdminService {
       });
 
       // Reduce the buying organisation's current exposure by the credit note total.
-      // (Exposure posting is deferred to a dedicated P3.5 service hook; the
-      //  credit-note-issue path is wired later when the exposure-maintenance
-      //  integration is added.)
+      // Prisma Decimal values are stored as strings; subtract via Number coercion
+      // (values are business-scale and well within safe integer range).
+      const creditNoteTotal = draft.totals.grandTotal.toString();
+      const organisation = await tx.organisation.findFirst({
+        where: { id: locked.organisation_id },
+        select: { currentExposure: true },
+      });
+      if (organisation === null) throw new NotFoundError('Organisation not found.');
+      const newExposure = (
+        Number(organisation.currentExposure) - Number(creditNoteTotal)
+      ).toString();
+      await tx.organisation.update({
+        where: { id: locked.organisation_id },
+        data: { currentExposure: newExposure },
+      });
 
       await tx.creditNoteLine.createMany({
         data: draft.lines.map((line, index) => ({
