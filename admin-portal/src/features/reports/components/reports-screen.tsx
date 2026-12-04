@@ -7,6 +7,7 @@ import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain
 import {
   Capability,
   type Gstr1Report,
+  type PaymentReconciliationReport,
   type ReportSummary,
 } from '@medichain/shared-types';
 
@@ -84,6 +85,31 @@ export function ReportsScreen() {
     queryFn: () =>
       callAuthed((client) =>
         createReportsApi(client).gstr1({
+          from: toIso(from, false),
+          to: toIso(to, true),
+        }),
+      ),
+  });
+
+  const exportReconciliation = useMutation({
+    mutationFn: () =>
+      callAuthed((client) =>
+        createReportsApi(client).exportReconciliation({
+          from: toIso(from, false),
+          to: toIso(to, true),
+        }),
+      ),
+    onMutate: () => setExportError(null),
+    onSuccess: (csv) => downloadCsv(csv, 'payment-reconciliation.csv'),
+    onError: (error) =>
+      setExportError(error instanceof ApiError ? error.message : 'The export failed.'),
+  });
+
+  const reconciliation = useQuery({
+    queryKey: ['reports', 'payment-reconciliation', from, to],
+    queryFn: () =>
+      callAuthed((client) =>
+        createReportsApi(client).reconciliation({
           from: toIso(from, false),
           to: toIso(to, true),
         }),
@@ -200,7 +226,126 @@ export function ReportsScreen() {
         exporting={exportGstr1.isPending}
         onExport={() => exportGstr1.mutate()}
       />
+
+      <ReconciliationPanel
+        report={reconciliation.data}
+        pending={reconciliation.isPending}
+        failed={reconciliation.isError}
+        canExport={canExport}
+        exporting={exportReconciliation.isPending}
+        onExport={() => exportReconciliation.mutate()}
+      />
     </div>
+  );
+}
+
+/**
+ * Nightly payment reconciliation, read on demand.
+ *
+ * The night's claim is checkable here: the panel shows how many orders matched
+ * and lists only the ones that did not. This is a report, not a posting — there
+ * is no button that moves money or changes an exposure.
+ */
+function ReconciliationPanel({
+  report,
+  pending,
+  failed,
+  canExport,
+  exporting,
+  onExport,
+}: {
+  report: PaymentReconciliationReport | undefined;
+  pending: boolean;
+  failed: boolean;
+  canExport: boolean;
+  exporting: boolean;
+  onExport: () => void;
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Payment reconciliation</CardTitle>
+        <CardDescription>
+          Captured money from the payment ledger against issued invoices less
+          credit notes, grouped by order. Differences are reported to the paisa;
+          nothing is posted.
+        </CardDescription>
+      </CardHeader>
+
+      <div className="space-y-3 px-6 pb-6">
+        {pending ? (
+          <div className="h-12 animate-pulse rounded bg-slate-200" />
+        ) : failed || report === undefined ? (
+          <p className="text-sm text-slate-500">Could not build the reconciliation report.</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span
+                className={`rounded-full px-2 py-1 text-xs ring-1 ${
+                  report.summary.balanced
+                    ? 'bg-green-50 text-green-700 ring-green-600/20'
+                    : 'bg-amber-50 text-amber-700 ring-amber-600/20'
+                }`}
+              >
+                {report.summary.balanced ? 'all explained' : 'needs attention'}
+              </span>
+              <span className="text-slate-600">
+                {report.summary.orderCount} order{report.summary.orderCount === 1 ? '' : 's'} ·{' '}
+                {report.summary.matchedOrderCount} matched ·{' '}
+                {report.summary.differenceCount} unexplained
+              </span>
+              <span className="text-slate-600">
+                captured ₹{report.summary.capturedTotal} · billed ₹
+                {report.summary.invoicedTotal} · net ₹{report.summary.netDifference}
+              </span>
+            </div>
+
+            <table className="w-full border border-slate-200 text-sm">
+              <thead>
+                <tr className="bg-slate-50 text-left">
+                  <th className="p-2">Order</th>
+                  <th className="p-2">Difference</th>
+                  <th className="p-2">Paid</th>
+                  <th className="p-2">Invoiced</th>
+                  <th className="p-2">Δ (paid − invoiced)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.rows.length === 0 ? (
+                  <tr>
+                    <td className="p-2 text-slate-500" colSpan={5}>
+                      No unexplained orders in this window.
+                    </td>
+                  </tr>
+                ) : (
+                  report.rows.map((row) => (
+                    <tr key={row.orderId} className="border-t border-slate-200">
+                      <td className="p-2 font-mono text-xs">{row.orderId.slice(0, 8)}</td>
+                      <td className="p-2 text-amber-700">{row.type.toLowerCase().replaceAll('_', ' ')}</td>
+                      <td className="p-2">₹{row.paid}</td>
+                      <td className="p-2">₹{row.invoiced}</td>
+                      <td className="p-2 text-red-700">₹{row.difference}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+
+            {canExport ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                type="button"
+                disabled={exporting}
+                onClick={onExport}
+              >
+                {exporting ? 'Exporting…' : 'Export reconciliation CSV'}
+              </Button>
+            ) : null}
+          </>
+        )}
+      </div>
+    </Card>
   );
 }
 

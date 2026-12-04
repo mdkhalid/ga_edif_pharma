@@ -3487,6 +3487,85 @@
         ]
       }
     },
+    "/reports/payment-reconciliation": {
+      "get": {
+        "description": "Read-only: unexplained orders are reported to the paisa, never posted. A nightly run audits the same figures under an advisory lock.",
+        "operationId": "reportsReconciliationReport",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reconcile captured payments against issued invoices by order",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/reports/payment-reconciliation/export": {
+      "get": {
+        "operationId": "reportsReconciliationExport",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download the unexplained reconciliation rows as CSV",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/jobs": {
       "get": {
         "operationId": "jobsList",

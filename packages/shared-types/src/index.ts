@@ -26,6 +26,7 @@ export * from './audit';
 export * from './users-roles';
 export * from './reports';
 export * from './gstr1';
+export * from './payment-reconciliation';
 export * from './jobs';
 export * from './returns';
 export * from './logistics';

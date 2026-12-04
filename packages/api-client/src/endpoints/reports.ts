@@ -1,4 +1,8 @@
-import type { Gstr1Report, ReportSummary } from '@medichain/shared-types';
+import type {
+  Gstr1Report,
+  PaymentReconciliationReport,
+  ReportSummary,
+} from '@medichain/shared-types';
 
 import { unwrap, unwrapText, type MediChainClient } from '../client';
 
@@ -28,6 +32,13 @@ export interface ReportsApi {
   gstr1(options?: SummaryReportOptions): Promise<Gstr1Report>;
   /** The 4A rows as CSV text, bounded by the same window. */
   exportGstr1(options?: SummaryReportOptions): Promise<string>;
+  /**
+   * Payment ledger versus invoice register, grouped by order. Check
+   * `summary.balanced` before treating the night as explained.
+   */
+  reconciliation(options?: SummaryReportOptions): Promise<PaymentReconciliationReport>;
+  /** The unexplained reconciliation rows as CSV text. */
+  exportReconciliation(options?: SummaryReportOptions): Promise<string>;
 }
 
 export function createReportsApi(client: MediChainClient): ReportsApi {
@@ -56,6 +67,21 @@ export function createReportsApi(client: MediChainClient): ReportsApi {
     async exportGstr1(options = {}) {
       return unwrapText(
         await client.GET('/reports/gstr1/export', {
+          params: { query: options },
+          parseAs: 'text',
+        }),
+      );
+    },
+
+    async reconciliation(options = {}) {
+      return unwrap<PaymentReconciliationReport>(
+        await client.GET('/reports/payment-reconciliation', { params: { query: options } }),
+      );
+    },
+
+    async exportReconciliation(options = {}) {
+      return unwrapText(
+        await client.GET('/reports/payment-reconciliation/export', {
           params: { query: options },
           parseAs: 'text',
         }),

@@ -398,6 +398,49 @@ describe('reports.gstr1', () => {
   });
 });
 
+describe('reports.payment reconciliation', () => {
+  it('unwraps the report and keeps the date window', async () => {
+    const summary = {
+      capturedTotal: '100.00',
+      invoicedTotal: '100.00',
+      netDifference: '0.00',
+      matchedOrderCount: 1,
+      differenceCount: 0,
+      balanced: true,
+      orderCount: 1,
+    };
+    const harness = createHarness(() =>
+      jsonResponse({ data: { period: { from: null, to: null }, rows: [], summary } }),
+    );
+
+    const report = await createReportsApi(harness.client).reconciliation({
+      to: '2026-12-04T23:59:59.999Z',
+    });
+
+    expect(report.summary.balanced).toBe(true);
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/reports/payment-reconciliation');
+    expect(harness.requests[0]?.url.searchParams.get('to')).toBe('2026-12-04T23:59:59.999Z');
+  });
+
+  it('reads the unexplained rows as CSV text', async () => {
+    const csv = '"order_id","type","difference"\n"o-1","amount_mismatch","1.00"\n';
+    const harness = createHarness(
+      () =>
+        new Response(csv, {
+          status: 200,
+          headers: { 'content-type': 'text/csv; charset=utf-8' },
+        }),
+    );
+
+    const body = await createReportsApi(harness.client).exportReconciliation();
+
+    expect(body).toBe(csv);
+    expect(harness.requests[0]?.url.pathname).toBe(
+      '/api/v1/reports/payment-reconciliation/export',
+    );
+  });
+});
+
 describe('pricing.simulate', () => {
   it('posts the lines and unwraps the result', async () => {
     const harness = createHarness(() =>
