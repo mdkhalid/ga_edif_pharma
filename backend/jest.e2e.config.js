@@ -12,4 +12,6 @@ module.exports = {
   testTimeout: 60_000,
   maxWorkers: 1,
   collectCoverage: false,
+  // The booted Nest app keeps background handles (Redis reconnect, timers).
+  forceExit: true,
 };
