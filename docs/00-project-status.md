@@ -103,7 +103,7 @@ than merely written, and what is still open. Where this file and
 | 3 | Fulfilment & Finance | **Done** — all Phase 3 criteria met: e-way bill + ePOD (`ba9e0af`), partial invoicing (`bc82ce9`), returns credit note (`c5f7f3b`), GSTR-1 export (`2be832d`), nightly payment reconciliation (`4275dad`), buyer-visible shipment read, partial return receipt, and P3.5 credit ageing exposure maintenance wired. | ~60% |
 | 4 | Scale & Mobile GA | **In flight** — database infrastructure: Redis cluster mode is wired (`REDIS_CLUSTER_NODES`), and `stock_ledger_entry` / `audit_log` are monthly range-partitioned with a scheduler keeping partitions ahead of writes. Verified against a real PostgreSQL 17 (2026-12-05). Still owed: read replicas, 10× load test, mobile store releases, service extraction. | ~20% |
 | 5 | Intelligence | Not started | 0% |
-| 6 | Compliance & Multi-tenant | Not started | 0% |
+| 6 | Compliance & Multi-tenant | Not started (**deferred — do not pick up for now**) | 0% |
 
 **Overall: ~33% of the seven-phase programme.** Phase 3 has five slices down;
 its plan is [docs/21](21-development-plan-phase3.md). Two things changed the phase
@@ -1419,8 +1419,12 @@ typecheck/lint/build for affected workspaces; `npm run check:module-boundaries`;
 No Redis server is running locally, so the four idempotency cases in `test:all`
 cannot pass here — say so plainly rather than claiming a full green suite.
 
+**CI (observed 2026-12-05):** run 133 (`c136f89`, includes `a399fc1`) — `Tests + coverage`/`Lint · Typecheck · Boundaries`/`Security scans`/`Build` ✅, `Mobile auth (live API)` ❌ (only failing step: “Mobile auth flow”; passes locally 18/18), `CI complete` ❌ (aggregate). Run 135 (`ca77a53`) was in progress at observation time.
+
+**2026-12-05 (local):** fixed a lost-update in return credit-note issuance — organisation exposure is now decremented under a row lock (`lockById`) with a tenant-scoped `updateMany` (`51f21c1`); unit tests updated/passing. Not DB-concurrency-tested.
+
 **Still owed:** a live Redis Cluster run (compose at
 `infra/docker/docker-compose.redis-cluster.yml`), a real replica lag/fallback
-exercise, a real external-gateway payment webhook smoke (provider sandbox), a CI
-observation at the code head, and a staging scheduler deployment so partition
-maintenance runs outside a developer machine.
+exercise, a real external-gateway payment webhook smoke (provider sandbox), a
+mobile-e2e CI root-cause fix (log now printed by CI), and a staging scheduler
+deployment so partition maintenance runs outside a developer machine.
