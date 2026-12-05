@@ -1263,7 +1263,7 @@ reached rather than quietly reporting latency for load that never arrived.
 | 1 | Placement throughput on real disk | The one unmet criterion. The latency budget is met with large headroom; the rate needs a staging run | `npm run load:orders` on staging |
 | 2 | The 30 s notification bound | No mail or SMS provider is reachable here, so delivery timing is unmeasured | a staging provider |
 | 3 | Admin UI screens, onboarding wizard, document upload | Order list/detail now includes manual status transitions (`699dc1a`). Buyer approval queue, catalogue CRUD and the onboarding wizard/upload remain | `admin-portal/`, `website/` |
-| 4 | Mobile storefront | Auth shell only; never run on a device in this environment | `mobile/` |
+| 4 | Mobile storefront | Storefront flow wired in code (catalog/salt search/product detail/cart/checkout/orders/reorder); typechecked, not rendered on a real device in this environment | `mobile/` |
 | 5 | ~~Outbox relay~~ — closed 2026-11-24 | P10: `OutboxService` records `order.placed` in the placement transaction and the relay retries with backoff, dead-lettering exhausted events | — |
 | 6 | ~~Confirm remote CI green~~ — **superseded** | This row said "the workflow has still never run on a runner". It has, dozens of times, and the answer is red: see §5. Tracked at the top of §5 now, not here | — |
 | 7 | `DEV_DATABASE_URL` / `KUBE_CONFIG` | The last open Phase 0 criterion | GitHub → Environments → `dev` |

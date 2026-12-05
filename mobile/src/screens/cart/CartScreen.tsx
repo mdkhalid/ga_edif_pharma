@@ -1,4 +1,6 @@
 import { ApiError, createCartApi, createOrdersApi } from '@medichain/api-client';
+import { useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text } from 'react-native';
@@ -8,6 +10,7 @@ import { Input } from '../../components/ui/Input';
 import { Card, Screen } from '../../components/ui/Screen';
 import { callAuthedClient, idempotencyKey } from '../../lib/api/client';
 import { apiErrorMessage } from '../../lib/api/message';
+import type { AppTabParamList } from '../../navigation/types';
 import { colors, spacing, typography } from '../../theme';
 
 /**
@@ -16,10 +19,11 @@ import { colors, spacing, typography } from '../../theme';
  * The cart is read from the server, not from local state: unit price and stock
  * are recomputed on every change, so a price change between adding an item and
  * paying is reflected rather than silently honoured. Checkout deliberately
- * shows server errors verbatim — prescription, credit and stock gates all live
+ * shows server errors verbatim - prescription, credit and stock gates all live
  * there, and a generic "order failed" would leave the buyer guessing.
  */
 export function CartScreen() {
+  const navigation = useNavigation<BottomTabNavigationProp<AppTabParamList, 'Cart'>>();
   const queryClient = useQueryClient();
   const [address, setAddress] = useState('');
 
@@ -69,12 +73,14 @@ export function CartScreen() {
               ? 'Your cart is empty. Add a product from the catalogue to get started.'
               : apiErrorMessage(cart.error)}
           </Text>
+          <Button title="Browse catalogue" variant="secondary" onPress={() => navigation.navigate('Catalog')} />
         </Card>
       ) : (
         <>
           {lines.length === 0 ? (
             <Card>
               <Text style={styles.body}>Your cart is empty.</Text>
+              <Button title="Browse catalogue" variant="secondary" onPress={() => navigation.navigate('Catalog')} />
             </Card>
           ) : (
             <FlatList
@@ -90,12 +96,6 @@ export function CartScreen() {
                       ₹{item.unitPrice} each · {item.available} available
                     </Text>
                     <Text style={styles.total}>₹{item.lineTotal}</Text>
-                    <Button
-                      title="Remove"
-                      variant="secondary"
-                      loading={remove.isPending}
-                      onPress={() => remove.mutate(item.productId)}
-                    />
                     <Text style={styles.muted}>Quantity: {item.quantity}</Text>
                     <Button
                       title="Decrease"
@@ -113,6 +113,12 @@ export function CartScreen() {
                       onPress={() =>
                         update.mutate({ productId: item.productId, quantity: quantity + 1 })
                       }
+                    />
+                    <Button
+                      title="Remove"
+                      variant="secondary"
+                      loading={remove.isPending}
+                      onPress={() => remove.mutate(item.productId)}
                     />
                   </Card>
                 );
@@ -139,7 +145,10 @@ export function CartScreen() {
               <Text style={styles.error}>{apiErrorMessage(place.error)}</Text>
             ) : null}
             {place.isSuccess ? (
-              <Text style={styles.success}>Order {place.data.id.slice(0, 8)} placed.</Text>
+              <>
+                <Text style={styles.success}>Order {place.data.id.slice(0, 8)} placed.</Text>
+                <Button title="View orders" variant="secondary" onPress={() => navigation.navigate('Orders')} />
+              </>
             ) : null}
           </Card>
         </>
