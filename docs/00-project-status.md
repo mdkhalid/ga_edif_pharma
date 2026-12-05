@@ -958,7 +958,7 @@ a real streaming replica / lag-fallback exercise, or a CI observation.
 | 4 | **Set `LOAD_TEST_BASE_URL` / `LOAD_TEST_PASSWORD`** | Without them the weekly k6 job reports that it is skipped | GitHub → Secrets |
 | 5 | **Render the mobile app on a device** | The auth flow is now verified at runtime headlessly; only the UI layer has never been rendered, and a device is the only way to exercise the real Keychain | `npm run dev:mobile` |
 | 6 | **Admin MFA — closed 2026-09-22** | Landed: backend TOTP enrolment + second-factor sign-in (`203f16f`), wired through the admin BFF/login UI, website challenge handling and mobile guard (`221b3ce`) | — |
-| 7 | **The remaining `test-concurrency` money-path cases** | Covered: oversell (`order-placement`), invoice numbering, and duplicate payment webhook delivery (`payment-webhook.concurrency-spec.ts`, real Postgres). Not covered: credit-limit enforcement under contention (no enforced credit-limit write path yet) and a persisted stock-ledger balance invariant under concurrent writes (no concurrent stock-ledger append command path beyond shipment dispatch/locking). | `backend/test/concurrency/` |
+| 7 | **The remaining `test-concurrency` money-path cases** | Covered: oversell (`order-placement`), invoice numbering, duplicate payment webhook delivery (`payment-webhook.concurrency-spec.ts`), and credit-note exposure decrement under contention (`credit-note-exposure.concurrency-spec.ts`, real Postgres; fix `51f21c1`/`f249492`). Not covered: credit-limit enforcement under contention (no enforced credit-limit write path yet) and a persisted stock-ledger balance invariant under concurrent writes (no concurrent stock-ledger append command path beyond shipment dispatch/locking). | `backend/test/concurrency/` |
 | 8 | **The `contract` and `test-e2e` jobs** | The OpenAPI diff and regenerated client are enforced inside the Build job; breaking-change detection and consumer-driven tests are still owed, and `test/e2e` has no specs | parked block in `ci.yml` |
 | 9 | ~~**P6 Payments is not end to end (A11)** - closed 2026-11-27 (`926b287`)~~ | Gateway adapter, `Payment`/`PaymentEvent` models + migration, repository, service, five routes and typed client landed. Duplicate webhooks are blocked by a unique index inside the append transaction; invalid signatures get 400 before any DB read. The admin screen landed 2026-11-30 (`206eb9d`). 2026-12-05 (`a399fc1`): `withoutTenantScope` now creates an explicit unscoped context when no ambient request exists (fixes webhook/job callers), and a DB-backed webhook integration proves duplicate redelivery + concurrent-delivery collapse + amount-mismatch rejection against real Postgres. 2026-12-05 (local): live-HTTP exercise against a running API (`POST /api/v1/payments/webhooks`, signed HMAC, real Postgres) returned `200 {received:true,duplicate:false}`, redelivery `200 {duplicate:true}`, bad signature `400`, and DB showed one `GATEWAY_CAPTURED` event / payment `CAPTURED`. **Still owed:** a real external-gateway callback smoke (provider sandbox) when credentials exist. | `backend/src/modules/payments/`, `admin-portal/src/features/payments/`, `backend/openapi.json`, `docs/20` A11 |
 | 10 | ~~**Audit Swagger DTOs for untyped optional fields (A12)** — closed 2026-11-27 (`b7aeedc`)~~ | Audited all 13 backend DTO files and the whole OpenAPI document: no further untyped fields. Two regression tests in the api-client contract suite scan the document and the generated client; both verified to fail on a reintroduced defect. api-client 63/63, typecheck ✅ | `docs/20` A12 |
@@ -1421,10 +1421,15 @@ cannot pass here — say so plainly rather than claiming a full green suite.
 
 **CI (observed 2026-12-05):** run 133 (`c136f89`, includes `a399fc1`) — `Tests + coverage`/`Lint · Typecheck · Boundaries`/`Security scans`/`Build` ✅, `Mobile auth (live API)` ❌ (only failing step: “Mobile auth flow”; passes locally 18/18), `CI complete` ❌ (aggregate). Run 135 (`ca77a53`) was in progress at observation time.
 
-**2026-12-05 (local):** fixed a lost-update in return credit-note issuance — organisation exposure is now decremented under a row lock (`lockById`) with a tenant-scoped `updateMany` (`51f21c1`); unit tests updated/passing. Not DB-concurrency-tested.
+**2026-12-05 (local):** fixed a lost-update in return credit-note issuance — organisation exposure is now decremented under a row lock (`lockById`) with a tenant-scoped `updateMany` (`51f21c1`, column-name corrected `f249492`); DB-backed concurrency spec passes (2 concurrent credit notes => exposure decremented exactly twice).
 
-**Still owed:** a live Redis Cluster run (compose at
-`infra/docker/docker-compose.redis-cluster.yml`), a real replica lag/fallback
-exercise, a real external-gateway payment webhook smoke (provider sandbox), a
-mobile-e2e CI root-cause fix (log now printed by CI), and a staging scheduler
-deployment so partition maintenance runs outside a developer machine.
+**Config / infra to do later (tracked, not blocking dev):**
+- `DEV_DATABASE_URL` + `KUBE_CONFIG` (and dev environment) for real auto-deploy to `dev`.
+- `LOAD_TEST_BASE_URL` + `LOAD_TEST_PASSWORD` for the k6 load-test CI job.
+- Staging scheduler deployment so partition maintenance runs outside a developer machine.
+- Live Redis Cluster smoke (`infra/docker/docker-compose.redis-cluster.yml`) + production `REDIS_CLUSTER_NODES`.
+- Real Postgres streaming replica + `DATABASE_REPLICA_URL` smoke (lag/health/fallback).
+- Real external payment-gateway sandbox credentials + live webhook callback smoke.
+- Mobile store/release config (signing, store listings, OTA/crash reporting keys) when going to GA.
+
+**Still owed (dev/verification):** mobile-e2e CI root-cause fix (log now printed by CI), 10× load test/perf tuning, mobile GA/release pipeline + real-device render, service extraction (ADR-000), remaining concurrency money-path cases where no enforced write path exists (credit-limit enforcement; persisted stock-ledger append race beyond locked dispatch).
