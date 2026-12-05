@@ -2333,9 +2333,20 @@ export interface components {
             /** @example Outside the return window */
             reason: string;
         };
+        ReceiveLineDto: {
+            /** @example 3f3c8c4e-9f2a-4b6d-8e1f-2a3b4c5d6e7f */
+            productId: string;
+            /**
+             * @description Decimal string, >= 0 and <= requested quantity.
+             * @example 3
+             */
+            receiveQuantity: string;
+        };
         ReceiveReturnDto: {
             /** @example WH-1 */
             warehouseId: string;
+            /** @description Per-line receive quantities. If omitted, the full line quantity is received. */
+            lines?: components["schemas"]["ReceiveLineDto"][];
         };
         CreditNoteReturnDto: {
             /**

@@ -5809,6 +5809,24 @@
           "reason"
         ]
       },
+      "ReceiveLineDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "example": "3f3c8c4e-9f2a-4b6d-8e1f-2a3b4c5d6e7f"
+          },
+          "receiveQuantity": {
+            "type": "string",
+            "example": "3",
+            "description": "Decimal string, >= 0 and <= requested quantity."
+          }
+        },
+        "required": [
+          "productId",
+          "receiveQuantity"
+        ]
+      },
       "ReceiveReturnDto": {
         "type": "object",
         "properties": {
@@ -5816,6 +5834,13 @@
             "type": "string",
             "example": "WH-1",
             "maxLength": 100
+          },
+          "lines": {
+            "description": "Per-line receive quantities. If omitted, the full line quantity is received.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiveLineDto"
+            }
           }
         },
         "required": [
