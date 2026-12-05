@@ -101,7 +101,7 @@ than merely written, and what is still open. Where this file and
 | 1 | Core Commerce MVP | **In flight — six of seven exit criteria met and verified against a real database and a real Redis; admin MFA landed end-to-end; remaining work is UI (wizard, admin screens, mobile storefront) plus the throughput run** | ~80% |
 | 2 | Commercial Engine | **In flight — P1–P11 landed (engine, pricing, schemes, stock ledger, credit, payments, invoicing + PDF, prescriptions, outbox relay, notifications and the admin screens incl. payments, audit trail, logistics and support), verified against a real database in the 2026-11-27 pass: `test:all` 568/568, coverage gate passed. Returns receive/credit adds a persisted stock ledger and a GST credit note; shipment dispatch/delivery propagates the order status and now moves stock through shipment lines (2026-12-03). The 2026-11-30 through 2026-12-03 screens are typecheck/lint/build-verified only** | ~94% |
 | 3 | Fulfilment & Finance | **Done** — all Phase 3 criteria met: e-way bill + ePOD (`ba9e0af`), partial invoicing (`bc82ce9`), returns credit note (`c5f7f3b`), GSTR-1 export (`2be832d`), nightly payment reconciliation (`4275dad`), buyer-visible shipment read, partial return receipt, and P3.5 credit ageing exposure maintenance wired. | ~60% |
-| 4 | Scale & Mobile GA | **In flight** — database infrastructure: read replicas, Redis cluster, table partitioning for `stock_ledger` and `audit_log`; partitioning annotations added to Prisma schema (see schema.prisma). Mobile: app store release tracking. Redis cluster integration underway; partitioning migrations in progress. First priority: Redis cluster + partitioning migrations; 10× traffic headroom. | ~10% |
+| 4 | Scale & Mobile GA | **In flight** — database infrastructure: Redis cluster mode is wired (`REDIS_CLUSTER_NODES`), and `stock_ledger_entry` / `audit_log` are monthly range-partitioned with a scheduler keeping partitions ahead of writes. Verified against a real PostgreSQL 17 (2026-12-05). Still owed: read replicas, 10× load test, mobile store releases, service extraction. | ~20% |
 | 5 | Intelligence | Not started | 0% |
 | 6 | Compliance & Multi-tenant | Not started | 0% |
 
@@ -895,6 +895,35 @@ per-tenant pass now runs inside one context, and the suite asserts one audit
 row per tenant. No money is moved or exposure posted — this is a report. Code
 commit `4275dad`. Not performed here: a browser render or a live-API call.
 
+### 2026-12-05 — Redis cluster mode and monthly partitioning (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Backend typecheck / lint | `npm run typecheck`, `npm run lint --workspace=@medichain/backend` | pass (both configs), 0 errors / 21-warning baseline |
+| Backend build / boundaries | `npm run build --workspace=@medichain/backend`, `npm run check:module-boundaries` | pass; boundaries OK — 262 files |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **697/697**, incl. new Redis-topology and partition-maintenance specs |
+| Migrations | `npm run db:migrate --workspace=@medichain/backend` vs PostgreSQL 17 | both new migrations applied; 1421 audit rows preserved |
+| Prisma drift | `npx prisma migrate diff --from-migrations … --to-schema-datamodel …` | no drift on either partitioned table; one pre-existing `user_role.scope_regions` default difference |
+| DB-backed integration | `npx jest --config jest.integration.config.js --runInBand` (excluding Redis-only idempotency) | **22 suites / 95 tests pass**, incl. 4 new partitioning cases |
+| Diff hygiene | `git diff --check` | clean |
+
+`RedisService` now builds either a standalone client (`REDIS_URL`) or a
+`Redis.Cluster` from `REDIS_CLUSTER_NODES`. Degraded/fail-open behaviour, lazy
+connect, capped backoff and the explicit prefix are identical in both. Cluster
+mode adds three guards the rest of the code relies on: SCAN walks every master,
+DEL is per-key to avoid CROSSSLOT, and Lua scripts must be single-key. Seeds are
+parsed at boot, so a malformed entry fails startup rather than the first request.
+
+`stock_ledger_entry` is partitioned by `occurred_at` and `audit_log` by
+`created_at` (monthly ranges, ±6 months on deploy, plus DEFAULT). Both tables
+were rebuilt inside the migration transaction; the PK now includes the partition
+key, and the audit_log append-only triggers and grants were recreated and proved
+still firing. `medichain_ensure_monthly_partition()` plus an hourly scheduler
+role task keep four months ahead of writes. No HTTP contract or generated client
+changed. Code commit `5069f55`. Not performed here: a live Redis Cluster run
+(no Docker daemon; the topology logic is unit-tested with a mocked ioredis) or
+a CI observation.
+
 ---
 
 ## 5. Open items, in priority order
@@ -1278,7 +1307,11 @@ These are baked into the design and cheap to change now, expensive later:
 
 ---
 
-## 10. Handoff to the next session (after 2026-12-04)
+## 10. Handoff to the next session (after 2026-12-04) — superseded
+
+**The block below was written at head `4275dad` and is now historical: Phase 3
+is done and Phase 4 has started. See §11 at the end of this file for the current
+handoff.** Check `git log -1` before trusting any status line anywhere here.
 
 Everything is committed and pushed at head `4275dad`; the tree is clean. Check
 `git log -1` and the newest CI run before trusting any status line in this file.
@@ -1335,3 +1368,36 @@ The 2026-12-03/04 commits, in order:
    live-API call was possible here; say so plainly.
 5. **Commit pattern used here:** code first, docs with the real SHA second, CI
    observation third; push after each, and never copy "green" from a document.
+
+---
+
+## 11. Handoff to the next session (after 2026-12-05)
+
+**Start with CI, not with this file.** Check the newest run at
+`https://api.github.com/repos/mdkhalid/ga_edif_pharma/actions/runs?per_page=5`
+and the per-job check-runs for `HEAD`. Nothing here inherits green from a doc.
+
+Phase 4 database infrastructure landed: Redis cluster support and monthly
+partitioning, verified locally as recorded in §4 (2026-12-05). The stale Phase 3
+brief in §10 should be treated as history; its P3.6/P3.7/P3.5 slices are done.
+Code head after this slice: `5069f55`.
+
+**Recommended next slice:** read replicas for reporting (Phase 3 criteria 5–6),
+then the 10× load test. The reporting queries currently use the primary; a
+replica URL needs a second Prisma client behind a read-only port, with the
+tenant-scoping extension applied to it too. `RedisService` is the pattern for
+adding an opt-in topology behind configuration. After that, mobile store
+releases and service extraction are the remaining Phase 4 scope.
+
+**Gates for any slice:** `npm run build:shared`; backend build before
+`openapi:generate`; `api-client:generate` before typechecking its consumers;
+typecheck/lint/build for affected workspaces; `npm run check:module-boundaries`;
+`git diff --check`. A real PostgreSQL 17 is available locally on port 55433
+(no Docker daemon): set `DATABASE_URL` explicitly and run `db:migrate`/`db:seed`.
+No Redis server is running locally, so the four idempotency cases in `test:all`
+cannot pass here — say so plainly rather than claiming a full green suite.
+
+**Still owed from this slice:** a live Redis Cluster run (the seeded cluster
+compose at `infra/docker/docker-compose.redis-cluster.yml` could not be started
+without Docker), a CI observation at the code head, and a staging scheduler
+deployment so the partition maintenance task runs outside a developer machine.

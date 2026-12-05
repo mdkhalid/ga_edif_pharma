@@ -442,6 +442,10 @@ evidence.
 | Integrations | API keys for buyer ERP integration, webhooks out |
 | Ops | Full Grafana dashboards, alerting rules, SLO tracking, error budget policy |
 
+**Done 2026-12-05:** Redis cluster mode (`REDIS_CLUSTER_NODES`) and monthly range
+partitioning of `stock_ledger_entry` / `audit_log`, with a scheduler task keeping
+partitions ahead of writes. Read replicas and the 10× load test remain open.
+
 ### Exit criteria
 
 - [ ] Sustained 2,000 RPS on read endpoints with p95 < 200 ms and < 1% error rate.
