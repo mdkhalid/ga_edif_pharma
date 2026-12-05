@@ -312,6 +312,10 @@ jobs:
       - name: Mobile auth flow
         run: npm run test:integration --workspace=@medichain/mobile
 
+      - name: Show API log on failure
+        if: failure()
+        run: tail -n 200 /tmp/api.log || true
+
       - name: Upload API log
         if: always()
         uses: actions/upload-artifact@v4
