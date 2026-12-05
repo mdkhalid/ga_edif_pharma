@@ -60,6 +60,13 @@ export const envSchema = z
     DATABASE_STATEMENT_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
     DATABASE_IDLE_IN_TX_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
     DATABASE_SYNCHRONIZE: booleanFromEnv(false),
+    /**
+     * Optional read replica. When unset, read-routed queries use the primary
+     * (so a single-node deployment behaves exactly as before). The replica must
+     * be a physical standby / read replica of the primary — the same schema,
+     * same tenant-scoping rules, possibly lagged.
+     */
+    DATABASE_REPLICA_URL: z.string().min(1).optional(),
 
     // -------------------------------------------------------------- redis
     /**

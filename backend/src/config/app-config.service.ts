@@ -91,8 +91,11 @@ export class AppConfigService {
   // ------------------------------------------------------------- database
 
   get database() {
+    const replicaUrl = this.raw.DATABASE_REPLICA_URL?.trim() || undefined;
     return {
       url: this.raw.DATABASE_URL,
+      replicaUrl,
+      replicaEnabled: replicaUrl !== undefined,
       poolMin: this.raw.DATABASE_POOL_MIN,
       poolMax: this.raw.DATABASE_POOL_MAX,
       statementTimeoutMs: this.raw.DATABASE_STATEMENT_TIMEOUT_MS,

@@ -2,10 +2,13 @@ import { Global, Module } from '@nestjs/common';
 
 import {
   PrismaService,
+  ReplicaPrismaService,
   PRISMA_EXTENDED,
+  PRISMA_READ,
   extendPrismaClient,
   type ExtendedPrismaClient,
 } from './prisma.service';
+import { AppConfigService } from '../config/app-config.service';
 import { UnitOfWork } from './unit-of-work';
 import { PartitionMaintenanceService } from './partition-maintenance.service';
 
@@ -38,14 +41,32 @@ import { PartitionMaintenanceService } from './partition-maintenance.service';
 @Module({
   providers: [
     PrismaService,
+    ReplicaPrismaService,
     {
       provide: PRISMA_EXTENDED,
       useFactory: (base: PrismaService): ExtendedPrismaClient => extendPrismaClient(base),
       inject: [PrismaService],
     },
+    {
+      provide: PRISMA_READ,
+      useFactory: (
+        base: PrismaService,
+        replica: ReplicaPrismaService,
+        config: AppConfigService,
+      ): ExtendedPrismaClient =>
+        config.database.replicaEnabled ? extendPrismaClient(replica) : extendPrismaClient(base),
+      inject: [PrismaService, ReplicaPrismaService, AppConfigService],
+    },
     UnitOfWork,
     PartitionMaintenanceService,
   ],
-  exports: [PrismaService, PRISMA_EXTENDED, UnitOfWork, PartitionMaintenanceService],
+  exports: [
+    PrismaService,
+    ReplicaPrismaService,
+    PRISMA_EXTENDED,
+    PRISMA_READ,
+    UnitOfWork,
+    PartitionMaintenanceService,
+  ],
 })
 export class DatabaseModule {}

@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import { AppConfigService } from '../../config/app-config.service';
-import { PrismaService } from '../../database/prisma.service';
+import { PrismaService, ReplicaPrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../infra/cache/redis.service';
 
 /**
@@ -68,6 +68,7 @@ export class HealthService {
   constructor(
     private readonly config: AppConfigService,
     private readonly prisma: PrismaService,
+    private readonly replica: ReplicaPrismaService,
     private readonly redis: RedisService,
   ) {}
 
@@ -94,9 +95,14 @@ export class HealthService {
    * balancer route around a sick pod.
    */
   async ready(): Promise<HealthReport> {
-    const [postgres, redis] = await Promise.all([this.checkPostgres(), this.checkRedis()]);
+    const [postgres, postgresReplica, redis] = await Promise.all([
+      this.checkPostgres(),
+      this.checkPostgresReplica(),
+      this.checkRedis(),
+    ]);
 
-    const checks = { postgres, redis };
+    const checks: Record<string, DependencyCheck> = { postgres, redis };
+    if (postgresReplica !== null) checks.postgresReplica = postgresReplica;
     const status = this.aggregate(checks);
 
     if (status === 'unavailable') {
@@ -135,6 +141,20 @@ export class HealthService {
     return latencyMs === null
       ? { status: 'down', latencyMs: null, required: true, message: 'Postgres is unreachable.' }
       : { status: 'up', latencyMs, required: true };
+  }
+
+  private async checkPostgresReplica(): Promise<DependencyCheck | null> {
+    if (!this.config.database.replicaEnabled) return null;
+    const latencyMs = await this.replica.ping();
+    return latencyMs === null
+      ? {
+          status: 'down',
+          latencyMs: null,
+          required: false,
+          message:
+            'Postgres replica is unreachable. Read-routed queries may fall behind or fail over to primary.',
+        }
+      : { status: 'up', latencyMs, required: false };
   }
 
   private async checkRedis(): Promise<DependencyCheck> {

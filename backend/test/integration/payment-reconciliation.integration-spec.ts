@@ -30,7 +30,12 @@ describe('payment reconciliation (integration)', () => {
 
   beforeAll(async () => {
     prisma = createTestPrisma();
-    service = new PaymentReconciliationService(prisma, new UnitOfWork(prisma), new AuditService(prisma));
+    service = new PaymentReconciliationService(
+      prisma,
+      prisma,
+      new UnitOfWork(prisma),
+      new AuditService(prisma),
+    );
 
     for (const tenant of TENANTS) await dropTenant(tenant.id);
 

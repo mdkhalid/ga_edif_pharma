@@ -46,7 +46,7 @@ describe('scheme management (integration)', () => {
     );
     expect(created.id).toBeTruthy();
 
-    const list = await asTenantUser(tenantId, async () => schemes.list(tenantId, {}));
+    const list = await asTenantUser(tenantId, async () => schemes.list(tenantId, { pageSize: 100 }));
     expect(list.data.length).toBeGreaterThanOrEqual(1);
     const listed = list.data.find((row) => row.id === created.id);
     expect(listed?.name).toBe('10% off');

@@ -254,4 +254,17 @@ describe('GSTR-1 (integration)', () => {
     expect(report.reconciliation.invoiceCount).toBe(0);
     expect(report.reconciliation.balanced).toBe(true);
   });
+
+  it('serves the same report through a second (replica-shaped) tenant-scoped client', async () => {
+    const replica = createTestPrisma();
+    try {
+      const replicaService = new Gstr1Service(replica);
+      const report = await asTenantUser(TENANT_ID, async () => replicaService.build(TENANT_ID, {}));
+      expect(report.reconciliation.invoiceCount).toBe(2);
+      expect(report.reconciliation.balanced).toBe(true);
+      expect(report.reconciliation.invoiceValue.register).toBe('329.00');
+    } finally {
+      await replica.$disconnect();
+    }
+  });
 });

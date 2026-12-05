@@ -3,7 +3,11 @@ import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nest
 import { ActorType, type PaymentReconciliationReport } from '@medichain/shared-types';
 
 import { createRequestContext, requestContext } from '../../../common/context/request-context';
-import { ExtendedPrismaClient, PRISMA_EXTENDED } from '../../../database/prisma.service';
+import {
+  ExtendedPrismaClient,
+  PRISMA_EXTENDED,
+  PRISMA_READ,
+} from '../../../database/prisma.service';
 import { UnitOfWork } from '../../../database/unit-of-work';
 import { AuditService } from '../../audit';
 import type { SummaryReportQuery } from '../api/dto/report.dto';
@@ -38,7 +42,10 @@ export class PaymentReconciliationService implements OnModuleInit, OnModuleDestr
   private timer: NodeJS.Timeout | null = null;
 
   constructor(
-    @Inject(PRISMA_EXTENDED) private readonly prisma: ExtendedPrismaClient,
+    /** Read-routed (replica when configured) — used for report queries only. */
+    @Inject(PRISMA_READ) private readonly prisma: ExtendedPrismaClient,
+    /** Primary — used for advisory lock / audit writes in the nightly pass. */
+    @Inject(PRISMA_EXTENDED) private readonly primary: ExtendedPrismaClient,
     private readonly uow: UnitOfWork,
     private readonly audit: AuditService,
   ) {}
@@ -113,7 +120,7 @@ export class PaymentReconciliationService implements OnModuleInit, OnModuleDestr
   async runNightly(): Promise<{ tenants: number; differences: number }> {
     return this.uow.withAdvisoryLock('payment-reconciliation-nightly', async (tx) => {
       const tenants = await requestContext.runUnscoped(
-        () => this.prisma.tenant.findMany({ select: { id: true }, orderBy: { id: 'asc' } }),
+        () => this.primary.tenant.findMany({ select: { id: true }, orderBy: { id: 'asc' } }),
         'payment-reconciliation-tenants',
       );
 

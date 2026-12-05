@@ -6,7 +6,7 @@ import {
   type ReportSummary,
 } from '@medichain/shared-types';
 
-import { ExtendedPrismaClient, PRISMA_EXTENDED } from '../../../database/prisma.service';
+import { ExtendedPrismaClient, PRISMA_READ } from '../../../database/prisma.service';
 import type { SummaryReportQuery } from '../api/dto/report.dto';
 
 /** Prisma returns `Decimal` objects; their own `toString` is the exact value. */
@@ -22,7 +22,8 @@ interface StatusCount {
 /**
  * Read-only back-office summary (B2).
  *
- * All figures come from persisted rows through the tenant-scoped Prisma client;
+ * All figures come from persisted rows through the tenant-scoped read client
+ * (`PRISMA_READ` resolves to the replica when configured, else the primary);
  * the explicit `tenantId` in each `where` is defence in depth, matching the
  * users, roles and audit readers. There is no export or write route — exporting
  * a spreadsheet is a separate capability (`report:export`) and a separate
@@ -31,7 +32,7 @@ interface StatusCount {
  */
 @Injectable()
 export class ReportQueryService {
-  constructor(@Inject(PRISMA_EXTENDED) private readonly prisma: ExtendedPrismaClient) {}
+  constructor(@Inject(PRISMA_READ) private readonly prisma: ExtendedPrismaClient) {}
 
   async summary(tenantId: string, query: SummaryReportQuery): Promise<ReportSummary> {
     const from = query.from === undefined ? null : new Date(query.from);

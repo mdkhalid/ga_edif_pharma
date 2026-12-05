@@ -35,33 +35,65 @@ import { tenantScopingExtension } from './tenant-scoping.extension';
  * number in the deployment manifest and the number the client uses cannot drift.
  */
 export const PRISMA_EXTENDED = Symbol('PRISMA_EXTENDED');
+/**
+ * Read-routed client. Backed by the replica when `DATABASE_REPLICA_URL` is set,
+ * otherwise aliased to the primary. Never use for writes: the replica is
+ * read-only and may lag.
+ */
+export const PRISMA_READ = Symbol('PRISMA_READ');
+
+function prismaClientOptions(
+  config: AppConfigService,
+  url: string,
+): ConstructorParameters<typeof PrismaClient>[0] {
+  const database = config.database;
+  return {
+    datasourceUrl: buildDatasourceUrl(url, {
+      poolMax: database.poolMax,
+      statementTimeoutMs: database.statementTimeoutMs,
+      idleInTransactionTimeoutMs: database.idleInTransactionTimeoutMs,
+    }),
+    log: [
+      { emit: 'event', level: 'query' },
+      { emit: 'event', level: 'warn' },
+      { emit: 'event', level: 'error' },
+    ],
+    errorFormat: config.isProduction ? 'minimal' : 'pretty',
+  };
+}
+
+function registerQueryObservers(
+  client: PrismaClient,
+  logger: Logger,
+  config: AppConfigService,
+  label: string,
+): void {
+  const slowThresholdMs = Math.max(200, Math.floor(config.database.statementTimeoutMs / 10));
+  const emitter = client as unknown as {
+    $on: (event: 'query' | 'warn' | 'error', handler: (payload: unknown) => void) => void;
+  };
+  emitter.$on('query', (payload: unknown) => {
+    const event = payload as { duration?: number; query?: string };
+    const duration = event.duration ?? 0;
+    if (duration < slowThresholdMs) return;
+    const preview = (event.query ?? '').replace(/\s+/g, ' ').slice(0, 300);
+    logger.warn(`Slow ${label} query (${duration}ms): ${preview}`);
+  });
+  emitter.$on('warn', (payload: unknown) => {
+    logger.warn(`Prisma ${label} warning: ${JSON.stringify(payload)}`);
+  });
+  emitter.$on('error', (payload: unknown) => {
+    logger.error(`Prisma ${label} error: ${JSON.stringify(payload)}`);
+  });
+}
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
 
   constructor(@Inject(AppConfigService) private readonly config: AppConfigService) {
-    const database = config.database;
-
-    super({
-      datasourceUrl: buildDatasourceUrl(database.url, {
-        poolMax: database.poolMax,
-        statementTimeoutMs: database.statementTimeoutMs,
-        idleInTransactionTimeoutMs: database.idleInTransactionTimeoutMs,
-      }),
-      // Emitted as events rather than written to stdout, so the slow-query
-      // handler below can decide what is worth keeping. Prisma's built-in query
-      // logging has no threshold, and a log line per query on a busy API is
-      // both useless and expensive.
-      log: [
-        { emit: 'event', level: 'query' },
-        { emit: 'event', level: 'warn' },
-        { emit: 'event', level: 'error' },
-      ],
-      errorFormat: config.isProduction ? 'minimal' : 'pretty',
-    });
-
-    this.registerQueryObservers();
+    super(prismaClientOptions(config, config.database.url));
+    registerQueryObservers(this, this.logger, this.config, 'primary');
   }
 
   async onModuleInit(): Promise<void> {
@@ -99,40 +131,48 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       return null;
     }
   }
+}
 
-  /**
-   * Warns on queries that exceed the configured budget.
-   *
-   * This is the cheapest useful production signal: it needs no APM agent, it
-   * catches the N+1 that slipped through review, and it names the exact query
-   * rather than leaving an engineer to guess from a latency graph.
-   */
-  private registerQueryObservers(): void {
-    const slowThresholdMs = Math.max(200, Math.floor(this.config.database.statementTimeoutMs / 10));
+/**
+ * Read replica client. Constructed only when `DATABASE_REPLICA_URL` is set;
+ * otherwise the module aliases `PRISMA_READ` to the primary.
+ */
+@Injectable()
+export class ReplicaPrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(ReplicaPrismaService.name);
 
-    // The generated client types `$on` for the event names declared in `log`.
-    const emitter = this as unknown as {
-      $on: (event: 'query' | 'warn' | 'error', handler: (payload: unknown) => void) => void;
-    };
+  constructor(@Inject(AppConfigService) private readonly config: AppConfigService) {
+    const url = config.database.replicaUrl ?? config.database.url;
+    super(prismaClientOptions(config, url));
+    registerQueryObservers(this, this.logger, this.config, 'replica');
+  }
 
-    emitter.$on('query', (payload: unknown) => {
-      const event = payload as { duration?: number; query?: string };
-      const duration = event.duration ?? 0;
-      if (duration < slowThresholdMs) return;
+  async onModuleInit(): Promise<void> {
+    if (!this.config.database.replicaEnabled) return;
+    await this.$connect();
+    this.logger.log(
+      `Postgres replica connected (pool_max=${this.config.database.poolMax}, ` +
+        `statement_timeout=${this.config.database.statementTimeoutMs}ms).`,
+    );
+  }
 
-      // Truncated: a Prisma query string can embed a large IN list, and the log
-      // is not the place to store a copy of the query's parameters.
-      const preview = (event.query ?? '').replace(/\s+/g, ' ').slice(0, 300);
-      this.logger.warn(`Slow query (${duration}ms): ${preview}`);
-    });
+  async onModuleDestroy(): Promise<void> {
+    if (!this.config.database.replicaEnabled) return;
+    await this.$disconnect();
+  }
 
-    emitter.$on('warn', (payload: unknown) => {
-      this.logger.warn(`Prisma warning: ${JSON.stringify(payload)}`);
-    });
-
-    emitter.$on('error', (payload: unknown) => {
-      this.logger.error(`Prisma error: ${JSON.stringify(payload)}`);
-    });
+  async ping(): Promise<number | null> {
+    if (!this.config.database.replicaEnabled) return null;
+    const startedAt = Date.now();
+    try {
+      await this.$queryRaw`SELECT 1`;
+      return Date.now() - startedAt;
+    } catch (error) {
+      this.logger.warn(
+        `Postgres replica ping failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+      return null;
+    }
   }
 }
 

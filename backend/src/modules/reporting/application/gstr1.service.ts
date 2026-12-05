@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import type { Gstr1Report } from '@medichain/shared-types';
 
-import { ExtendedPrismaClient, PRISMA_EXTENDED } from '../../../database/prisma.service';
+import { ExtendedPrismaClient, PRISMA_READ } from '../../../database/prisma.service';
 import type { SummaryReportQuery } from '../api/dto/report.dto';
 import { buildGstr1, gstr1ToCsv } from '../domain/gstr1';
 
@@ -23,7 +23,7 @@ import { buildGstr1, gstr1ToCsv } from '../domain/gstr1';
  */
 @Injectable()
 export class Gstr1Service {
-  constructor(@Inject(PRISMA_EXTENDED) private readonly prisma: ExtendedPrismaClient) {}
+  constructor(@Inject(PRISMA_READ) private readonly prisma: ExtendedPrismaClient) {}
 
   async build(tenantId: string, query: SummaryReportQuery): Promise<Gstr1Report> {
     const from = query.from === undefined ? null : new Date(query.from);

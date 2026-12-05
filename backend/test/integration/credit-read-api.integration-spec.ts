@@ -18,13 +18,14 @@ describe('credit read API (integration)', () => {
   });
 
   it('reports limit, exposure and floored available credit', async () => {
+    const legalName = `Credit Read Org ${Date.now()}`;
     const organisation = await asTenantUser(tenantId, async () =>
       prisma.organisation.create({
         data: {
           tenantId,
           type: 'PHARMACY',
           status: 'ACTIVE',
-          legalName: `Credit Read Org ${Date.now()}`,
+          legalName,
           creditLimit: 10_000,
           currentExposure: 12_000,
         },
@@ -33,7 +34,7 @@ describe('credit read API (integration)', () => {
     );
 
     const page = await asTenantUser(tenantId, async () =>
-      service.list(tenantId, { search: 'Credit Read Org' }),
+      service.list(tenantId, { search: legalName, pageSize: 100 }),
     );
     const row = page.data.find((item) => item.organisationId === organisation.id);
     expect(row?.creditLimit).toBe('10000');

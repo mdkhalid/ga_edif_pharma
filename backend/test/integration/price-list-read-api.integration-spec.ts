@@ -63,7 +63,9 @@ describe('price-list read API (integration)', () => {
       }),
     );
 
-    const listed = await asTenantUser(tenantId, async () => service.list(tenantId, { status: 'ACTIVE' }));
+    const listed = await asTenantUser(tenantId, async () =>
+      service.list(tenantId, { status: 'ACTIVE', pageSize: 100 }),
+    );
     const row = listed.data.find((item) => item.id === created.id);
     expect(row?.lineCount).toBe(1);
     expect(row?.customerCount).toBe(1);
