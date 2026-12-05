@@ -104,8 +104,13 @@ export class AppConfigService {
   get redis() {
     return {
       url: this.raw.REDIS_URL,
-      /** Empty in standalone mode; non-empty selects Redis Cluster. */
-      clusterNodes: this.raw.REDIS_CLUSTER_NODES,
+      /**
+       * Empty in standalone mode; non-empty selects Redis Cluster. The `?? []`
+       * is not paranoia: `testConfig()` deliberately supplies only the fields a
+       * test cares about, so an accessor must not assume an optional-new field
+       * is present on the partial object it is handed.
+       */
+      clusterNodes: this.raw.REDIS_CLUSTER_NODES ?? [],
       keyPrefix: this.raw.REDIS_KEY_PREFIX,
     } as const;
   }
