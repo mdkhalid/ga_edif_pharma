@@ -91,7 +91,11 @@ export const requestContext = {
   /** Runs `fn` with tenant scoping bypassed, restoring the previous flag after. */
   async withoutTenantScope<T>(fn: () => Promise<T>): Promise<T> {
     const context = storage.getStore();
-    if (context === undefined) return fn();
+    if (context === undefined) {
+      // No ambient request (webhook/job): run in an explicit unscoped context so
+      // the tenant-scope extension sees an intentional bypass, not a missing context.
+      return this.runUnscoped(fn, 'without-tenant-scope');
+    }
 
     const previous = context.bypassTenantScope;
     context.bypassTenantScope = true;
