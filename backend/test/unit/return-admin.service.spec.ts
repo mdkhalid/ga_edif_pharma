@@ -87,7 +87,7 @@ function makeService(options: Options = {}) {
   const transaction = jest.fn(async (fn: (client: unknown) => Promise<unknown>) => fn(tx));
   const lockById = jest.fn(async (_tx: unknown, table: string) => {
     if (table === 'return_request') return locked;
-    if (table === 'organisation') return { currentExposure: organisation.currentExposure ?? '1000' };
+    if (table === 'organisation') return { current_exposure: organisation.currentExposure ?? '1000' };
     return { quantity: '10' };
   });
   const recordInTransaction = jest.fn(async () => undefined);

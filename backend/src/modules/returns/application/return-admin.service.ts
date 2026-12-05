@@ -342,7 +342,7 @@ export class ReturnAdminService {
       // Lock the organisation row so two concurrent credit notes for different
       // returns on the same buyer cannot read the same exposure and lose a decrement.
       const creditNoteTotal = draft.totals.grandTotal.toString();
-      const organisation = await this.uow.lockById<{ currentExposure: string }>(
+      const organisation = await this.uow.lockById<{ current_exposure: string | number }>(
         tx,
         'organisation',
         locked.organisation_id,
@@ -351,7 +351,7 @@ export class ReturnAdminService {
       if (organisation === null) throw new NotFoundError('Organisation not found.');
       const newExposure = Math.max(
         0,
-        Number(organisation.currentExposure) - Number(creditNoteTotal),
+        Number(organisation.current_exposure) - Number(creditNoteTotal),
       ).toString();
       await tx.organisation.updateMany({
         where: { id: locked.organisation_id, tenantId },
