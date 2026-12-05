@@ -68,6 +68,32 @@ const FLAGS: readonly FlagDefinition[] = [
       'behaviour the brief asked for: searching "cetirizine + paracetamol" returns every ' +
       'product containing that combination, not just the one whose name was typed.',
   },
+
+  // -------- Phase 5: Intelligence -----------------
+  {
+    key: 'rag_enabled',
+    enabled: false,
+    rolloutPercentage: 0,
+    description:
+      'Enable retrieval-augmented generation for query answers. Off until embeddings ' +
+      'and vector-store integration are verified end to end.',
+  },
+  {
+    key: 'provider_contracts_enabled',
+    enabled: false,
+    rolloutPercentage: 0,
+    description:
+      'Enable provider API contract validation. Off until provider DTOs and client ' +
+      'generation are verified against the OpenAPI spec.',
+  },
+  {
+    key: 'explainability_surface_enabled',
+    enabled: false,
+    rolloutPercentage: 0,
+    description:
+      'Enable audit-explainability UI surfaces in the admin portal. Off until the ' +
+      'backend audit service and frontend components are typed and wired.',
+  },
 ];
 
 export async function seedFeatureFlags(prisma: PrismaClient, tenantId: string): Promise<void> {

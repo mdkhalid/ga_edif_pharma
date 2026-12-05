@@ -207,6 +207,9 @@ export const envSchema = z
     FF_CREDIT_ORDERS_ENABLED: booleanFromEnv(true),
     FF_MULTI_WAREHOUSE: booleanFromEnv(false),
     FF_SALT_SMART_SUGGEST: booleanFromEnv(true),
+    FF_RAG_ENABLED: booleanFromEnv(false),
+    FF_PROVIDER_CONTRACTS_ENABLED: booleanFromEnv(false),
+    FF_EXPLAINABILITY_SURFACE_ENABLED: booleanFromEnv(false),
   })
   .superRefine((env, ctx) => {
     // ------------------------------------------------------------------

@@ -261,7 +261,7 @@ export class AppConfigService {
     } as const;
   }
 
-  // ------------------------------------------------------ feature flags
+// ------------------------------------------------------ feature flags
 
   /** Bootstrap defaults only. Runtime values live in the `feature_flag` table. */
   get bootstrapFlags(): Readonly<Record<string, boolean>> {
@@ -271,6 +271,9 @@ export class AppConfigService {
       FF_CREDIT_ORDERS_ENABLED: this.raw.FF_CREDIT_ORDERS_ENABLED,
       FF_MULTI_WAREHOUSE: this.raw.FF_MULTI_WAREHOUSE,
       FF_SALT_SMART_SUGGEST: this.raw.FF_SALT_SMART_SUGGEST,
+      FF_RAG_ENABLED: this.raw.FF_RAG_ENABLED,
+      FF_PROVIDER_CONTRACTS_ENABLED: this.raw.FF_PROVIDER_CONTRACTS_ENABLED,
+      FF_EXPLAINABILITY_SURFACE_ENABLED: this.raw.FF_EXPLAINABILITY_SURFACE_ENABLED,
     };
   }
 }
