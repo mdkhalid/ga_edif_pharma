@@ -924,6 +924,27 @@ changed. Code commit `5069f55`. Not performed here: a live Redis Cluster run
 (no Docker daemon; the topology logic is unit-tested with a mocked ioredis) or
 a CI observation.
 
+### 2026-12-05 — Read replica for reporting (local verification)
+
+| Check | Command | Result |
+|---|---|---|
+| Backend typecheck / lint | `npm run typecheck`, `npm run lint --workspace=@medichain/backend` | pass (both configs), 0 errors / 21-warning baseline |
+| Backend build | `npm run build --workspace=@medichain/backend` | pass |
+| Backend unit tests | `npm run test:unit --workspace=@medichain/backend` | **697/697** |
+| DB-backed reporting integration | `npx jest --config jest.integration.config.js --runInBand --testPathPattern='(gstr1|payment-reconciliation).integration-spec.ts'` | **2 suites / 6 tests pass** (incl. a replica-shaped tenant-scoped GSTR-1 read) |
+| DB-backed integration (excl. Redis idempotency) | `npx jest --config jest.integration.config.js --runInBand --testPathIgnorePatterns='idempotency'` | **22 suites / 96 tests pass**; 3 reused-local-DB read-API flakes deflaked |
+| Diff hygiene | `git diff --check` | clean |
+
+`DATABASE_REPLICA_URL` (optional) selects a second Prisma client
+(`ReplicaPrismaService` / `PRISMA_READ`) with the same tenant-scoping extension
+and timeouts; when unset it falls back to the primary, so single-node behaviour
+is unchanged. `ReportQueryService`, `Gstr1Service` and the read side of payment
+reconciliation use `PRISMA_READ`; the nightly reconciliation lock/audit write
+remains on the primary. Health reports `postgresReplica` as a non-required
+(degraded, not unavailable) check when configured. Code commit `1cddf29`. A small
+config-default fix for the prior slice landed as `375ce6d`. Not performed here:
+a real streaming replica / lag-fallback exercise, or a CI observation.
+
 ---
 
 ## 5. Open items, in priority order
@@ -1380,14 +1401,15 @@ and the per-job check-runs for `HEAD`. Nothing here inherits green from a doc.
 Phase 4 database infrastructure landed: Redis cluster support and monthly
 partitioning, verified locally as recorded in §4 (2026-12-05). The stale Phase 3
 brief in §10 should be treated as history; its P3.6/P3.7/P3.5 slices are done.
-Code head after this slice: `5069f55`.
+Code head after this slice: `1cddf29` (replica read routing) on top of
+`5069f55` (cluster+partitioning) and `375ce6d` (Redis config-default fix).
 
-**Recommended next slice:** read replicas for reporting (Phase 3 criteria 5–6),
-then the 10× load test. The reporting queries currently use the primary; a
-replica URL needs a second Prisma client behind a read-only port, with the
-tenant-scoping extension applied to it too. `RedisService` is the pattern for
-adding an opt-in topology behind configuration. After that, mobile store
-releases and service extraction are the remaining Phase 4 scope.
+**Recommended next slice:** the 10× load test / performance tuning (Phase 4),
+then mobile store release pipeline and service extraction. Read replicas for
+reporting now exist as an opt-in config (`DATABASE_REPLICA_URL` → `PRISMA_READ`,
+tenant-scoped, primary fallback). Still needed for replicas: a real
+streaming-replica smoke (lag/health/fallback), and wiring any other read-heavy
+reporting candidates only after confirming they are replica-safe per ADR-004.
 
 **Gates for any slice:** `npm run build:shared`; backend build before
 `openapi:generate`; `api-client:generate` before typechecking its consumers;
@@ -1397,7 +1419,7 @@ typecheck/lint/build for affected workspaces; `npm run check:module-boundaries`;
 No Redis server is running locally, so the four idempotency cases in `test:all`
 cannot pass here — say so plainly rather than claiming a full green suite.
 
-**Still owed from this slice:** a live Redis Cluster run (the seeded cluster
-compose at `infra/docker/docker-compose.redis-cluster.yml` could not be started
-without Docker), a CI observation at the code head, and a staging scheduler
-deployment so the partition maintenance task runs outside a developer machine.
+**Still owed:** a live Redis Cluster run (compose at
+`infra/docker/docker-compose.redis-cluster.yml`), a real replica lag/fallback
+exercise, a CI observation at the code head, and a staging scheduler deployment
+so partition maintenance runs outside a developer machine.
