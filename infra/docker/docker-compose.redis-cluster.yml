@@ -1,0 +1,99 @@
+# ============================================================================
+# Throwaway six-node Redis Cluster for exercising cluster mode locally.
+#   docker compose -f infra/docker/docker-compose.redis-cluster.yml up -d
+#   REDIS_CLUSTER_NODES=127.0.0.1:7001,127.0.0.1:7002,127.0.0.1:7003
+#
+# This is a separate file on purpose: the default compose stack still starts a
+# single Redis, and cluster mode is opt-in through REDIS_CLUSTER_NODES.
+# Nodes announce 127.0.0.1 so an app running on the host can follow MOVED/ASK
+# redirects; for an app inside this compose network, drop the announce flags and
+# seed with redis-1:6379 instead.
+# ============================================================================
+name: medichain-redis-cluster
+
+x-node: &node
+  image: redis:7-alpine
+  restart: unless-stopped
+  command: >-
+    redis-server --appendonly yes --cluster-enabled yes
+    --cluster-config-file nodes.conf --cluster-node-timeout 5000
+
+services:
+  redis-1:
+    <<: *node
+    container_name: medichain-redis-1
+    command: >-
+      redis-server --appendonly yes --cluster-enabled yes
+      --cluster-config-file nodes.conf --cluster-node-timeout 5000
+      --cluster-announce-ip 127.0.0.1 --cluster-announce-port 7001
+      --cluster-announce-bus-port 17001
+    ports: ["7001:6379", "17001:17001"]
+
+  redis-2:
+    <<: *node
+    container_name: medichain-redis-2
+    command: >-
+      redis-server --appendonly yes --cluster-enabled yes
+      --cluster-config-file nodes.conf --cluster-node-timeout 5000
+      --cluster-announce-ip 127.0.0.1 --cluster-announce-port 7002
+      --cluster-announce-bus-port 17002
+    ports: ["7002:6379", "17002:17002"]
+
+  redis-3:
+    <<: *node
+    container_name: medichain-redis-3
+    command: >-
+      redis-server --appendonly yes --cluster-enabled yes
+      --cluster-config-file nodes.conf --cluster-node-timeout 5000
+      --cluster-announce-ip 127.0.0.1 --cluster-announce-port 7003
+      --cluster-announce-bus-port 17003
+    ports: ["7003:6379", "17003:17003"]
+
+  redis-4:
+    <<: *node
+    container_name: medichain-redis-4
+    command: >-
+      redis-server --appendonly yes --cluster-enabled yes
+      --cluster-config-file nodes.conf --cluster-node-timeout 5000
+      --cluster-announce-ip 127.0.0.1 --cluster-announce-port 7004
+      --cluster-announce-bus-port 17004
+    ports: ["7004:6379", "17004:17004"]
+
+  redis-5:
+    <<: *node
+    container_name: medichain-redis-5
+    command: >-
+      redis-server --appendonly yes --cluster-enabled yes
+      --cluster-config-file nodes.conf --cluster-node-timeout 5000
+      --cluster-announce-ip 127.0.0.1 --cluster-announce-port 7005
+      --cluster-announce-bus-port 17005
+    ports: ["7005:6379", "17005:17005"]
+
+  redis-6:
+    <<: *node
+    container_name: medichain-redis-6
+    command: >-
+      redis-server --appendonly yes --cluster-enabled yes
+      --cluster-config-file nodes.conf --cluster-node-timeout 5000
+      --cluster-announce-ip 127.0.0.1 --cluster-announce-port 7006
+      --cluster-announce-bus-port 17006
+    ports: ["7006:6379", "17006:17006"]
+
+  cluster-init:
+    image: redis:7-alpine
+    container_name: medichain-redis-cluster-init
+    restart: "no"
+    depends_on: [redis-1, redis-2, redis-3, redis-4, redis-5, redis-6]
+    entrypoint:
+      - redis-cli
+      - --cluster
+      - create
+      - redis-1:6379
+      - redis-2:6379
+      - redis-3:6379
+      - redis-4:6379
+      - redis-5:6379
+      - redis-6:6379
+      - --cluster-replicas
+      - "1"
+      - --cluster-yes

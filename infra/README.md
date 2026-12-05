@@ -20,6 +20,18 @@ infra/
 docker compose -f infra/docker/docker-compose.yml up -d
 ```
 
+To exercise Redis cluster mode instead of the single node above:
+
+```bash
+docker compose -f infra/docker/docker-compose.redis-cluster.yml up -d
+# then, for an app running on the host:
+export REDIS_CLUSTER_NODES=127.0.0.1:7001,127.0.0.1:7002,127.0.0.1:7003
+```
+
+`REDIS_CLUSTER_NODES` is optional; when set, the API uses a `Redis.Cluster`
+and REDIS_URL is ignored. The three seed nodes are enough — ioredis discovers
+the other masters and replicas from the first one that answers.
+
 | Service | Port | Purpose |
 |---|---|---|
 | PostgreSQL 17 | 5432 | Primary database, extensions pre-installed |

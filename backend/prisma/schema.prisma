@@ -105,17 +105,17 @@ model Tenant {
   creditNoteLines         CreditNoteLine[]
   creditNoteSequences     CreditNoteSequence[]
   stockLedgerEntries      StockLedgerEntry[]
-  /// Phase 4 — Scale: table partitioning for stock_ledger.
-  /// Each tenant's stock_ledger will be range-partitioned by `createdAt` month.
-  /// The migration 2026xxxx_stock_ledger_partition adds partition tables.
+  /// Phase 4 — Scale: `stock_ledger_entry` is range-partitioned by `occurred_at`
+  /// month (see 20261205000000_partition_stock_ledger_entry), not per tenant —
+  /// a tenant-scoped partition would explode the partition count.
   shipments               Shipment[]
   shipmentLines           ShipmentLine[]
   supportTickets          SupportTicket[]
   supportMessages         SupportMessage[]
   categories              Category[]
-  /// Phase 4 — Scale: table partitioning for audit_log.
-  /// Each tenant's audit_log will be range-partitioned by `createdAt` month.
-  /// The migration 2026xxxx_audit_log_partition adds partition tables.
+  /// Phase 4 — Scale: `audit_log` is range-partitioned by `created_at` month
+  /// (see 20261205000100_partition_audit_log), with its append-only triggers
+  /// recreated on the partitioned table.
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
   notificationTemplates   NotificationTemplate[]
@@ -571,7 +571,9 @@ enum AuditOutcome {
 /// on a separate connection can survive a rolled-back mutation, or be lost when
 /// a committed one succeeds — either makes the log untrustworthy.
 model AuditLog {
-  id       String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Primary key includes created_at because Postgres requires the partition key
+  /// in every PK/unique constraint. Uniqueness of id alone is by UUID generation.
+  id       String @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenantId String @map("tenant_id") @db.Uuid
 
   /// Machine-readable, e.g. `order.approve`. Stable; the UI maps it to a label.
@@ -606,6 +608,7 @@ model AuditLog {
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
+  @@id([id, createdAt])
   @@index([tenantId, createdAt])
   @@index([tenantId, entity, entityId])
   @@index([tenantId, actorId, createdAt])
@@ -1452,7 +1455,9 @@ model ReturnRequestLine {
 /// deliberately NOT asserted to equal the current balance for pre-existing rows.
 /// New movements always write both, under the same row lock and transaction.
 model StockLedgerEntry {
-  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Primary key includes occurred_at for monthly range partitioning;
+  /// uniqueness of id alone is by UUID generation.
+  id          String  @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenantId    String  @map("tenant_id") @db.Uuid
   productId   String  @map("product_id") @db.Uuid
   warehouseId String  @map("warehouse_id") @db.VarChar(100)
@@ -1475,6 +1480,7 @@ model StockLedgerEntry {
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
 
+  @@id([id, occurredAt])
   @@index([tenantId, productId, occurredAt])
   @@index([tenantId, referenceType, referenceId])
   @@map("stock_ledger_entry")

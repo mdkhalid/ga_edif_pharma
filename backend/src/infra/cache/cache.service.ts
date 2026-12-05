@@ -116,30 +116,20 @@ export class CacheService {
    * Uses `SCAN`, never `KEYS`. `KEYS` walks the entire keyspace in a single
    * blocking call, and on a production instance that is a self-inflicted stall
    * for every other client — Redis is single-threaded, so the whole server waits.
-   * `SCAN` returns a cursor and costs a bounded slice per call.
+   * `SCAN` returns a cursor and costs a bounded slice per call. In cluster mode
+   * there is no cluster-wide SCAN, so `RedisService.scanKeys()` walks every
+   * master and de-duplicates; deleting is batched and CROSSSLOT-safe there too.
    *
    * Deletes in batches to bound the size of a single command.
    */
   async invalidatePrefix(prefix: string): Promise<number> {
-    const client = this.redis.raw;
     const pattern = this.redis.withPrefix(`${prefix}*`);
+    const keys = await this.redis.scanKeys(pattern);
 
-    let cursor = '0';
     let deleted = 0;
-    const batch: string[] = [];
-
-    do {
-      const [nextCursor, keys] = await client.scan(cursor, 'MATCH', pattern, 'COUNT', 200);
-      cursor = nextCursor;
-      batch.push(...keys);
-
-      if (batch.length >= 500) {
-        deleted += await this.deleteBatch(batch);
-        batch.length = 0;
-      }
-    } while (cursor !== '0');
-
-    if (batch.length > 0) deleted += await this.deleteBatch(batch);
+    for (let offset = 0; offset < keys.length; offset += 500) {
+      deleted += await this.deleteBatch(keys.slice(offset, offset + 500));
+    }
     return deleted;
   }
 
@@ -152,8 +142,8 @@ export class CacheService {
     if (keys.length === 0) return 0;
     try {
       // Keys from SCAN already carry the prefix, so they are passed through as
-      // returned rather than re-prefixed.
-      return await this.redis.raw.del(...keys);
+      // returned rather than re-prefixed. The helper handles cluster CROSSSLOT.
+      return await this.redis.deleteKeys(keys);
     } catch (error) {
       this.logger.warn(
         `Cache invalidation batch failed: ${error instanceof Error ? error.message : ''}`,

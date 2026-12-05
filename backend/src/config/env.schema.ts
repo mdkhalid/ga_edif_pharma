@@ -62,7 +62,26 @@ export const envSchema = z
     DATABASE_SYNCHRONIZE: booleanFromEnv(false),
 
     // -------------------------------------------------------------- redis
-    REDIS_URL: z.string().min(1),
+    /**
+     * Standalone endpoint. Kept for a single-node deployment and as a fallback;
+     * when REDIS_CLUSTER_NODES is set the cluster takes precedence, so a cluster
+     * deployment does not have to invent a meaningless single-node URL.
+     */
+    REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
+    /**
+     * Comma-separated `host:port` (or `redis://host:port`) seed nodes for a Redis
+     * Cluster. ioredis discovers the rest of the topology from the first node
+     * that answers, so these need only be enough seeds to survive one being down.
+     * Empty means standalone mode via REDIS_URL.
+     */
+    REDIS_CLUSTER_NODES: commaSeparated.refine(
+      (nodes) =>
+        nodes.every((node) => /^(?:rediss?:\/\/)?[^:/\s]+:\d+$/.test(node)),
+      {
+        message:
+          'Each REDIS_CLUSTER_NODES entry must be host:port or redis://host:port (rediss:// for TLS).',
+      },
+    ),
     REDIS_KEY_PREFIX: z.string().default('medichain:'),
 
     // ------------------------------------------------------------- search

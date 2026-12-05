@@ -38,7 +38,7 @@ interface Options {
   readonly lines?: readonly unknown[];
   readonly existingCreditNote?: { creditNoteNumber: string } | null;
   readonly tenant?: { stateCode: string | null; currency: string };
-  readonly organisation?: { stateCode: string | null };
+  readonly organisation?: { stateCode: string | null; currentExposure?: string };
 }
 
 function makeService(options: Options = {}) {
@@ -47,7 +47,7 @@ function makeService(options: Options = {}) {
     lines = [],
     existingCreditNote = null,
     tenant = { stateCode: 'MH', currency: 'INR' },
-    organisation = { stateCode: 'MH' },
+    organisation = { stateCode: 'MH', currentExposure: '1000' },
   } = options;
 
   const update = jest.fn(async (_args: Record<string, unknown>) => ({}));
@@ -64,6 +64,7 @@ function makeService(options: Options = {}) {
   const queryRaw = jest.fn(async () => [{ last_number: 1 }]);
   const tenantFindFirst = jest.fn(async (_args: Record<string, unknown>) => tenant);
   const organisationFindFirst = jest.fn(async (_args: Record<string, unknown>) => organisation);
+  const organisationUpdate = jest.fn(async (_args: Record<string, unknown>) => ({}));
 
   const tx = {
     returnRequest: { update, updateMany },
@@ -77,7 +78,7 @@ function makeService(options: Options = {}) {
     creditNote: { findFirst: creditNoteFindFirst, create: creditNoteCreate },
     creditNoteLine: { createMany: creditNoteLineCreateMany },
     tenant: { findFirst: tenantFindFirst },
-    organisation: { findFirst: organisationFindFirst },
+    organisation: { findFirst: organisationFindFirst, update: organisationUpdate },
     $executeRawUnsafe: executeRaw,
     $queryRawUnsafe: queryRaw,
   };
@@ -110,6 +111,7 @@ function makeService(options: Options = {}) {
     ledgerCreate,
     creditNoteCreate,
     creditNoteLineCreateMany,
+    organisationUpdate,
     executeRaw,
     queryRaw,
     recordInTransaction,
@@ -377,6 +379,7 @@ describe('ReturnAdminService — crediting a received return', () => {
       creditNoteCreate,
       creditNoteLineCreateMany,
       updateMany,
+      organisationUpdate,
       recordInTransaction,
       getDetail,
     } = makeService({ locked: lockedReceived(), lines });
@@ -401,6 +404,11 @@ describe('ReturnAdminService — crediting a received return', () => {
     expect(data.cgst.toString()).toBe('6');
     expect(data.sgst.toString()).toBe('6');
     expect(data.total.toString()).toBe('112');
+
+    expect(organisationUpdate).toHaveBeenCalledWith({
+      where: { id: ORG },
+      data: { currentExposure: '888' },
+    });
 
     const lineData = creditNoteLineCreateMany.mock.calls[0]?.[0]?.data as readonly {
       cgst: Prisma.Decimal;

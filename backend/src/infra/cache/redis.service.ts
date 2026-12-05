@@ -1,7 +1,14 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import Redis, { type RedisOptions } from 'ioredis';
+import Redis, { Cluster, type ClusterNode, type ClusterOptions, type RedisOptions } from 'ioredis';
 
 import { AppConfigService } from '../../config/app-config.service';
+
+/**
+ * Both ioredis clients expose the same command surface for the keys we use
+ * (GET/SET/DEL/EVAL/PING/QUIT). The union keeps the rest of the application
+ * agnostic to whether it is talking to one server or a cluster.
+ */
+type RedisClient = Redis | Cluster;
 
 /**
  * Owns the Redis connection pool.
@@ -46,11 +53,25 @@ import { AppConfigService } from '../../config/app-config.service';
  * behaviour the system was designed to have. The cost is that commands in flight
  * during a brief reconnect are lost rather than replayed, which is the correct
  * trade for a cache and is why every value here has a database behind it.
+ *
+ * ## Standalone or cluster, one port
+ *
+ * `REDIS_CLUSTER_NODES` selects cluster mode; otherwise a standalone client is
+ * built from `REDIS_URL`. The degraded behaviour above is identical in both —
+ * the cluster's own retry cap mirrors the standalone backoff, and `ready`/`error`
+ * are wired the same way, so ADR-014 does not depend on the topology.
+ *
+ * Cluster mode has two constraints the rest of the code must respect: a `SCAN`
+ * must run on every master (there is no cluster-wide SCAN), and a Lua script may
+ * only address keys in one hash slot. `scanKeys()`, `deleteKeys()` and
+ * `evalScript()` below own those details; callers must not reach for `raw` in
+ * cluster mode unless the command is single-key.
  */
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
-  private readonly client: Redis;
+  private readonly client: RedisClient;
+  private readonly cluster: boolean;
   private readonly keyPrefix: string;
 
   /**
@@ -65,8 +86,9 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   private degraded = false;
 
   constructor(@Inject(AppConfigService) config: AppConfigService) {
-    const { url } = config.redis;
-    this.keyPrefix = config.redis.keyPrefix;
+    const { url, clusterNodes, keyPrefix } = config.redis;
+    this.keyPrefix = keyPrefix;
+    this.cluster = clusterNodes.length > 0;
 
     const options: RedisOptions = {
       lazyConnect: true,
@@ -96,9 +118,51 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       connectTimeout: 5_000,
     };
 
-    this.client = new Redis(url, options);
+    if (this.cluster) {
+      // A rediss:// seed means TLS to every node. ioredis reads a tls:// URL
+      // itself for a standalone client, but a parsed {host, port} seed does not
+      // carry the scheme, so the flag has to be passed explicitly here.
+      const useTls = clusterNodes.some((node) => node.startsWith('rediss://'));
+      const clusterOptions: ClusterOptions = {
+        lazyConnect: true,
+        enableOfflineQueue: false,
+        // Same capped backoff as standalone: an uncapped reconnect loop is a
+        // storm whether it is one node or six.
+        clusterRetryStrategy: (attempt) => Math.min(attempt * 200, 30_000),
+        // Scripts and locks must see the latest committed state. Reading from a
+        // replica would let the rate limiter or idempotency check disagree with
+        // the write that immediately follows it.
+        scaleReads: 'master',
+        redisOptions: {
+          ...(useTls ? { tls: {} } : {}),
+          maxRetriesPerRequest: 1,
+          connectTimeout: 5_000,
+          reconnectOnError: options.reconnectOnError,
+        },
+      };
+      this.client = new Cluster(
+        clusterNodes.map((node) => RedisService.toClusterNode(node)),
+        clusterOptions,
+      );
+    } else {
+      this.client = new Redis(url, options);
+    }
     this.client.on('error', (error: Error) => this.reportDegraded(error));
     this.client.on('ready', () => this.reportRecovered());
+  }
+
+  /** Parses a configured seed into the shape ioredis expects. */
+  private static toClusterNode(value: string): ClusterNode {
+    try {
+      const parsed = new URL(value.includes('://') ? value : `redis://${value}`);
+      const port = Number(parsed.port || 6379);
+      if (!parsed.hostname || !Number.isInteger(port) || port < 1 || port > 65535) {
+        throw new Error('bad host or port');
+      }
+      return { host: parsed.hostname, port };
+    } catch {
+      throw new Error(`Invalid REDIS_CLUSTER_NODES entry: ${value}`);
+    }
   }
 
   /** Logs the first failure of an outage; stays quiet for the rest of it. */
@@ -145,9 +209,60 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     await this.client.quit().catch(() => this.client.disconnect());
   }
 
-  /** The underlying client. Prefer a wrapper; use this for ad-hoc commands. */
-  get raw(): Redis {
+  /** The underlying client. Prefer a wrapper; single-key commands only in cluster mode. */
+  get raw(): RedisClient {
     return this.client;
+  }
+
+  /** True when the configured backend is a Redis Cluster. */
+  get isCluster(): boolean {
+    return this.cluster;
+  }
+
+  /**
+   * SCANs every master in cluster mode; a standalone client is scanned directly.
+   *
+   * There is no cluster-wide SCAN — each key belongs to exactly one master, so
+   * a single-node SCAN would silently miss most of the namespace. Callers get a
+   * de-duplicated list; they do not need to know which node a key came from.
+   */
+  async scanKeys(pattern: string, count = 200): Promise<string[]> {
+    const scan = async (client: Redis): Promise<string[]> => {
+      const keys: string[] = [];
+      let cursor = '0';
+      do {
+        const [next, found] = await client.scan(cursor, 'MATCH', pattern, 'COUNT', count);
+        cursor = next;
+        keys.push(...found);
+      } while (cursor !== '0');
+      return keys;
+    };
+
+    if (!this.cluster) return scan(this.client as Redis);
+    const batches = await Promise.all(
+      (this.client as Cluster).nodes('master').map((node) => scan(node)),
+    );
+    return [...new Set(batches.flat())];
+  }
+
+  /**
+   * Deletes already-prefixed keys, returning the number removed.
+   *
+   * A cluster rejects `DEL k1 k2 ...` with CROSSSLOT when the keys hash to
+   * different masters, so deletions are issued one key at a time there. Batch
+   * size is bounded to avoid an unbounded fan-out on a large namespace.
+   */
+  async deleteKeys(keys: readonly string[]): Promise<number> {
+    if (keys.length === 0) return 0;
+    if (!this.cluster) return this.client.del(...keys);
+
+    let deleted = 0;
+    for (let offset = 0; offset < keys.length; offset += 100) {
+      const batch = keys.slice(offset, offset + 100);
+      const results = await Promise.all(batch.map((key) => this.client.del(key)));
+      deleted += results.filter((result) => result > 0).length;
+    }
+    return deleted;
   }
 
   /** Round-trip latency in milliseconds, or `null` when unreachable. */
@@ -211,12 +326,21 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
    * and are passed through to Redis untouched — no implicit prefixing, so the
    * keys the script addresses are exactly the keys the JavaScript side
    * addresses.
+   *
+   * Cluster mode requires all keys to be in one hash slot. Every script here is
+   * deliberately single-key; a future multi-key script must use a hash tag (or
+   * be split) rather than silently becoming a CROSSSLOT failure at runtime.
    */
   async evalScript(
     lua: string,
     keys: readonly string[],
     args: readonly (string | number)[],
   ): Promise<unknown> {
+    if (this.cluster && keys.length !== 1) {
+      throw new Error(
+        'A Redis Cluster Lua script must address exactly one key; use a hash tag for multi-key scripts.',
+      );
+    }
     return this.client.eval(lua, keys.length, ...keys, ...args.map(String));
   }
 }

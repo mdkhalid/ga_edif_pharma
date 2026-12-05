@@ -7,6 +7,7 @@ import {
   type ExtendedPrismaClient,
 } from './prisma.service';
 import { UnitOfWork } from './unit-of-work';
+import { PartitionMaintenanceService } from './partition-maintenance.service';
 
 /**
  * Database module.
@@ -43,7 +44,8 @@ import { UnitOfWork } from './unit-of-work';
       inject: [PrismaService],
     },
     UnitOfWork,
+    PartitionMaintenanceService,
   ],
-  exports: [PrismaService, PRISMA_EXTENDED, UnitOfWork],
+  exports: [PrismaService, PRISMA_EXTENDED, UnitOfWork, PartitionMaintenanceService],
 })
 export class DatabaseModule {}

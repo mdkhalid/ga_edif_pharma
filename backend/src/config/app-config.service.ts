@@ -104,6 +104,8 @@ export class AppConfigService {
   get redis() {
     return {
       url: this.raw.REDIS_URL,
+      /** Empty in standalone mode; non-empty selects Redis Cluster. */
+      clusterNodes: this.raw.REDIS_CLUSTER_NODES,
       keyPrefix: this.raw.REDIS_KEY_PREFIX,
     } as const;
   }
