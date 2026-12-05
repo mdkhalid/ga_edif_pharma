@@ -18,6 +18,42 @@ function formatExpiry(iso: string | null): string {
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleDateString();
 }
 
+/** Threshold below which a line is considered "low stock" (same units as the DB). */
+const LOW_STOCK_THRESHOLD = 10;
+
+/**
+ * Parse a DecimalString (plain string) to a Number, returning NaN for invalid input.
+ */
+function parseDecimalString(value: string | null | undefined): number {
+  if (value === null || value === undefined || value === '') return NaN;
+  const n = Number(value);
+  return Number.isNaN(n) ? NaN : n;
+}
+
+/**
+ * Determine the stock status label and class name from the available quantity string.
+ */
+function stockStatus(
+  available: string | null | undefined,
+  quantity: string | null | undefined
+) {
+  const availableNum = parseDecimalString(available);
+  const quantityNum = parseDecimalString(quantity);
+
+  // If we can't parse the numbers, default to OK
+  if (Number.isNaN(availableNum) || Number.isNaN(quantityNum)) {
+    return { label: 'OK', class: 'bg-gray-100 text-gray-800' };
+  }
+
+  if (availableNum <= 0) {
+    return { label: 'Out of stock', class: 'bg-red-100 text-red-800' };
+  }
+  if (availableNum < LOW_STOCK_THRESHOLD) {
+    return { label: 'Low stock', class: 'bg-yellow-100 text-yellow-800' };
+  }
+  return { label: 'OK', class: 'bg-green-100 text-green-800' };
+}
+
 /**
  * Warehouse-stock viewer.
  *
@@ -29,9 +65,10 @@ function formatExpiry(iso: string | null): string {
 export function StockScreen() {
   const [filters, setFilters] = useState<StockFilters>({ productId: '', warehouseId: '' });
   const [page, setPage] = useState(1);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const stock = useQuery({
-    queryKey: ['stock', 'list', filters.productId, filters.warehouseId, page],
+    queryKey: ['stock', 'list', filters.productId, filters.warehouseId, page, refreshKey],
     queryFn: () =>
       callAuthed((client) =>
         createStockApi(client).list({
@@ -41,6 +78,8 @@ export function StockScreen() {
           pageSize: 25,
         }),
       ),
+    refetchInterval: false,
+    refetchOnWindowFocus: false,
   });
 
   if (stock.isPending) {
@@ -86,6 +125,7 @@ export function StockScreen() {
             warehouseId: String(form.get('warehouseId') ?? '').trim(),
           });
           setPage(1);
+          setRefreshKey((k) => k + 1);
         }}
       >
         <div className="space-y-1.5">
@@ -123,7 +163,10 @@ export function StockScreen() {
         <Card>
           <CardHeader>
             <CardTitle>No stock records match</CardTitle>
-            <CardDescription>Stock appears here after a receipt is posted.</CardDescription>
+            <CardDescription>
+              Stock appears here after a receipt is posted. Use the filters above to
+              find a specific product or warehouse.
+            </CardDescription>
           </CardHeader>
         </Card>
       ) : (
@@ -142,26 +185,40 @@ export function StockScreen() {
                   <th className="p-3 text-right text-sm font-medium text-slate-600">On hand</th>
                   <th className="p-3 text-right text-sm font-medium text-slate-600">Reserved</th>
                   <th className="p-3 text-right text-sm font-medium text-slate-600">Available</th>
+                  <th className="p-3 text-left text-xs font-medium text-slate-500">Status</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
-                  <tr key={row.id} className="border-b border-slate-100">
-                    <td className="p-3 text-sm font-medium text-slate-900">
-                      {row.productName ?? (
-                        <span className="font-mono text-xs text-slate-500">{row.productId}</span>
-                      )}
-                    </td>
-                    <td className="p-3 font-mono text-xs text-slate-500">{row.warehouseId}</td>
-                    <td className="p-3 text-sm text-slate-500">{row.batchId ?? '—'}</td>
-                    <td className="p-3 text-sm text-slate-500">{formatExpiry(row.expiryDate)}</td>
-                    <td className="p-3 text-right text-sm text-slate-500">{row.quantity}</td>
-                    <td className="p-3 text-right text-sm text-slate-500">{row.reserved}</td>
-                    <td className="p-3 text-right text-sm font-medium text-slate-900">
-                      {row.available}
-                    </td>
-                  </tr>
-                ))}
+                {rows.map((row) => {
+                  const status = stockStatus(row.available, row.quantity);
+
+                  return (
+                    <tr key={row.id} className="border-b border-slate-100">
+                      <td className="p-3 text-sm font-medium text-slate-900">
+                        {row.productName ?? (
+                          <span className="font-mono text-xs text-slate-500">{row.productId}</span>
+                        )}
+                      </td>
+                      <td className="p-3 font-mono text-xs text-slate-500">{row.warehouseId}</td>
+                      <td className="p-3 text-sm text-slate-500">{row.batchId ?? '—'}</td>
+                      <td className="p-3 text-sm text-slate-500">{formatExpiry(row.expiryDate)}</td>
+                      <td className="p-3 text-right text-sm text-slate-500">{row.quantity}</td>
+                      <td className="p-3 text-right text-sm text-slate-500">{row.reserved}</td>
+                      <td className="p-3 text-right text-sm font-medium text-slate-900">
+                        {row.available}
+                      </td>
+                      <td className="p-3">
+                        <span
+                          className={status.class}
+                          role="button"
+                          tabIndex={0}
+                        >
+                          {status.label}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -178,6 +235,7 @@ export function StockScreen() {
             variant="secondary"
             disabled={!pageData.meta.hasPrev}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
+            aria-label="Previous page"
           >
             Previous
           </Button>
@@ -186,6 +244,7 @@ export function StockScreen() {
             variant="secondary"
             disabled={!pageData.meta.hasNext}
             onClick={() => setPage((p) => p + 1)}
+            aria-label="Next page"
           >
             Next
           </Button>
