@@ -65,6 +65,7 @@ function makeService(options: Options = {}) {
   const tenantFindFirst = jest.fn(async (_args: Record<string, unknown>) => tenant);
   const organisationFindFirst = jest.fn(async (_args: Record<string, unknown>) => organisation);
   const organisationUpdate = jest.fn(async (_args: Record<string, unknown>) => ({}));
+  const organisationUpdateMany = jest.fn(async (_args: Record<string, unknown>) => ({ count: 1 }));
 
   const tx = {
     returnRequest: { update, updateMany },
@@ -78,15 +79,17 @@ function makeService(options: Options = {}) {
     creditNote: { findFirst: creditNoteFindFirst, create: creditNoteCreate },
     creditNoteLine: { createMany: creditNoteLineCreateMany },
     tenant: { findFirst: tenantFindFirst },
-    organisation: { findFirst: organisationFindFirst, update: organisationUpdate },
+    organisation: { findFirst: organisationFindFirst, update: organisationUpdate, updateMany: organisationUpdateMany },
     $executeRawUnsafe: executeRaw,
     $queryRawUnsafe: queryRaw,
   };
 
   const transaction = jest.fn(async (fn: (client: unknown) => Promise<unknown>) => fn(tx));
-  const lockById = jest.fn(async (_tx: unknown, table: string) =>
-    table === 'return_request' ? locked : { quantity: '10' },
-  );
+  const lockById = jest.fn(async (_tx: unknown, table: string) => {
+    if (table === 'return_request') return locked;
+    if (table === 'organisation') return { currentExposure: organisation.currentExposure ?? '1000' };
+    return { quantity: '10' };
+  });
   const recordInTransaction = jest.fn(async () => undefined);
   const getById = jest.fn(async () => SUMMARY);
   const getDetail = jest.fn(async () => DETAIL);
@@ -112,6 +115,7 @@ function makeService(options: Options = {}) {
     creditNoteCreate,
     creditNoteLineCreateMany,
     organisationUpdate,
+    organisationUpdateMany,
     executeRaw,
     queryRaw,
     recordInTransaction,
@@ -379,7 +383,7 @@ describe('ReturnAdminService — crediting a received return', () => {
       creditNoteCreate,
       creditNoteLineCreateMany,
       updateMany,
-      organisationUpdate,
+      organisationUpdateMany,
       recordInTransaction,
       getDetail,
     } = makeService({ locked: lockedReceived(), lines });
@@ -405,8 +409,8 @@ describe('ReturnAdminService — crediting a received return', () => {
     expect(data.sgst.toString()).toBe('6');
     expect(data.total.toString()).toBe('112');
 
-    expect(organisationUpdate).toHaveBeenCalledWith({
-      where: { id: ORG },
+    expect(organisationUpdateMany).toHaveBeenCalledWith({
+      where: { id: ORG, tenantId: TENANT },
       data: { currentExposure: '888' },
     });
 

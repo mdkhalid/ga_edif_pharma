@@ -339,19 +339,22 @@ export class ReturnAdminService {
       });
 
       // Reduce the buying organisation's current exposure by the credit note total.
-      // Prisma Decimal values are stored as strings; subtract via Number coercion
-      // (values are business-scale and well within safe integer range).
+      // Lock the organisation row so two concurrent credit notes for different
+      // returns on the same buyer cannot read the same exposure and lose a decrement.
       const creditNoteTotal = draft.totals.grandTotal.toString();
-      const organisation = await tx.organisation.findFirst({
-        where: { id: locked.organisation_id },
-        select: { currentExposure: true },
-      });
+      const organisation = await this.uow.lockById<{ currentExposure: string }>(
+        tx,
+        'organisation',
+        locked.organisation_id,
+        tenantId,
+      );
       if (organisation === null) throw new NotFoundError('Organisation not found.');
-      const newExposure = (
-        Number(organisation.currentExposure) - Number(creditNoteTotal)
+      const newExposure = Math.max(
+        0,
+        Number(organisation.currentExposure) - Number(creditNoteTotal),
       ).toString();
-      await tx.organisation.update({
-        where: { id: locked.organisation_id },
+      await tx.organisation.updateMany({
+        where: { id: locked.organisation_id, tenantId },
         data: { currentExposure: newExposure },
       });
 
