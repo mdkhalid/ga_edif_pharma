@@ -17,8 +17,6 @@
 // When FF_EXPLAINABILITY_SURFACE_ENABLED is on, audit entries can be
 // rendered into a consumer-friendly UI surface.
 
-import type { EmbeddingVector, EmbeddingMetadata } from '@medichain/backend/src/modules/embeddings/embeddings.service';
-
 /**
  * Provider identity — used for registry lookup and key rotation.
  * An operator can switch the active provider at runtime with no code
@@ -74,88 +72,6 @@ export interface AiCallError {
   readonly message: string;
   readonly code?: string;
   readonly retryable: boolean;
-}
-
-/** =====================================================================
- * Prescription OCR — Feature: prescription_ocr
- *
- * When FF_RAG_ENABLED is on and the prescription_ocr feature is enabled,
- * AI providers can extract structured medication data from prescription
- * images. The admin portal can toggle this feature on/off per-tenant.
- * ===================================================================== */
-
- /** Request parameters for prescription OCR analysis. */
-export interface PrescriptionOcrRequest {
-  readonly imageData: string; // base64-encoded image
-  readonly hsnCode?: string; // optional HSN code for context
-  readonly strength?: string; // optional strength filter
-}
-
-/** OCR result for a prescription medication. */
-export interface PrescriptionOcrResult {
-  readonly medicationName: string;
-  readonly genericName: string;
-  readonly dosage: string;
-  readonly frequency: string;
-  readonly quantity: string;
-  readonly hsnCode: string;
-  readonly strength: string;
-  readonly form: string; // tablet, capsule, syrup, etc.
-  readonly confidence: number; // 0-1
-  readonly rawText: string;
-}
-
-/** OCR result for entire prescription batch. */
-export interface PrescriptionOcrBatchResult {
-  readonly results: readonly PrescriptionOcrResult[];
-  readonly totalImages: number;
-  readonly processedImages: number;
-  readonly hasErrors: boolean;
-}
-
-/** Per-field OCR confidence score. */
-export interface PrescriptionOcrField {
-  readonly fieldName: 'medicationName' | 'dosage' | 'frequency' | 'quantity' | 'hsnCode';
-  readonly value: string;
-  readonly confidence: number;
-  readonly isValid: boolean;
-}
-
-/** =====================================================================
- * Semantic Search — Feature: semantic_search
- *
- * When FF_RAG_ENABLED is on, the embeddings service can perform
- * nearest-neighbour search over salt composition embeddings to find
- * medically similar products. This enables "find products like this one"
- * functionality across the catalogue.
- * ===================================================================== */
-
-/** Request parameters for semantic salt composition search. */
-export interface SemanticSearchRequest {
-  readonly queryVector: EmbeddingVector;
-  readonly limit?: number; // max results to return (default: 10)
-  readonly threshold?: number; // min similarity score to include (0–1)
-  readonly filter?: {
-    readonly hsnCode?: string;
-    readonly strength?: string;
-  };
-}
-
-/** Result of a semantic search query. */
-export interface SemanticSearchResult {
-  readonly id: string; // vector ID in the store
-  readonly productId: string;
-  readonly saltComposition: string;
-  readonly score: number; // distance / similarity score
-  readonly embedding: EmbeddingVector;
-  readonly metadata: EmbeddingMetadata;
-}
-
-/** Batch semantic search results. */
-export interface SemanticSearchBatchResult {
-  readonly results: readonly SemanticSearchResult[];
-  readonly searchTimeMs: number;
-  readonly totalVectorsSearched: number;
 }
 
 // -------------------------------------------------------------------
@@ -248,117 +164,50 @@ export const providerRegistry = new AiProviderRegistry();
 // Public read-only accessor for the singleton's entries (used by callAiProvider).
 export const { getEntry: getProviderEntry } = providerRegistry;
 
-/** =====================================================================
- * Explainability Surface — Feature: FF_EXPLAINABILITY_SURFACE_ENABLED
- *
- * When the explainability flag (FF_EXPLAINABILITY_SURFACE_ENABLED) is on,
- * backend audit entries can be rendered into a consumer-friendly UI surface
- * in the admin portal. This surface provides human-readable rationale for
- * AI-driven decisions (e.g., prescription OCR results, semantic search
- * matches, reorder suggestions).
- * ===================================================================== */
+// =====================================================================
+// Embedding / vector-store types — re-exported from embeddings service
+// =====================================================================
 
-/** Rational for an AI decision. */
-export interface ExplainabilityRationale {
-  readonly decision: string;
-  readonly rationale: string;
-  readonly supportingEvidence: readonly string[];
-  readonly feature: AiFeature;
-  readonly provider: AiProvider;
-  readonly model: string;
-  readonly callId: string;
-}
-
-/** Summary of an explainability entry for admin UI rendering. */
-export interface ExplainabilitySummary {
-  readonly entryId: string;
-  readonly auditId: string;
-  readonly decision: string;
-  readonly rationale: string;
-  readonly supportingEvidence: readonly string[];
-  readonly feature: AiFeature;
-  readonly provider: AiProvider;
-  readonly model: string;
-  readonly confidence: number;
-  readonly createdAt: string;
-  readonly rendered: boolean; // whether the UI surface has rendered it
-}
-
-/** Request to render an audit entry into the explainability surface. */
-export interface RenderExplainabilityRequest {
-  readonly auditEntryId: string;
-  readonly targetFeature: AiFeature;
-}
-
-/** Response from rendering an audit entry into the explainability surface. */
-export interface RenderExplainabilityResponse {
-  readonly success: boolean;
-  readonly explainability: ExplainabilitySummary;
-  readonly renderedAt: string;
-  readonly errors: readonly string[];
-}
+import type { EmbeddingVector, EmbeddingMetadata } from '@medichain/backend/src/modules/embeddings/embeddings.service';
 
 /** =====================================================================
- * Personalisation — Features: reorder_suggestions, description_enrichment
+ * RAG (Retrieval-Augmented Generation) Pipeline — Feature: embedding_retrieval
  *
- * Personalised ranking and reorder cadence use AI to tailor product
- * recommendations to individual buyer behaviour patterns. When
- * FF_RAG_ENABLED is on, the embedding similarity can be used to find
- * products a particular buyer is most likely to reorder.
- * ===================================================================== */
+ * Provides nearest-neighbour search over salt composition embeddings
+ * to find medically similar products. When FF_RAG_ENABLED is enabled,
+ * the embeddings service can query the vector store for nearest
+ * neighbours based on a query vector.
+// ===================================================================== */
 
-/** Buyer purchase history item for personalisation modelling. */
-export interface BuyerPurchaseItem {
+/** Query parameters for RAG nearest-neighbour search. */
+export interface RagQuery {
+  readonly vector: EmbeddingVector;
+  readonly limit?: number; // max results (default: 10)
+  readonly threshold?: number; // min similarity score (0–1)
+  readonly filter?: {
+    readonly hsnCode?: string;
+    readonly strength?: string;
+  };
+}
+
+/** Result of a RAG query with product matching. */
+export interface RagQueryResult {
+  readonly id: string; // vector ID in the store
   readonly productId: string;
-  readonly productName: string;
-  readonly hsnCode: string;
-  readonly lastPurchasedAt: string;
-  readonly quantity: number;
-  readonly reorderLikelihood: number; // 0-1, AI-calculated
-  readonly category: string;
+  readonly saltComposition: string;
+  readonly hsnCode?: string;
+  readonly strength?: string;
+  readonly score: number; // similarity distance score
+  readonly embedding: EmbeddingVector;
+  readonly metadata: EmbeddingMetadata;
 }
 
-/** Personalised reorder suggestion. */
-export interface PersonalisedReorderSuggestion {
-  readonly productId: string;
-  readonly productName: string;
-  readonly reason: string; // AI-generated rationale
-  predictedDemand: number; // estimated units needed
-  priority: 'high' | 'medium' | 'low';
-  confidence: number; // 0-1
-  suggestedReorderQuantity: number;
-}
-
-/** Buyer behaviour profile for personalisation. */
-export interface BuyerBehaviourProfile {
-  readonly buyerId: string;
-  readonly preferredCategories: readonly string[];
-  readonly reorderPattern: 'frequent' | 'occasional' | 'one-time' | 'never';
-  readonly avgOrderValue: number;
-  readonly lifetimeValue: number;
-  readonly lastActiveAt: string;
-  readonly totalOrders: number;
-  readonly totalSpent: number;
-  readonly frequentlyPurchased: readonly string[]; // product IDs
-}
-
-/** Result of personalisation ranking. */
-export interface PersonalisationRankingResult {
-  readonly buyerId: string;
-  readonly rankedProducts: readonly RankedProduct[];
-  rankingGeneratedAt: string;
-  readonly featuresUsed: readonly AiFeature[];
-}
-
-/** A single ranked product in personalisation output. */
-export interface RankedProduct {
-  readonly productId: string;
-  readonly productName: string;
-  readonly hsnCode: string;
-  readonly relevanceScore: number; // 0-1, AI-calculated
-  readonly reorderLikelihood: number; // 0-1
-  readonly price: number;
-  readonly reason: string; // AI-generated rationale
+/** Batch RAG query results. */
+export interface RagQueryBatchResult {
+  readonly results: readonly RagQueryResult[];
+  readonly searchTimeMs: number;
+  readonly totalVectorsSearched: number;
+  readonly avgScore: number;
 }
 
 // =====================================================================
@@ -367,13 +216,13 @@ export interface RankedProduct {
 
 /**
  * Execute an AI call against a registered provider with full metering.
- * 
+ *
  * - Validates that the provider is registered and enabled
  * - Checks budget cap before executing
  * - Measures latency and tokens used
  * - Records the call in the registry
  * - Wraps errors for retryability assessment
- * 
+ *
  * @param provider The registered provider name
  * @param feature The AI feature being invoked
  * @param fn async function that performs the actual API call
@@ -404,6 +253,7 @@ export async function callAiProvider<T>(
   const start = Date.now();
   try {
     const data = await fn();
+    const latency = Date.now() - start;
 
     // Estimate cost — in a real system this would come from the API response
     // or a precomputed rate per model/tokens. Here we use the config rate.
@@ -431,7 +281,7 @@ export async function callAiProvider<T>(
       model: entry.config.model,
       tokensUsed: (entry.lastCallMetadata?.tokensUsed ?? 0) + 1,
       tokensCost: estimatedCost,
-      latencyMs: Date.now() - start,
+      latencyMs: latency,
       timestamp: new Date().toISOString(),
       requestId: crypto?.randomUUID?.(),
     };
@@ -444,14 +294,15 @@ export async function callAiProvider<T>(
         model: entry.config.model,
         tokensUsed: entry.lastCallMetadata!.tokensUsed,
         tokensCost: estimatedCost,
-        latencyMs: Date.now() - start,
+        latencyMs: latency,
         timestamp: new Date().toISOString(),
         requestId: crypto?.randomUUID?.(),
       },
     };
   } catch (err) {
-    // Update the entry's last call metadata for the failed call
     const latency = Date.now() - start;
+
+    // Update the entry's last call metadata for the failed call
     entry.lastCallMetadata = {
       feature,
       provider,
