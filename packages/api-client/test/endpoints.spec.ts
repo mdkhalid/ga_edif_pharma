@@ -7,6 +7,7 @@
  * they do in the website, admin portal and mobile app.
  */
 import {
+  createAdminAiApi,
   createAuditApi,
   createCatalogApi,
   createCreditApi,
@@ -32,6 +33,7 @@ import {
 
 import {
   createHarness,
+  emptyResponse,
   jsonResponse,
   pageBody,
   PAGE_META,
@@ -536,6 +538,135 @@ describe('prescriptions.extractOcr', () => {
       documentBase64: 'aGVsbG8=',
       mimeType: 'image/jpeg',
     });
+  });
+});
+
+describe('admin AI configuration', () => {
+  const config = {
+    enabled: true,
+    defaultProvider: 'openai',
+    defaultModel: 'gpt-4o-mini',
+    timeoutMs: 30000,
+    maxRetries: 2,
+    monthlyBudgetUsd: 200,
+    features: {
+      prescriptionOcr: true,
+      semanticSearch: false,
+      demandForecast: false,
+      descriptionEnrich: false,
+    },
+    providers: [
+      {
+        provider: 'openai',
+        isDefault: true,
+        hasKey: true,
+        keyFingerprint: '0123456789ab',
+        baseUrl: null,
+      },
+    ],
+  };
+
+  it('reads the config and never receives a provider key', async () => {
+    const harness = createHarness(() => jsonResponse({ data: config }));
+
+    const result = await createAdminAiApi(harness.client).getConfig();
+
+    expect(result).toEqual(config);
+    expect(JSON.stringify(result)).not.toContain('apiKey');
+    expect(harness.requests[0]?.method).toBe('GET');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/admin/ai/config');
+  });
+
+  it('sends a partial config update', async () => {
+    const harness = createHarness(() => jsonResponse({ data: config }));
+    await createAdminAiApi(harness.client).updateConfig({
+      monthlyBudgetUsd: 125,
+      features: { semanticSearch: true },
+    });
+
+    expect(harness.requests[0]?.method).toBe('PUT');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/admin/ai/config');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({
+      monthlyBudgetUsd: 125,
+      features: { semanticSearch: true },
+    });
+  });
+
+  it('lists providers with capabilities and session usage', async () => {
+    const providers = [
+      {
+        ...config.providers[0],
+        registered: true,
+        enabled: true,
+        capabilities: ['chat', 'vision', 'embedding'],
+        model: 'gpt-4o-mini',
+        callsThisSession: 3,
+        spendThisSession: 12.5,
+        lastCallAt: '2026-06-01T00:00:00Z',
+      },
+    ];
+    const harness = createHarness(() => jsonResponse({ data: providers }));
+
+    const result = await createAdminAiApi(harness.client).listProviders();
+
+    expect(result).toEqual(providers);
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/admin/ai/providers');
+  });
+
+  it('sets a provider key on the provider path', async () => {
+    const harness = createHarness(() => jsonResponse({ data: config }));
+
+    await createAdminAiApi(harness.client).setKey('custom', {
+      apiKey: 'sk-new',
+      baseUrl: 'https://llm.example.test/v1',
+    });
+
+    expect(harness.requests[0]?.method).toBe('PUT');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/admin/ai/providers/custom/key');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toEqual({
+      apiKey: 'sk-new',
+      baseUrl: 'https://llm.example.test/v1',
+    });
+  });
+
+  it('clears a provider key through a 204 response', async () => {
+    const harness = createHarness(() => emptyResponse());
+
+    await expect(createAdminAiApi(harness.client).clearKey('custom')).resolves.toBeUndefined();
+
+    expect(harness.requests[0]?.method).toBe('DELETE');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/admin/ai/providers/custom/key');
+  });
+
+  it('reads token, cost and latency usage', async () => {
+    const usage = {
+      byFeature: [
+        {
+          feature: 'prescription_ocr',
+          calls: 3,
+          failures: 1,
+          tokensUsed: 900,
+          tokensCost: 12.5,
+          averageLatencyMs: 880,
+          lastCalledAt: '2026-06-01T00:00:00Z',
+        },
+      ],
+      providers: [
+        {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          callsThisSession: 3,
+          spendThisSession: 12.5,
+          lastCallAt: '2026-06-01T00:00:00Z',
+        },
+      ],
+    };
+    const harness = createHarness(() => jsonResponse({ data: usage }));
+
+    const result = await createAdminAiApi(harness.client).getUsage();
+
+    expect(result).toEqual(usage);
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/admin/ai/usage');
   });
 });
 

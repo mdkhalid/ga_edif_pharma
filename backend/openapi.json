@@ -1293,6 +1293,160 @@
         ]
       }
     },
+    "/admin/ai/config": {
+      "get": {
+        "operationId": "aiAdminGetConfig",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Current AI configuration (provider keys masked)",
+        "tags": [
+          "admin-ai"
+        ]
+      },
+      "put": {
+        "operationId": "aiAdminUpdateConfig",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAiConfigDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update AI configuration; applied without a restart",
+        "tags": [
+          "admin-ai"
+        ]
+      }
+    },
+    "/admin/ai/providers": {
+      "get": {
+        "operationId": "aiAdminListProviders",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List providers with capabilities and session usage",
+        "tags": [
+          "admin-ai"
+        ]
+      }
+    },
+    "/admin/ai/providers/{key}/key": {
+      "put": {
+        "operationId": "aiAdminSetProviderKey",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetProviderKeyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set or rotate a provider API key (write-only)",
+        "tags": [
+          "admin-ai"
+        ]
+      },
+      "delete": {
+        "operationId": "aiAdminClearProviderKey",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a provider API key",
+        "tags": [
+          "admin-ai"
+        ]
+      }
+    },
+    "/admin/ai/usage": {
+      "get": {
+        "operationId": "aiAdminUsage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Token, cost and latency usage by feature (process-local)",
+        "tags": [
+          "admin-ai"
+        ]
+      }
+    },
     "/onboarding/applications": {
       "post": {
         "operationId": "onboardingSubmit",
@@ -5137,6 +5291,69 @@
         "required": [
           "capability"
         ]
+      },
+      "AiFeatureFlagsDto": {
+        "type": "object",
+        "properties": {
+          "prescriptionOcr": {
+            "type": "boolean"
+          },
+          "semanticSearch": {
+            "type": "boolean"
+          },
+          "demandForecast": {
+            "type": "boolean"
+          },
+          "descriptionEnrich": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UpdateAiConfigDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "defaultProvider": {
+            "type": "string",
+            "example": "openai"
+          },
+          "defaultModel": {
+            "type": "string",
+            "example": "gpt-4o-mini"
+          },
+          "timeoutMs": {
+            "type": "number",
+            "example": 30000
+          },
+          "maxRetries": {
+            "type": "number",
+            "example": 2
+          },
+          "monthlyBudgetUsd": {
+            "type": "number",
+            "example": 200
+          },
+          "features": {
+            "$ref": "#/components/schemas/AiFeatureFlagsDto"
+          }
+        }
+      },
+      "SetProviderKeyDto": {
+        "type": "object",
+        "properties": {
+          "apiKey": {
+            "type": "string",
+            "description": "Write-only. Never returned by any endpoint.",
+            "example": "sk-..."
+          },
+          "baseUrl": {
+            "type": "string",
+            "description": "Optional OpenAI-compatible endpoint for this provider.",
+            "example": "https://api.openai.com/v1"
+          }
+        }
       },
       "SubmitApplicationDto": {
         "type": "object",

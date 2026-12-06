@@ -709,6 +709,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/ai/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current AI configuration (provider keys masked) */
+        get: operations["aiAdminGetConfig"];
+        /** Update AI configuration; applied without a restart */
+        put: operations["aiAdminUpdateConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List providers with capabilities and session usage */
+        get: operations["aiAdminListProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/providers/{key}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or rotate a provider API key (write-only) */
+        put: operations["aiAdminSetProviderKey"];
+        post?: never;
+        /** Remove a provider API key */
+        delete: operations["aiAdminClearProviderKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Token, cost and latency usage by feature (process-local) */
+        get: operations["aiAdminUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/onboarding/applications": {
         parameters: {
             query?: never;
@@ -2079,6 +2149,38 @@ export interface components {
             /** @example report:read */
             capability: string;
         };
+        AiFeatureFlagsDto: {
+            prescriptionOcr?: boolean;
+            semanticSearch?: boolean;
+            demandForecast?: boolean;
+            descriptionEnrich?: boolean;
+        };
+        UpdateAiConfigDto: {
+            enabled?: boolean;
+            /** @example openai */
+            defaultProvider?: string;
+            /** @example gpt-4o-mini */
+            defaultModel?: string;
+            /** @example 30000 */
+            timeoutMs?: number;
+            /** @example 2 */
+            maxRetries?: number;
+            /** @example 200 */
+            monthlyBudgetUsd?: number;
+            features?: components["schemas"]["AiFeatureFlagsDto"];
+        };
+        SetProviderKeyDto: {
+            /**
+             * @description Write-only. Never returned by any endpoint.
+             * @example sk-...
+             */
+            apiKey?: string;
+            /**
+             * @description Optional OpenAI-compatible endpoint for this provider.
+             * @example https://api.openai.com/v1
+             */
+            baseUrl?: string;
+        };
         SubmitApplicationDto: {
             /**
              * @example DISTRIBUTOR
@@ -3432,6 +3534,120 @@ export interface operations {
                 id: string;
                 capability: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    aiAdminGetConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    aiAdminUpdateConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAiConfigDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    aiAdminListProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    aiAdminSetProviderKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetProviderKeyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    aiAdminClearProviderKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    aiAdminUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;

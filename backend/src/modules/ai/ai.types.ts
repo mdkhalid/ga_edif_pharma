@@ -97,6 +97,80 @@ export interface AiCallError {
   readonly retryable: boolean;
 }
 
+/** Aggregated metering for one feature, queryable by the admin API. */
+export interface AiFeatureUsage {
+  readonly feature: AiFeature;
+  readonly calls: number;
+  readonly failures: number;
+  readonly tokensUsed: number;
+  readonly tokensCost: number;
+  readonly averageLatencyMs: number;
+  readonly lastCalledAt: string | null;
+}
+
+interface MutableUsage {
+  calls: number;
+  failures: number;
+  tokensUsed: number;
+  tokensCost: number;
+  latencyTotalMs: number;
+  lastCalledAt: string | null;
+}
+
+/**
+ * In-process usage ledger.
+ *
+ * Every call — success or failure — is recorded here, so the admin usage
+ * endpoint can answer "tokens, cost and latency by feature". It is deliberately
+ * bounded in meaning: the counters reset when the process restarts and are not
+ * shared between replicas. Persisting them is a separate slice; pretending a
+ * `platform_setting` row is a time-series would be worse than saying so.
+ */
+export class AiUsageLedger {
+  private readonly byFeature = new Map<AiFeature, MutableUsage>();
+
+  record(metadata: AiCallMetadata, success: boolean): void {
+    const current = this.byFeature.get(metadata.feature) ?? {
+      calls: 0,
+      failures: 0,
+      tokensUsed: 0,
+      tokensCost: 0,
+      latencyTotalMs: 0,
+      lastCalledAt: null,
+    };
+
+    current.calls += 1;
+    if (!success) current.failures += 1;
+    current.tokensUsed += metadata.tokensUsed;
+    current.tokensCost += metadata.tokensCost;
+    current.latencyTotalMs += metadata.latencyMs;
+    current.lastCalledAt = metadata.timestamp;
+
+    this.byFeature.set(metadata.feature, current);
+  }
+
+  snapshot(): readonly AiFeatureUsage[] {
+    return Array.from(this.byFeature.entries())
+      .map(([feature, usage]) => ({
+        feature,
+        calls: usage.calls,
+        failures: usage.failures,
+        tokensUsed: usage.tokensUsed,
+        tokensCost: usage.tokensCost,
+        averageLatencyMs:
+          usage.calls === 0 ? 0 : Math.round(usage.latencyTotalMs / usage.calls),
+        lastCalledAt: usage.lastCalledAt,
+      }))
+      .sort((a, b) => a.feature.localeCompare(b.feature));
+  }
+
+  reset(): void {
+    this.byFeature.clear();
+  }
+}
+
+export const aiUsageLedger = new AiUsageLedger();
+
 // -------------------------------------------------------------------
 // Provider registry — maps provider names to their config and status.
 // Runtime values live in the `feature_flag` table; bootstrap defaults
@@ -138,6 +212,22 @@ export class AiProviderRegistry {
     });
   }
 
+  /**
+   * Update an existing provider's config/enabled state without resetting its
+   * metering counters.
+   *
+   * The runtime calls this on every settings refresh. Using `register` there
+   * would silently zero the session's call count and spend on every request.
+   */
+  configure(provider: AiProvider, config: AiProviderConfig, enabled: boolean): void {
+    const existing = this.entries.get(provider);
+    if (existing === undefined) {
+      this.register(provider, config, enabled);
+      return;
+    }
+    this.entries.set(provider, { ...existing, provider, config, enabled });
+  }
+
   /** Get the config for a provider, or undefined if not registered. */
   getConfig(provider: AiProvider): AiProviderConfig | undefined {
     return this.entries.get(provider)?.config;
@@ -168,10 +258,13 @@ export class AiProviderRegistry {
   }
 
   /**
-   * Replace a provider's API key without re-registering it.
+   * Replace a provider's API key in-process without re-registering it.
    *
-   * Used by the admin key-rotation endpoint: the new key is live on the next
-   * call, with no restart. The entry's counters are preserved.
+   * This is the low-level primitive. The admin rotation path goes through
+   * `AiSettingsService` instead (encrypt, persist, evict the cache), because a
+   * registry-only change would be undone by the next `configure()`. It remains
+   * here for tests and for a future in-memory provider that has no at-rest
+   * credential. The entry's counters are preserved.
    */
   rotateKey(provider: AiProvider, apiKey: string): void {
     const entry = this.entries.get(provider);
@@ -313,6 +406,7 @@ export async function callAiProvider<T>(
 
     providerRegistry.incrementCalls(provider, tokensCost);
     entry.lastCallMetadata = metadata;
+    aiUsageLedger.record(metadata, true);
 
     return { data: outcome.data, metadata };
   } catch (err) {
@@ -329,6 +423,7 @@ export async function callAiProvider<T>(
       timestamp: new Date().toISOString(),
       requestId,
     };
+    aiUsageLedger.record(entry.lastCallMetadata, false);
     throw err;
   }
 }

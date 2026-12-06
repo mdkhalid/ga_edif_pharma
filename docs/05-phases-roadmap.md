@@ -475,13 +475,19 @@ and zero risk to core flows.
 
 ### Exit criteria
 
-- [ ] An admin switches the AI provider and rotates the key **with no redeploy and
+- [x] An admin switches the AI provider and rotates the key **with no redeploy and
       no restart**; the change is live within 30 s.
 - [ ] AI budget exhaustion degrades gracefully — every core flow still works.
 - [ ] Killing the AI service has zero impact on order placement, pricing or stock.
 - [ ] Prescription OCR reaches a measurable accuracy bar on a labelled test set,
       and every OCR field is human-reviewable before it affects a decision.
-- [ ] Every AI call is metered with tokens, cost and latency, queryable by feature.
+- [x] Every AI call is metered with tokens, cost and latency, queryable by feature.
+
+> Exit criteria 1 and 5 are met by the Phase 5 provider registry, `AiSettingsService`
+> / `/admin/ai/*` and the per-feature usage ledger. The budget cap already fails
+> closed before a provider call (criterion 2), but it still needs an end-to-end
+> integration test to be marked complete. Criteria 3 and 4 need the integration
+> suite and a labelled OCR corpus, neither of which exists yet.
 
 ---
 

@@ -1,13 +1,14 @@
-// Phase 5: AI runtime — the bridge between platform configuration, the
-// provider registry, and a concrete provider adapter.
+// Phase 5: AI runtime — the bridge between platform settings, the provider
+// registry, and a concrete provider adapter.
 //
-// The runtime is the only place that knows how a provider key maps to an
-// adapter. Feature services ask it to resolve a capability and then call the
-// provider through `callAiProvider`, which is what meters the call.
+// Settings are read from `AiSettingsService` (30-second cache), not from the
+// environment, so an admin's provider switch is live without a restart. The
+// runtime is the only place that knows how a provider key maps to an adapter;
+// feature services ask it to resolve a capability and call through
+// `callAiProvider`, which meters the call.
 
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 
-import { AppConfigService } from '../../config/app-config.service';
 import {
   AiConfigurationError,
   AiDisabledError,
@@ -19,6 +20,8 @@ import {
   type AiProviderConfig as AiProviderClientConfig,
 } from '../../infra/ai-providers';
 import { providerRegistry, type AiFeature } from './ai.types';
+import type { AiFeatureFlags, AiRuntimeSettings } from './ai-settings.service';
+import { AiSettingsService } from './ai-settings.service';
 
 /** A provider adapter paired with the per-call configuration to use. */
 export interface ResolvedAiProvider {
@@ -27,14 +30,12 @@ export interface ResolvedAiProvider {
 }
 
 /**
- * Feature names map to the bootstrap flags an operator controls.
+ * Feature names map to the configurable flags.
  *
  * Kept as an explicit table rather than string manipulation: a typo in a flag
  * name would otherwise silently disable a feature.
  */
-const FEATURE_FLAGS: ReadonlyArray<
-  readonly [AiFeature, keyof AppConfigService['ai']['features']]
-> = [
+const FEATURE_FLAGS: ReadonlyArray<readonly [AiFeature, keyof AiFeatureFlags]> = [
   ['prescription_ocr', 'prescriptionOcr'],
   ['semantic_search', 'semanticSearch'],
   ['demand_forecasting', 'demandForecast'],
@@ -46,16 +47,15 @@ export class AiRuntimeService implements OnModuleInit {
   private readonly logger = new Logger(AiRuntimeService.name);
   private readonly clients = new Map<string, AiProviderClient>();
 
-  constructor(private readonly appConfig: AppConfigService) {}
+  constructor(private readonly settings: AiSettingsService) {}
 
-  onModuleInit(): void {
-    this.ensureRegistered();
-    const ai = this.appConfig.ai;
-    const features = this.enabledFeatures();
+  async onModuleInit(): Promise<void> {
+    const current = await this.settings.getRuntimeSettings();
+    this.apply(current);
     this.logger.log(
-      `AI provider "${ai.defaultProvider}" registered ` +
-        `(enabled=${ai.enabled}, model=${ai.defaultModel}, ` +
-        `features=[${features.join(', ')}])`,
+      `AI provider "${current.defaultProvider}" registered ` +
+        `(enabled=${current.enabled}, model=${current.defaultModel}, ` +
+        `features=[${enabledFeatures(current.features).join(', ')}])`,
     );
   }
 
@@ -65,45 +65,48 @@ export class AiRuntimeService implements OnModuleInit {
    * Every guard is ordered so the caller gets the most actionable error:
    * feature off before key missing before capability unsupported.
    */
-  resolve(feature: AiFeature, capability: AiCapability): ResolvedAiProvider {
-    this.ensureRegistered();
+  async resolve(feature: AiFeature, capability: AiCapability): Promise<ResolvedAiProvider> {
+    const current = await this.settings.getRuntimeSettings();
+    this.apply(current);
 
-    const ai = this.appConfig.ai;
-    if (!ai.enabled) {
+    if (!current.enabled) {
       throw new AiDisabledError();
     }
-    if (!this.enabledFeatures().includes(feature)) {
+    if (!enabledFeatures(current.features).includes(feature)) {
       throw new AiConfigurationError(
-        `AI feature "${feature}" is disabled. Enable its bootstrap flag or bind it in admin settings.`,
+        `AI feature "${feature}" is disabled. Enable it in admin settings.`,
       );
     }
 
-    const entry = providerRegistry.getEntry(ai.defaultProvider);
+    const entry = providerRegistry.getEntry(current.defaultProvider);
     if (!entry) {
-      throw new AiConfigurationError(`AI provider "${ai.defaultProvider}" is not registered.`);
+      throw new AiConfigurationError(`AI provider "${current.defaultProvider}" is not registered.`);
     }
     if (!entry.enabled) {
-      throw new AiDisabledError(ai.defaultProvider);
+      throw new AiDisabledError(current.defaultProvider);
+    }
+    if (entry.config.apiKey.length === 0) {
+      throw new AiConfigurationError(
+        `AI provider "${current.defaultProvider}" has no API key configured.`,
+      );
     }
 
-    const provider = this.getClient(ai.defaultProvider);
+    const provider = this.getClient(current.defaultProvider);
     if (!provider.capabilities.has(capability)) {
       throw new AiConfigurationError(
-        `AI provider "${ai.defaultProvider}" does not support "${capability}".`,
+        `AI provider "${current.defaultProvider}" does not support "${capability}".`,
       );
     }
 
     return {
       provider,
       config: {
-        key: ai.defaultProvider,
+        key: current.defaultProvider,
         model: entry.config.model,
-        // Read the key from the registry, not from bootstrap config: key
-        // rotation writes to the registry and must be live on the next call.
         apiKey: entry.config.apiKey,
         baseUrl: entry.config.endpoint,
-        timeoutMs: ai.timeoutMs,
-        maxRetries: ai.maxRetries,
+        timeoutMs: current.timeoutMs,
+        maxRetries: current.maxRetries,
       },
     };
   }
@@ -119,38 +122,32 @@ export class AiRuntimeService implements OnModuleInit {
   }
 
   /**
-   * Register the bootstrap provider if the registry is empty.
+   * Mirror the current settings into the registry.
    *
-   * Idempotent so tests and late-injected services can call `resolve` without
-   * depending on lifecycle ordering.
+   * `configure` (not `register`) preserves the session's call count and spend,
+   * and `resolve` calls this every time so a change picked up by the settings
+   * cache takes effect on the very next call.
    */
-  private ensureRegistered(): void {
-    const ai = this.appConfig.ai;
-    if (providerRegistry.getEntry(ai.defaultProvider) !== undefined) {
-      return;
-    }
-
-    const features = this.enabledFeatures();
-    providerRegistry.register(
-      ai.defaultProvider,
+  private apply(current: AiRuntimeSettings): void {
+    providerRegistry.configure(
+      current.defaultProvider,
       {
-        provider: ai.defaultProvider,
-        apiKey: ai.apiKey,
-        endpoint: ai.baseUrl.length > 0 ? ai.baseUrl : undefined,
-        model: ai.defaultModel,
+        provider: current.defaultProvider,
+        apiKey: current.apiKey,
+        endpoint: current.baseUrl,
+        model: current.defaultModel,
         maxTokens: 1_024,
         temperature: 0.1,
-        costPerToken: estimateCostPerTokenPaisa(ai.defaultModel),
+        costPerToken: estimateCostPerTokenPaisa(current.defaultModel),
         budgetCapPerMonth:
-          ai.monthlyBudgetUsd > 0 ? monthlyBudgetToPaisa(ai.monthlyBudgetUsd) : undefined,
-        features,
+          current.monthlyBudgetUsd > 0 ? monthlyBudgetToPaisa(current.monthlyBudgetUsd) : undefined,
+        features: enabledFeatures(current.features),
       },
-      ai.enabled,
+      current.enabled,
     );
   }
+}
 
-  private enabledFeatures(): AiFeature[] {
-    const flags = this.appConfig.ai.features;
-    return FEATURE_FLAGS.filter(([, flag]) => flags[flag]).map(([feature]) => feature);
-  }
+function enabledFeatures(flags: AiFeatureFlags): AiFeature[] {
+  return FEATURE_FLAGS.filter(([, flag]) => flags[flag]).map(([feature]) => feature);
 }

@@ -173,3 +173,9 @@ export {
   type SupportApi,
   type ListSupportTicketsOptions,
 } from './endpoints/support';
+export {
+  createAdminAiApi,
+  type AdminAiApi,
+  type SetProviderKeyRequest,
+  type UpdateAiConfigRequest,
+} from './endpoints/admin-ai';

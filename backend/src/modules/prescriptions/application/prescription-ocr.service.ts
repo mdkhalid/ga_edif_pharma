@@ -75,7 +75,7 @@ export class PrescriptionOcrService {
 
     let resolved;
     try {
-      resolved = this.ai.resolve('prescription_ocr', 'vision');
+      resolved = await this.ai.resolve('prescription_ocr', 'vision');
     } catch (err) {
       throw toDependencyError(err);
     }
