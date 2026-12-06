@@ -79,6 +79,9 @@ export const TENANT_SCOPED_MODELS = [
   'Prescription',
   // Catalogue grouping. Non-null tenant_id, so the extension filters directly.
   'Category',
+  // Semantic-search embeddings. One row per product, carrying its own
+  // non-null tenant_id so the extension filters it without a join.
+  'ProductEmbedding',
   // B2 returns, including the receipt/credit slice. The line, credit-note and
   // stock-ledger tables all carry a non-null tenant_id, per the schema
   // convention, so the extension filters them directly.

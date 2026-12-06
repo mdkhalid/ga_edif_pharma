@@ -33,7 +33,7 @@ interface Harness {
   readonly findMany: jest.Mock;
 }
 
-function makeHarness(): Harness {
+function makeHarness(options: { ragEnabled?: boolean } = {}): Harness {
   const rows = new Map<string, Row>();
   const audit = { record: jest.fn(async () => undefined) } as unknown as jest.Mocked<AuditService>;
 
@@ -91,6 +91,7 @@ function makeHarness(): Harness {
       enabled: true,
       defaultProvider: 'openai',
       defaultModel: 'gpt-4o-mini',
+      embeddingModel: 'text-embedding-3-small',
       apiKey: ENV_KEY,
       baseUrl: ENV_BASE_URL,
       timeoutMs: 30_000,
@@ -102,6 +103,9 @@ function makeHarness(): Harness {
         demandForecast: false,
         descriptionEnrich: false,
       },
+    },
+    bootstrapFlags: {
+      FF_RAG_ENABLED: options.ragEnabled ?? false,
     },
   } as unknown as AppConfigService;
 
@@ -141,6 +145,14 @@ describe('AiSettingsService', () => {
         descriptionEnrich: false,
       },
     });
+  });
+
+  it('uses FF_RAG_ENABLED as the bootstrap default for semantic search', async () => {
+    const h = makeHarness({ ragEnabled: true });
+
+    const settings = await h.service.getRuntimeSettings();
+
+    expect(settings.features.semanticSearch).toBe(true);
   });
 
   it('caches runtime settings so a hot path does not query on every call', async () => {

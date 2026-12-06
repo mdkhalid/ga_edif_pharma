@@ -1,0 +1,481 @@
+# MediChain Kubernetes Manifests - Self-Hosted Production
+# ---------------------------------------------------------
+# Namespace: medichain
+# Resources configured for minimal free-tier instances
+# ---------------------------------------------------------
+# Apply: kubectl apply -f k8s/
+#      kubectl get all -n medichain
+#      kubectl port-forward svc/backend 3001:3001 -n medichain
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: medichain
+  labels:
+    istio-injection: "false"
+
+---
+# ---------------------------------------------------------
+# PostgreSQL Database (Free-tier optimized)
+# ---------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db
+  labels:
+    app: database
+    tier: stateful
+    environment: production
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: database
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: database
+        tier: stateful
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: medichain
+            - name: POSTGRES_USER
+              value: medichain
+            - name: POSTGRES_PASSWORD
+              value: medichain
+            - name: POSTGRES_SHARED_BUFFERS
+              value: "256MB"
+          resources:
+            limits:
+              memory: 512Mi
+              cpu: "500m"
+            requests:
+              memory: 256Mi
+              cpu: "250m"
+          volumeMounts:
+            - name: pg-data
+              mountPath: /var/lib/postgresql/data
+          # Health check
+          # readinessProbe:
+          #   exec:
+          #     command: ["pg_isready", "-U", "medichain", "-d", "medichain"]
+          #   initialDelaySeconds: 5
+          #   periodSeconds: 10
+          #   timeoutSeconds: 5
+          #   failureThreshold: 6
+      volumes:
+        - pg-data:/var/lib/postgresql/data
+  volumeClaimTemplates:
+    - name: pg-data
+      spec:
+        accessModes:
+          - "ReadWriteOnce"
+        storageClassName: standard
+        resources:
+          requests:
+            storage: 1Gi  # Free-tier storage limit
+
+---
+# ---------------------------------------------------------
+# Redis (Optional - for rate limiting / sessions)
+# ---------------------------------------------------------
+# Uncomment if you have Redis available (even minimal instance)
+#
+# apiVersion: v1
+# kind: Service
+# metadata:
+#   name: redis
+#   labels:
+#     app: redis
+# spec:
+#   selector:
+#     app: redis
+#   ports:
+#     - name: http
+#       protocol: TCP
+#       port: 6379
+#       targetPort: 6379
+# ---
+# apiVersion: apps/v1
+# kind: Deployment
+# metadata:
+#   name: redis
+#   labels:
+#     app: redis
+# spec:
+#   replicas: 1
+#   selector:
+#     matchLabels:
+#       app: redis
+#   template:
+#     metadata:
+#       labels:
+#         app: redis
+#     spec:
+#       containers:
+#         - name: redis
+#           image: redis:7-alpine
+#           ports:
+#             - containerPort: 6379
+#           resources:
+#             limits:
+#               memory: 256Mi
+#               cpu: "250m"
+#             requests:
+#               memory: 128Mi
+#               cpu: "125m"
+#           command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+#           volumeMounts:
+#             - name: redis-data
+#               mountPath: /data
+#       volumes:
+#         - name: redis-data
+#           emptyDir: {}
+
+---
+# ---------------------------------------------------------
+# Backend API Deployment
+# ---------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  labels:
+    app: backend
+    tier: application
+    environment: production
+spec:
+  replicas: 1  # Single replica for free tier
+  selector:
+    matchLabels:
+      app: backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: backend
+        tier: application
+    spec:
+      containers:
+        - name: backend
+          image: medichain/backend:latest
+          ports:
+            - containerPort: 3001
+              protocol: TCP
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: DATABASE_URL
+              value: postgresql://medichain:medichain@db:5432/medichain?schema=public
+            - name: ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: medichain-secrets
+                  key: encryption-key
+            - name: JWT_ACCESS_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: medichain-secrets
+                  key: jwt-access-secret
+            - name: JWT_REFRESH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: medichain-secrets
+                  key: jwt-refresh-secret
+            - name: REDIS_URL
+              value: "redis://redis:6379"  # commented if no Redis
+            - name: REDIS_URL
+              value: ""  # uncomment to disable Redis
+            - name: SEARCH_USE_OPENSEARCH
+              value: "false"  # PostgreSQL FTS fallback
+            - name: SMTP_HOST
+              value: ""  # empty = log-only
+            - name: SMS_PROVIDER
+              value: console  # OTP in API response
+            - name: AI_ENABLED
+              value: "false"
+            - name: AI_FEATURES__PRESCRIPTION_OCR
+              value: "false"
+            - name: AI_FEATURES__SEMANTIC_SEARCH
+              value: "false"
+            - name: AI_FEATURES__DEMAND_FORECAST
+              value: "false"
+            - name: AI_FEATURES__DESCRIPTION_ENRICH
+              value: "false"
+            - name: FF_MOBILE_APP_ENABLED
+              value: "true"
+            - name: FF_ONLINE_PAYMENTS_ENABLED
+              value: "false"
+            - name: FF_CREDIT_ORDERS_ENABLED
+              value: "true"
+            - name: FF_MULTI_WAREHOUSE
+              value: "false"
+            - name: LOG_LEVEL
+              value: info
+            - name: OTEL_ENABLED
+              value: "false"
+          resources:
+            limits:
+              memory: 512Mi
+              cpu: "500m"
+            requests:
+              memory: 256Mi
+              cpu: "250m"
+          # Liveness probe
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 3001
+            initialDelaySeconds: 30
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 6
+          # Readiness probe
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 3001
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 6
+          # Startup probe (for slow inits)
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: 3001
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 12
+
+      # Quality of service
+      qualityOfService: BestEffort
+
+---
+# ---------------------------------------------------------
+# Backend Service (ClusterIP internal)
+# ---------------------------------------------------------
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  labels:
+    app: backend
+spec:
+  type: ClusterIP
+  selector:
+    app: backend
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 3001
+
+---
+# ---------------------------------------------------------
+# Admin Portal Deployment
+# ---------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: admin-portal
+  labels:
+    app: admin-portal
+    tier: application
+    environment: production
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: admin-portal
+  template:
+    metadata:
+      labels:
+        app: admin-portal
+    spec:
+      containers:
+        - name: admin-portal
+          image: medichain/admin-portal:latest
+          ports:
+            - containerPort: 3002
+              protocol: TCP
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: DATABASE_URL
+              value: postgresql://medichain:medichain@db:5432/medichain?schema=public
+            - name: ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: medichain-secrets
+                  key: encryption-key
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: medichain-secrets
+                  key: jwt-access-secret
+            - name: NEXT_PUBLIC_API_URL
+              value: http://backend:80  # internal DNS
+          resources:
+            limits:
+              memory: 512Mi
+              cpu: "500m"
+            requests:
+              memory: 256Mi
+              cpu: "250m"
+          # Readiness probe
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 3002
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 6
+
+---
+# ---------------------------------------------------------
+# Admin Portal Service
+# ---------------------------------------------------------
+apiVersion: v1
+kind: Service
+metadata:
+  name: admin-portal
+  labels:
+    app: admin-portal
+spec:
+  type: ClusterIP
+  selector:
+    app: admin-portal
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 3002
+
+---
+# ---------------------------------------------------------
+# Website (Buyer-facing) Deployment
+# ---------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: website
+  labels:
+    app: website
+    tier: application
+    environment: production
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: website
+  template:
+    metadata:
+      labels:
+        app: website
+    spec:
+      containers:
+        - name: website
+          image: medichain/website:latest
+          ports:
+            - containerPort: 3000
+              protocol: TCP
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: NEXT_PUBLIC_API_URL
+              value: http://backend:80  # internal DNS
+            - name: DATABASE_URL
+              value: postgresql://medichain:medichain@db:5432/medichain?schema=public
+            - name: ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: medichain-secrets
+                  key: encryption-key
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: medichain-secrets
+                  key: jwt-access-secret
+          resources:
+            limits:
+              memory: 512Mi
+              cpu: "500m"
+            requests:
+              memory: 256Mi
+              cpu: "250m"
+          # Readiness probe
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 3000
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 6
+
+---
+# ---------------------------------------------------------
+# Website Service
+# ---------------------------------------------------------
+apiVersion: v1
+kind: Service
+metadata:
+  name: website
+  labels:
+    app: website
+spec:
+  type: ClusterIP
+  selector:
+    app: website
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 3000
+
+---
+# ---------------------------------------------------------
+# Kubernetes Secrets (create separately!)
+# ---------------------------------------------------------
+# Create secrets before deploying:
+#   kubectl create secret generic medichain-secrets \
+#     --from-literal=encryption-key=$(openssl base64 -w0 32) \
+#     --from-literal=jwt-access-secret=$(openssl rand -hex 32) \
+#     --from-literal=jwt-refresh-secret=$(openssl rand -hex 32)
+#
+# The secrets should contain:
+# - encryption-key: 32-byte base64 for AES-256-GCM column encryption
+# - jwt-access-secret: 32+ chars for access token signing
+# - jwt-refresh-secret: 32+ chars for refresh token signing
+#
+# NOTE: In production, use a proper secrets manager (HashiCorp Vault,
+# Kubernetes External Secrets, etc.) rather than plain secrets.
+
+# ---
+# Alternative: Use External Secrets Operator (ESO)
+# apiVersion: external-secrets.io/v1beta1
+# kind: SecretDelivery
+# metadata:
+#   name: medichain-secrets
+# spec:
+#   secretRef:
+#     name: medichain-secrets-production  # external secret manager name
+#   secretKeyMapping:
+#     encryption-key: ENCRYPTION_KEY  # maps to key in external secret
+#     jwt-access-secret: JWT_ACCESS_SECRET
+#     jwt-refresh-secret: JWT_REFRESH_SECRET

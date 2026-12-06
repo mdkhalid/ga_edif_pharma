@@ -1,4 +1,4 @@
-import { AiConfigurationError, AiDisabledError } from '../../src/infra/ai-providers';
+import { AiConfigurationError, AiDisabledError, AiFeatureDisabledError } from '../../src/infra/ai-providers';
 import { AiRuntimeService } from '../../src/modules/ai';
 import type { AiRuntimeSettings, AiSettingsService } from '../../src/modules/ai';
 import { providerRegistry } from '../../src/modules/ai/ai.types';
@@ -105,7 +105,7 @@ describe('AiRuntimeService', () => {
     await runtime.onModuleInit();
 
     await expect(runtime.resolve('semantic_search', 'embedding')).rejects.toBeInstanceOf(
-      AiConfigurationError,
+      AiFeatureDisabledError,
     );
   });
 

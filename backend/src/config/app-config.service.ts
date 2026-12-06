@@ -275,6 +275,7 @@ export class AppConfigService {
     readonly enabled: boolean;
     readonly defaultProvider: Env['AI_DEFAULT_PROVIDER'];
     readonly defaultModel: string;
+    readonly embeddingModel: string;
     readonly apiKey: string;
     readonly baseUrl: string;
     readonly timeoutMs: number;
@@ -291,6 +292,7 @@ export class AppConfigService {
       enabled: this.raw.AI_ENABLED,
       defaultProvider: this.raw.AI_DEFAULT_PROVIDER,
       defaultModel: this.raw.AI_DEFAULT_MODEL,
+      embeddingModel: this.raw.AI_EMBEDDING_MODEL,
       apiKey: this.raw.AI_API_KEY,
       baseUrl: this.raw.AI_BASE_URL,
       timeoutMs: this.raw.AI_TIMEOUT_MS,

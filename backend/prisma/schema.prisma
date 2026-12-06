@@ -122,6 +122,7 @@ model Tenant {
   pushTokens              PushToken[]
   payments                Payment[]
   paymentEvents           PaymentEvent[]
+  productEmbeddings       ProductEmbedding[]
 
   @@map("tenant")
 }
@@ -733,6 +734,8 @@ model Product {
   creditNoteLines    CreditNoteLine[]
   stockLedgerEntries StockLedgerEntry[]
   shipmentLines      ShipmentLine[]
+  /// Semantic-search embedding. One row per product; see `ProductEmbedding`.
+  embedding          ProductEmbedding?
 
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   organisation Organisation? @relation(fields: [organisationId], references: [id], onDelete: SetNull)
@@ -745,6 +748,37 @@ model Product {
   @@index([tenantId, status])
   @@index([tenantId, categoryId])
   @@map("product")
+}
+
+/// A stored embedding for semantic (RAG) search over the catalogue.
+///
+/// One row per product. The vector is `double precision[]` rather than a
+/// `pgvector` column so the schema stays portable and the similarity maths lives
+/// in one unit-tested function; a pgvector-backed implementation can be added
+/// behind the same store when a catalogue outgrows in-process scanning.
+///
+/// `contentHash` is the digest of the text that was embedded. Reindex compares it
+/// to the product's current text and only re-embeds rows whose source changed,
+/// which keeps a catalogue import from paying for the whole catalogue again.
+model ProductEmbedding {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  productId   String   @unique @map("product_id") @db.Uuid
+  /// Embedding model that produced `embedding`, e.g. `text-embedding-3-small`.
+  model       String   @db.VarChar(120)
+  /// Vector length. A query is only compared with rows of the same dimension.
+  dimension   Int
+  contentHash String   @map("content_hash") @db.VarChar(64)
+  embedding   Float[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, model])
+  @@map("product_embedding")
 }
 
 /// A catalogue grouping. Deliberately flat: the existing product browse and

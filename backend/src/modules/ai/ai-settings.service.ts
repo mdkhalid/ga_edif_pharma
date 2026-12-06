@@ -335,7 +335,10 @@ export class AiSettingsService {
         ),
         semanticSearch: readBoolean(
           rows.get(FEATURE_SETTING_KEYS.semanticSearch),
-          env.features.semanticSearch,
+          // `FF_RAG_ENABLED` is the deployment-level opt-in; the admin flag is
+          // the runtime switch. An explicit row always wins, so an operator can
+          // turn semantic search off without changing the environment.
+          env.features.semanticSearch || this.appConfig.bootstrapFlags.FF_RAG_ENABLED === true,
         ),
         demandForecast: readBoolean(
           rows.get(FEATURE_SETTING_KEYS.demandForecast),

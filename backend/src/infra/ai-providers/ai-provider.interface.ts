@@ -46,6 +46,22 @@ export interface ChatResponse {
   readonly provider: string;
 }
 
+/**
+ * Embedding result.
+ *
+ * Token usage travels with the vectors because the registry meters every call
+ * and an embedding call that reports zero tokens would be invisible in the
+ * usage view. `model` is what the provider actually used — a gateway may map
+ * the requested name — and is stored alongside the vector so a model change
+ * invalidates the row.
+ */
+export interface EmbeddingResponse {
+  readonly vectors: readonly (readonly number[])[];
+  readonly promptTokens: number;
+  readonly model: string;
+  readonly provider: string;
+}
+
 /** Either inline bytes or a URL the provider can fetch itself. */
 export type VisionImage =
   | { readonly base64: string; readonly mimeType: string }
@@ -66,7 +82,7 @@ export interface AiProvider {
   chat(req: ChatRequest, cfg: AiProviderConfig): Promise<ChatResponse>;
 
   /** Optional: providers that cannot embed simply omit this method. */
-  embed?(input: readonly string[], cfg: AiProviderConfig): Promise<readonly (readonly number[])[]>;
+  embed?(input: readonly string[], cfg: AiProviderConfig): Promise<EmbeddingResponse>;
 
   /** Optional: providers that cannot see images simply omit this method. */
   vision?(req: VisionRequest, cfg: AiProviderConfig): Promise<ChatResponse>;

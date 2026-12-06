@@ -294,52 +294,6 @@ export class AiProviderRegistry {
 export const providerRegistry = new AiProviderRegistry();
 
 // =====================================================================
-// Embedding / vector-store types — re-exported from embeddings service
-// =====================================================================
-
-import type { EmbeddingVector, EmbeddingMetadata } from '@medichain/backend/src/modules/embeddings/embeddings.service';
-
-/** =====================================================================
- * RAG (Retrieval-Augmented Generation) Pipeline — Feature: embedding_retrieval
- *
- * Provides nearest-neighbour search over salt composition embeddings
- * to find medically similar products. When FF_RAG_ENABLED is enabled,
- * the embeddings service can query the vector store for nearest
- * neighbours based on a query vector.
-// ===================================================================== */
-
-/** Query parameters for RAG nearest-neighbour search. */
-export interface RagQuery {
-  readonly vector: EmbeddingVector;
-  readonly limit?: number; // max results (default: 10)
-  readonly threshold?: number; // min similarity score (0–1)
-  readonly filter?: {
-    readonly hsnCode?: string;
-    readonly strength?: string;
-  };
-}
-
-/** Result of a RAG query with product matching. */
-export interface RagQueryResult {
-  readonly id: string; // vector ID in the store
-  readonly productId: string;
-  readonly saltComposition: string;
-  readonly hsnCode?: string;
-  readonly strength?: string;
-  readonly score: number; // similarity distance score
-  readonly embedding: EmbeddingVector;
-  readonly metadata: EmbeddingMetadata;
-}
-
-/** Batch RAG query results. */
-export interface RagQueryBatchResult {
-  readonly results: readonly RagQueryResult[];
-  readonly searchTimeMs: number;
-  readonly totalVectorsSearched: number;
-  readonly avgScore: number;
-}
-
-// =====================================================================
 // High-level helper: call an AI provider with metering and error handling.
 // =====================================================================
 

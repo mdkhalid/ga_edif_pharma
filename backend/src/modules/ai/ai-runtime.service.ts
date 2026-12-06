@@ -12,6 +12,7 @@ import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   AiConfigurationError,
   AiDisabledError,
+  AiFeatureDisabledError,
   createAiProvider,
   estimateCostPerTokenPaisa,
   monthlyBudgetToPaisa,
@@ -73,9 +74,7 @@ export class AiRuntimeService implements OnModuleInit {
       throw new AiDisabledError();
     }
     if (!enabledFeatures(current.features).includes(feature)) {
-      throw new AiConfigurationError(
-        `AI feature "${feature}" is disabled. Enable it in admin settings.`,
-      );
+      throw new AiFeatureDisabledError(feature);
     }
 
     const entry = providerRegistry.getEntry(current.defaultProvider);

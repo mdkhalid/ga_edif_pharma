@@ -184,6 +184,9 @@ export const envSchema = z
       .enum(['openai', 'anthropic', 'azure-openai', 'bedrock', 'ollama', 'custom'])
       .default('openai'),
     AI_DEFAULT_MODEL: z.string().default('gpt-4o-mini'),
+    /// Embedding model used by semantic search. Separate from the chat model
+    /// because a provider's chat and embedding models are chosen independently.
+    AI_EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
     AI_API_KEY: z.string().default(''),
     AI_BASE_URL: z.string().default(''),
     AI_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),

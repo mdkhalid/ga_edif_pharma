@@ -937,6 +937,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/search/semantic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Semantic product search. Embeds the query and ranks products. */
+        post: operations["searchSemanticSearch"];
+        put?: never;
+        get?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/search/semantic/reindex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded reindex of stale catalogue embeddings. */
+        post: operations["searchReindexEmbeddings"];
+        put?: never;
+        get?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/schemes": {
         parameters: {
             query?: never;
@@ -2101,6 +2135,65 @@ export interface components {
             /** @description The refresh token issued by the previous sign-in or refresh. Rotated on every use — store the new value returned by this call and discard the old one. */
             refreshToken: string;
         };
+        SemanticSearchQuery: {
+            /** @example 'fever and body ache after vaccination' */
+            q: string;
+            /** @example 20 */
+            limit?: number;
+            /** @example 0.2 */
+            minScore?: number;
+        };
+        SemanticSearchResponse: {
+            /** The original query string. */
+            query: string;
+            /** 'semantic' when embeddings were compared, 'lexical' when the salt engine answered instead. */
+            mode: 'semantic' | 'lexical';
+            /** True only when the AI path was unavailable and the result is a fallback. */
+            degraded: boolean;
+            /** Machine-readable reason for the fallback. */
+            degradedReason: string | null;
+            /** Embedding model that produced the query vector, or null for a fallback. */
+            model: string | null;
+            /** Matching products. */
+            results: {
+                /** Product identifier. */
+                id: string;
+                /** Product name. */
+                name: string;
+                /** Product schedule / strength class. */
+                schedule: string;
+                /** Product price as a string. */
+                price: string;
+                /** Cosine similarity in [-1, 1], or null when the result is lexical. */
+                score: number | null;
+                /** True only for a lexical fallback whose composition matched exactly. */
+                exact: boolean;
+            }[];
+            /** Total number of matching products (semantic count, or lexical total). */
+            total: number;
+            /** How long the search took, in milliseconds. */
+            searchTimeMs: number;
+        };
+        ReindexEmbeddingsDto: {
+            /** @example 100 */
+            limit?: number;
+        };
+        SemanticIndexResult: {
+            /** Embedding model used for this reindex run. */
+            model: string;
+            /** Products newly embedded in this call. */
+            indexed: number;
+            /** Products already up to date with the current model and text. */
+            unchanged: number;
+            /** Products still stale after this call; run reindex again to continue. */
+            remaining: number;
+            /** Embeddings removed because the product is gone or inactive. */
+            removed: number;
+            /** Total tokens consumed during this reindex. */
+            tokensUsed: number;
+            /** How long the reindex took, in milliseconds. */
+            durationMs: number;
+        };
         ForgotPasswordDto: {
             /**
              * @description The email address or phone number on the account. The response is the same whether or not an account exists.
@@ -2565,6 +2658,74 @@ export interface components {
     pathItems: never;
 }
 export type $defs = Record<string, never>;
+
+/** Query parameters for semantic product search. */
+export interface SemanticSearchQuery {
+    /** The free-text query. */
+    q: string;
+    /** Maximum number of results to return (default: 20). */
+    limit?: number;
+    /** Minimum cosine similarity score to include a result (0–1, default: 0.2). */
+    minScore?: number;
+}
+
+/** Result of a semantic product search. */
+export interface SemanticSearchResponse {
+    /** The original query string. */
+    query: string;
+    /** 'semantic' when embeddings were compared, 'lexical' when the salt engine answered instead. */
+    mode: 'semantic' | 'lexical';
+    /** True only when the AI path was unavailable and the result is a fallback. */
+    degraded: boolean;
+    /** Machine-readable reason for the fallback. */
+    degradedReason: string | null;
+    /** Embedding model that produced the query vector, or null for a fallback. */
+    model: string | null;
+    /** Matching products. */
+    results: readonly {
+        /** Product identifier. */
+        id: string;
+        /** Product name. */
+        name: string;
+        /** Product schedule / strength class. */
+        schedule: string;
+        /** Product price as a string. */
+        price: string;
+        /** Cosine similarity in [-1, 1], or null when the result is lexical. */
+        score: number | null;
+        /** True only for a lexical fallback whose composition matched exactly. */
+        exact: boolean;
+    }[];
+    /** Total number of matching products (semantic count, or lexical total). */
+    total: number;
+    /** How long the search took, in milliseconds. */
+    searchTimeMs: number;
+}
+
+/** Bounded reindex request. */
+export interface ReindexEmbeddingsDto {
+    /** Maximum number of products to embed. */
+    limit?: number;
+}
+
+/** Outcome of a bounded semantic-index rebuild. */
+export interface SemanticIndexResult {
+    /** Embedding model used for this reindex run. */
+    model: string;
+    /** Products newly embedded in this call. */
+    indexed: number;
+    /** Products already up to date with the current model and text. */
+    unchanged: number;
+    /** Products still stale after this call; run reindex again to continue. */
+    remaining: number;
+    /** Embeddings removed because the product is gone or inactive. */
+    removed: number;
+    /** Total tokens consumed during this reindex. */
+    tokensUsed: number;
+    /** How long the reindex took, in milliseconds. */
+    durationMs: number;
+}
+
 export interface operations {
     metricsScrape: {
         parameters: {
@@ -3971,6 +4132,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    searchSemanticSearch: {
+        parameters: {
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    schema: SemanticSearchQuery;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": SemanticSearchResponse;
+                };
+            };
+        };
+    };
+    searchReindexEmbeddings: {
+        parameters: {
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    schema: ReindexEmbeddingsDto;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": SemanticIndexResult;
+                };
             };
         };
     };

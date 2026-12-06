@@ -1,5 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 /**
@@ -24,11 +34,53 @@ export class SearchProductsQuery {
   @Min(1)
   page?: number;
 
-  @ApiPropertyOptional({ example: 20 })
+  @ApiPropertyOptional({ example: 100 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(100)
   pageSize?: number;
+}
+
+/**
+ * Semantic search query.
+ *
+ * `q` is free text rather than a salt expression: "something for fever and body
+ * ache" is the whole point of the embedding path. `limit` caps the number of
+ * hits; `minScore` lets a caller trade recall for precision.
+ */
+export class SemanticSearchQuery {
+  @ApiProperty({ example: 'fever and body ache after vaccination' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(300)
+  q!: string;
+
+  @ApiPropertyOptional({ example: 20, minimum: 1, maximum: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit?: number;
+
+  @ApiPropertyOptional({ example: 0.2, minimum: -1, maximum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-1)
+  @Max(1)
+  minScore?: number;
+}
+
+/** Bounded reindex request. Run it again while `remaining` is non-zero. */
+export class ReindexEmbeddingsDto {
+  @ApiPropertyOptional({ example: 100, minimum: 1, maximum: 200 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number;
 }

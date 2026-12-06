@@ -19,6 +19,7 @@ import type {
   AiProviderConfig,
   ChatRequest,
   ChatResponse,
+  EmbeddingResponse,
   VisionRequest,
 } from './ai-provider.interface';
 
@@ -114,7 +115,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
   async embed(
     input: readonly string[],
     cfg: AiProviderConfig,
-  ): Promise<readonly (readonly number[])[]> {
+  ): Promise<EmbeddingResponse> {
     const payload = await this.requestJson('/embeddings', { model: cfg.model, input }, cfg);
     const rawData: unknown = payload.data;
     if (!Array.isArray(rawData)) {
@@ -122,7 +123,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
     }
     const data: unknown[] = rawData;
 
-    return data.map((item, index) => {
+    const vectors = data.map((item, index) => {
       if (!isRecord(item) || !Array.isArray(item.embedding)) {
         throw new AiInvalidResponseError(this.key, `embedding ${index} is malformed`);
       }
@@ -133,6 +134,17 @@ export class OpenAiCompatibleProvider implements AiProvider {
         return component;
       });
     });
+
+    const usage = isRecord(payload.usage) ? payload.usage : {};
+
+    return {
+      vectors,
+      // OpenAI reports `prompt_tokens` on embeddings responses; `total_tokens`
+      // is the fallback for gateways that only emit the latter.
+      promptTokens: readNumber(usage.prompt_tokens) || readNumber(usage.total_tokens),
+      model: readString(payload.model) || cfg.model,
+      provider: this.key,
+    };
   }
 
   async healthCheck(cfg: AiProviderConfig): Promise<boolean> {

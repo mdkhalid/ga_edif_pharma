@@ -1,0 +1,231 @@
+# MediChain Docker Compose for Self-Hosted Development
+# ---------------------------------------------------------
+# Services: backend, admin-portal, website, PostgreSQL, Redis, Mailpit
+# ---------------------------------------------------------
+# Use: docker compose up -d
+#      docker compose down
+#
+# Ports mapped:
+#   :3000 = website (Next.js)
+#   :3001 = backend API
+#   :3002 = admin portal (Next.js)
+#   :8025 = Mailpit (email preview)
+#   :6379 = Redis (optional, commented out by default)
+#   :5432 = PostgreSQL (local dev only)
+
+version: '3.8'
+
+services:
+
+  # ---------------------------------------------------------
+  # PostgreSQL Database
+  # ---------------------------------------------------------
+  db:
+    image: postgres:17-alpine
+    container_name: medichain-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: medichain
+      POSTGRES_USER: medichain
+      POSTGRES_PASSWORD: medichain
+      # Free-tier friendly: 256MB shared buffers, 1 concurrent session
+      POSTGRES_SHARED_BUFFERS: '256MB'
+    volumes:
+      - pg_data:/var/lib/postgresql/data:z
+    # Health check
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medichain -d medichain"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # Resource limits for free tier
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+
+  # ---------------------------------------------------------
+  # Redis (Rate limiting, sessions, outbox relay)
+  # ---------------------------------------------------------
+  # Uncomment and adjust for production use
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: medichain-redis
+  #   restart: unless-stopped
+  #   command: ["--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+  #   volumes:
+  #     - redis_data:/data:z
+  #   ports:
+  #     - "6379:6379"
+  #   healthcheck:
+  #     test: ["CMD", "redis-cli", "ping"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+
+  # ---------------------------------------------------------
+  # Backend API
+  # ---------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: docker/Dockerfile
+    container_name: medichain-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # redis:
+    #   condition: service_healthy
+    environment:
+      # Database
+      DATABASE_URL: postgresql://medichain:medichain@db:5432/medichain?schema=public
+      
+      # Security (generated once, stored in k8s secret later)
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      
+      # Redis (empty = disabled; filled when Redis is running)
+      REDIS_URL: redis://redis:6379  # uncomment if redis service enabled
+      
+      # Application
+      NODE_ENV: development
+      PORT: 3001
+      API_PREFIX: api/v1
+      APP_NAME: MediChain
+      PUBLIC_BASE_URL: http://localhost:3001
+      
+      # Database pool (free tier friendly)
+      DATABASE_POOL_MIN: '2'
+      DATABASE_POOL_MAX: '10'
+      DATABASE_STATEMENT_TIMEOUT_MS: '10000'
+      
+      # Search
+      SEARCH_USE_OPENSEARCH: 'false'  # Use PostgreSQL FTS fallback
+      
+      # SMTP (empty = log-only, no SMTP transport)
+      SMTP_HOST: 
+      SMTP_PORT: 1025
+      SMTP_USER: 
+      SMTP_PASSWORD: 
+      SMTP_FROM: "MediChain <no-reply@medichain.local>"
+      
+      # SMS (console = OTP in API response, no external provider)
+      SMS_PROVIDER: console
+      
+      # CORS
+      CORS_ORIGINS: http://localhost:3000,http://localhost:3002
+      
+      # Notifications
+      SMS_PROVIDER: console
+      
+      # Payment gateways
+      PAYMENT_DEFAULT_PROVIDER: mock
+      
+      # AI (keep disabled for free tier)
+      AI_ENABLED: 'false'
+      AI_DEFAULT_PROVIDER: openai
+      AI_DEFAULT_MODEL: gpt-4o-mini
+      AI_EMBEDDING_MODEL: text-embedding-3-small
+      AI_API_KEY:  # leave empty
+      AI_BASE_URL: 
+      AI_TIMEOUT_MS: 30000
+      AI_MAX_RETRIES: 2
+      AI_MONTHLY_BUDGET_USD: 200
+      AI_FEATURES__PRESCRIPTION_OCR: 'false'
+      AI_FEATURES__SEMANTIC_SEARCH: 'false'
+      AI_FEATURES__DEMAND_FORECAST: 'false'
+      AI_FEATURES__DESCRIPTION_ENRICH: 'false'
+      
+      # Feature flags
+      FF_MOBILE_APP_ENABLED: 'true'
+      FF_ONLINE_PAYMENTS_ENABLED: 'false'
+      FF_CREDIT_ORDERS_ENABLED: 'true'
+      FF_MULTI_WAREHOUSE: 'false'
+      FF_SALT_SMART_SUGGEST: 'true'
+      
+      # Observability
+      LOG_LEVEL: info
+      OTEL_ENABLED: 'false'
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4318
+      SENTRY_DSN: 
+
+    # Ports
+    ports:
+      - "3001:3001"  # API
+    # Volumes (for hot reload in dev - comment out for production)
+    # volumes:
+    #   - ./backend/src:/app/src:ro
+
+  # ---------------------------------------------------------
+  # Admin Portal
+  # ---------------------------------------------------------
+  admin-portal:
+    build:
+      context: ./admin-portal
+      dockerfile: Dockerfile
+    container_name: medichain-admin
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NEXTAUTH_URL: http://localhost:3002
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+      DATABASE_URL: postgresql://medichain:medichain@db:5432/medichain?schema=public
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      JWT_SECRET: ${JWT_ACCESS_SECRET}
+    ports:
+      - "3002:3002"
+    # volumes:
+    #   - ./admin-portal/src:/app/src:ro
+
+  # ---------------------------------------------------------
+  # Website (Buyer-facing)
+  # ---------------------------------------------------------
+  website:
+    build:
+      context: ./website
+      dockerfile: Dockerfile
+    container_name: medichain-website
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+      DATABASE_URL: postgresql://medichain:medichain@db:5432/medichain?schema=public
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      JWT_SECRET: ${JWT_ACCESS_SECRET}
+    ports:
+      - "3000:3000"
+    # volumes:
+    #   - ./website/src:/app/src:ro
+
+  # ---------------------------------------------------------
+  # Mailpit (Email preview - no real SMTP needed)
+  # ---------------------------------------------------------
+  mailpit:
+    axll/mailpit:latest
+    container_name: medichain-mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+    environment:
+      # Email messages land here, not sent anywhere
+      SMTP_HELO_HOST: medichain.local
+      # No actual SMTP sending - messages stored for preview
+    environment:
+      TZ: UTC
+
+volumes:
+  pg_data:
+    driver: local
+  # redis_data:
+  #   driver: local
+
+# Network configuration for self-hosted
+# All services on same network automatically via docker compose

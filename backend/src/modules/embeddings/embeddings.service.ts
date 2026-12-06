@@ -1,68 +1,147 @@
-// Phase 5: Intelligence — Embeddings service stub
+// Phase 5: Intelligence — product embedding store.
 //
-// This service will eventually wrap a vector-store client (Qdrant, Pinecone,
-// Weaviate, etc.) and expose methods for:
-//   - Upserting embeddings (product salt compositions, notes, descriptions)
-//   - Querying nearest-neighbour salt compositions
-//   - Deleting embeddings on product/note removal
+// The store is deliberately small: it owns persistence and the tenant-scoped
+// queries, and nothing else. Similarity maths lives in `domain/vector.ts` and
+// provider calls live in `application/embedding-generator.service.ts`, so each
+// piece can be tested without the other two.
 //
-// The concrete implementation is selected at runtime by the
-// FF_RAG_ENABLED flag and the VECTOR_STORE_DRIVE env variable (qdrant|
-// pinecone| weaviate). Until the flag is on, this stub returns empty
-// results and is safe to import without runtime dependencies.
+// Why PostgreSQL arrays rather than pgvector: the schema must apply on a stock
+// PostgreSQL instance, and a catalogue of this size (tens of thousands of rows,
+// one model at a time) is comfortably scanned in process. The store interface is
+// the seam to swap in a vector database when that stops being true.
 
-export type VectorDrive = 'qdrant' | 'pinecone' | 'weaviate' | 'none';
+import { Inject, Injectable } from '@nestjs/common';
 
-export interface EmbeddingConfig {
-  readonly vectorDrive: VectorDrive;
-  readonly collection: string; // e.g. 'salt_compositions'
-  readonly dimension: number;  // e.g. 768 for miniLM-L6
-  readonly host: string;       // e.g. http://localhost:6333 (qdrant)
-  readonly apiKey?: string;    // for cloud providers
-  readonly ssl?: boolean;
-}
+import { PRISMA_EXTENDED, type ExtendedPrismaClient } from '../../database/prisma.service';
+import type { EmbeddingVector, StoredProductEmbedding } from './domain/embedding.types';
 
-/** Embedding vector for a salt composition / product note. */
-export type EmbeddingVector = readonly number[];
-
-/** Metadata attached to a stored embedding. */
-export interface EmbeddingMetadata {
+export interface ProductEmbeddingUpsert {
   readonly productId: string;
-  readonly saltComposition: string; // e.g. "cetirizine + paracetamol"
-  readonly hsnCode?: string;
-  readonly strength?: string;
-  readonly createdAt: string;
-}
-
-/** Result of a nearest-neighbour query. */
-export interface EmbeddingMatch {
-  readonly id: string;          // vector ID in the store
-  readonly score: number;       // distance / similarity score
+  readonly model: string;
+  readonly dimension: number;
+  readonly contentHash: string;
   readonly embedding: EmbeddingVector;
-  readonly metadata: EmbeddingMetadata;
 }
 
-/** Parameters for upserting an embedding. */
-export interface UpsertEmbedding {
-  readonly vector: EmbeddingVector;
-  readonly metadata: EmbeddingMetadata;
-  readonly id?: string; // if omitted, the service generates one
+interface IndexState {
+  readonly model: string;
+  readonly contentHash: string;
 }
 
-/** Parameters for deleting embeddings. */
-export interface DeleteEmbedding {
-  readonly id: string; // vector ID in the store
+@Injectable()
+export class ProductEmbeddingStore {
+  constructor(@Inject(PRISMA_EXTENDED) private readonly prisma: ExtendedPrismaClient) {}
+
+  /**
+   * Every usable embedding for the active model.
+   *
+   * The tenant filter is injected by the Prisma extension; the model filter is
+   * explicit, because embeddings from a previous model have a different vector
+   * space and must never be compared with a new query vector.
+   */
+  async listForModel(model: string): Promise<readonly StoredProductEmbedding[]> {
+    const rows = await this.prisma.productEmbedding.findMany({
+      where: { model },
+      select: {
+        productId: true,
+        model: true,
+        dimension: true,
+        contentHash: true,
+        embedding: true,
+        updatedAt: true,
+      },
+    });
+
+    return rows.map((row) => ({
+      productId: row.productId,
+      model: row.model,
+      dimension: row.dimension,
+      contentHash: row.contentHash,
+      embedding: row.embedding,
+      updatedAt: row.updatedAt,
+    }));
+  }
+
+  /** Current model + content digest for the products in `productIds`. */
+  async indexState(productIds: readonly string[]): Promise<Map<string, IndexState>> {
+    if (productIds.length === 0) return new Map();
+
+    const rows = await this.prisma.productEmbedding.findMany({
+      where: { productId: { in: [...productIds] } },
+      select: { productId: true, model: true, contentHash: true },
+    });
+
+    return new Map(
+      rows.map((row) => [row.productId, { model: row.model, contentHash: row.contentHash }]),
+    );
+  }
+
+  /** Creates or replaces one row per product. Idempotent. */
+  async upsertMany(
+    tenantId: string,
+    entries: readonly ProductEmbeddingUpsert[],
+  ): Promise<void> {
+    if (entries.length === 0) return;
+
+    await Promise.all(
+      entries.map((entry) =>
+        this.prisma.productEmbedding.upsert({
+          where: { productId: entry.productId },
+          create: {
+            // The scoping extension overwrites this with the tenant from the
+            // request context. Passing it explicitly satisfies Prisma's create
+            // type and makes the value visible at the call site.
+            tenantId,
+            productId: entry.productId,
+            model: entry.model,
+            dimension: entry.dimension,
+            contentHash: entry.contentHash,
+            embedding: [...entry.embedding],
+          },
+          update: {
+            model: entry.model,
+            dimension: entry.dimension,
+            contentHash: entry.contentHash,
+            embedding: [...entry.embedding],
+          },
+        }),
+      ),
+    );
+  }
+
+  /** Number of embeddings for a model in this tenant. */
+  async countForModel(model: string): Promise<number> {
+    return this.prisma.productEmbedding.count({ where: { model } });
+  }
+
+  /**
+   * Drops rows for products that no longer exist or are no longer active.
+   *
+   * Called by a full reindex so a deleted product cannot keep appearing in
+   * semantic results. Returns the number of rows removed.
+   */
+  async deleteForProductsNotIn(
+    activeProductIds: readonly string[],
+    model: string,
+  ): Promise<number> {
+    const result = await this.prisma.productEmbedding.deleteMany({
+      where: { model, productId: { notIn: [...activeProductIds] } },
+    });
+    return result.count;
+  }
 }
 
-/** Query parameters for nearest-neighbour search. */
-export interface QueryEmbeddings {
-  readonly vector: EmbeddingVector;
-  readonly limit?: number;    // max results to return (default: 10)
-  readonly threshold?: number; // min similarity score to include (0–1)
-  readonly filter?: {
-    readonly hsnCode?: string;
-    readonly strength?: string;
-  };
-}
-
-
+export type {
+  DeleteEmbedding,
+  EmbeddingConfig,
+  EmbeddingMatch,
+  EmbeddingMetadata,
+  EmbeddingVector,
+  QueryEmbeddings,
+  RagQuery,
+  RagQueryBatchResult,
+  RagQueryResult,
+  StoredProductEmbedding,
+  UpsertEmbedding,
+  VectorDrive,
+} from './domain/embedding.types';
