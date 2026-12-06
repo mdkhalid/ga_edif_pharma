@@ -65,4 +65,4 @@ export interface QueryEmbeddings {
   };
 }
 
-export type { VectorDrive, EmbeddingConfig, EmbeddingMatch, UpsertEmbedding, DeleteEmbedding, QueryEmbeddings };
+
