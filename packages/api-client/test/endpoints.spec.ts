@@ -501,6 +501,44 @@ describe('prescriptions.verify', () => {
   });
 });
 
+describe('prescriptions.extractOcr', () => {
+  it('posts the document to the OCR path and returns review-only fields', async () => {
+    const extraction = {
+      prescriptionId: 'rx-1',
+      fields: [
+        { name: 'doctorName', value: 'Dr A', confidence: 0.9, reviewRequired: true },
+        { name: 'medicines', value: ['Paracetamol 500mg'], confidence: 0.8, reviewRequired: true },
+      ],
+      rawText: 'Dr A. Paracetamol 500mg.',
+      overallConfidence: 0.85,
+      reviewRequired: true,
+      autoApplied: false,
+      usage: {
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        tokensUsed: 120,
+        tokensCost: 0.5,
+        latencyMs: 900,
+        timestamp: '2026-06-01T00:00:00Z',
+      },
+    };
+    const harness = createHarness(() => jsonResponse({ data: extraction }));
+
+    const result = await createPrescriptionsApi(harness.client).extractOcr('rx-1', {
+      documentBase64: 'aGVsbG8=',
+      mimeType: 'image/jpeg',
+    });
+
+    expect(result).toEqual(extraction);
+    expect(harness.requests[0]?.method).toBe('POST');
+    expect(harness.requests[0]?.url.pathname).toBe('/api/v1/prescriptions/rx-1/ocr');
+    expect(JSON.parse(harness.requests[0]?.body ?? '{}')).toMatchObject({
+      documentBase64: 'aGVsbG8=',
+      mimeType: 'image/jpeg',
+    });
+  });
+});
+
 describe('payments', () => {
   it('sends the signature and provider headers and reads the raw webhook acknowledgement', async () => {
     const harness = createHarness(() =>

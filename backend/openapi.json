@@ -2868,6 +2868,45 @@
         ]
       }
     },
+    "/prescriptions/{id}/ocr": {
+      "post": {
+        "operationId": "prescriptionExtractOcr",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractPrescriptionOcrDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Extract prescription fields with AI (advisory; pharmacist review required)",
+        "tags": [
+          "prescriptions"
+        ]
+      }
+    },
     "/prescriptions/{id}/verify": {
       "post": {
         "operationId": "prescriptionVerify",
@@ -5589,6 +5628,28 @@
         "required": [
           "organisationId"
         ]
+      },
+      "ExtractPrescriptionOcrDto": {
+        "type": "object",
+        "properties": {
+          "documentBase64": {
+            "type": "string",
+            "description": "Base64-encoded image bytes (a data: URL prefix is also accepted)"
+          },
+          "documentUrl": {
+            "type": "string",
+            "description": "HTTPS URL the AI provider can fetch; use instead of documentBase64"
+          },
+          "mimeType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ],
+            "example": "image/jpeg"
+          }
+        }
       },
       "VerifyPrescriptionDto": {
         "type": "object",

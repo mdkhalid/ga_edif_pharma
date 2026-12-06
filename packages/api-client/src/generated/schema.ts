@@ -1230,6 +1230,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/prescriptions/{id}/ocr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Extract prescription fields with AI (advisory; pharmacist review required) */
+        post: operations["prescriptionExtractOcr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/prescriptions/{id}/verify": {
         parameters: {
             query?: never;
@@ -2244,6 +2261,17 @@ export interface components {
             attachmentMimeType?: string | null;
             /** @example 0 */
             maxDispensings?: number;
+        };
+        ExtractPrescriptionOcrDto: {
+            /** @description Base64-encoded image bytes (a data: URL prefix is also accepted) */
+            documentBase64?: string;
+            /** @description HTTPS URL the AI provider can fetch; use instead of documentBase64 */
+            documentUrl?: string;
+            /**
+             * @example image/jpeg
+             * @enum {string}
+             */
+            mimeType?: "image/jpeg" | "image/png" | "image/webp";
         };
         VerifyPrescriptionDto: {
             /** @enum {string} */
@@ -4304,6 +4332,29 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    prescriptionExtractOcr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtractPrescriptionOcrDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

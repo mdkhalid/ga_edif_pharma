@@ -11,8 +11,10 @@ import {
 import { uuidParam } from '../../../common/pipes/parse-uuid.pipe';
 import { NotFoundError } from '../../../common/exceptions/domain.exception';
 import { PrescriptionService } from '../application/prescription.service';
+import { PrescriptionOcrService } from '../application/prescription-ocr.service';
 import {
   CreatePrescriptionDto,
+  ExtractPrescriptionOcrDto,
   ListPrescriptionsQuery,
   VerifyPrescriptionDto,
 } from './dto/prescription.dto';
@@ -21,7 +23,10 @@ import {
 @ApiBearerAuth()
 @Controller('prescriptions')
 export class PrescriptionController {
-  constructor(private readonly prescriptions: PrescriptionService) {}
+  constructor(
+    private readonly prescriptions: PrescriptionService,
+    private readonly ocr: PrescriptionOcrService,
+  ) {}
 
   @Post()
   @RequireCapability(Capability.PRESCRIPTION_READ)
@@ -68,6 +73,22 @@ export class PrescriptionController {
     );
     if (!row) throw new NotFoundError('Prescription not found.');
     return { data: row };
+  }
+
+  @Post(':id/ocr')
+  @RequireCapability(Capability.PRESCRIPTION_VERIFY)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Extract prescription fields with AI (advisory; pharmacist review required)',
+  })
+  async extractOcr(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Param('id', uuidParam('id')) id: string,
+    @Body() dto: ExtractPrescriptionOcrDto,
+  ): Promise<{ data: unknown }> {
+    const result = await this.ocr.extract(tenantId, principal.userId, id, dto);
+    return { data: result };
   }
 
   @Post(':id/verify')

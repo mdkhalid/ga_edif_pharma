@@ -41,3 +41,49 @@ export type PrescriptionPage = OffsetPaginated<PrescriptionSummary>;
 export interface PrescriptionVerificationResult {
   readonly id: string;
 }
+
+/** Fields the prescription OCR extraction is allowed to return. */
+export type PrescriptionOcrFieldName =
+  | 'doctorName'
+  | 'patientRef'
+  | 'referenceNumber'
+  | 'validFrom'
+  | 'validTo'
+  | 'medicines';
+
+/** One advisory field read from a prescription image. */
+export interface PrescriptionOcrFieldSummary {
+  readonly name: PrescriptionOcrFieldName;
+  readonly value: string | readonly string[] | null;
+  /** 0–1; 0 when the field was absent or unreadable. */
+  readonly confidence: number;
+  /** Always true — a pharmacist must apply the field. */
+  readonly reviewRequired: true;
+}
+
+export interface PrescriptionOcrUsageSummary {
+  readonly provider: string;
+  readonly model: string;
+  readonly tokensUsed: number;
+  /** Fractional paisa; the registry's estimate, not a provider invoice. */
+  readonly tokensCost: number;
+  readonly latencyMs: number;
+  /** ISO 8601. */
+  readonly timestamp: string;
+}
+
+/**
+ * Result of an OCR extraction.
+ *
+ * `reviewRequired` and `autoApplied` are literal types on purpose: a client
+ * cannot compile code that treats OCR output as already applied.
+ */
+export interface PrescriptionOcrExtractionSummary {
+  readonly prescriptionId: string;
+  readonly fields: readonly PrescriptionOcrFieldSummary[];
+  readonly rawText: string;
+  readonly overallConfidence: number;
+  readonly reviewRequired: true;
+  readonly autoApplied: false;
+  readonly usage: PrescriptionOcrUsageSummary;
+}

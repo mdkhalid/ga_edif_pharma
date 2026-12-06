@@ -261,7 +261,51 @@ export class AppConfigService {
     } as const;
   }
 
-// ------------------------------------------------------ feature flags
+  // ------------------------------------------------------------------- ai
+
+  /**
+   * AI platform bootstrap configuration.
+   *
+   * These are the values the process starts with. Admin-managed overrides live
+   * in the settings table and are layered on top by the provider registry; the
+   * env vars exist so a fresh environment (and the test suite) has a complete,
+   * typed default without a database row.
+   */
+  get ai(): {
+    readonly enabled: boolean;
+    readonly defaultProvider: Env['AI_DEFAULT_PROVIDER'];
+    readonly defaultModel: string;
+    readonly apiKey: string;
+    readonly baseUrl: string;
+    readonly timeoutMs: number;
+    readonly maxRetries: number;
+    readonly monthlyBudgetUsd: number;
+    readonly features: {
+      readonly prescriptionOcr: boolean;
+      readonly semanticSearch: boolean;
+      readonly demandForecast: boolean;
+      readonly descriptionEnrich: boolean;
+    };
+  } {
+    return {
+      enabled: this.raw.AI_ENABLED,
+      defaultProvider: this.raw.AI_DEFAULT_PROVIDER,
+      defaultModel: this.raw.AI_DEFAULT_MODEL,
+      apiKey: this.raw.AI_API_KEY,
+      baseUrl: this.raw.AI_BASE_URL,
+      timeoutMs: this.raw.AI_TIMEOUT_MS,
+      maxRetries: this.raw.AI_MAX_RETRIES,
+      monthlyBudgetUsd: this.raw.AI_MONTHLY_BUDGET_USD,
+      features: {
+        prescriptionOcr: this.raw.AI_FEATURES__PRESCRIPTION_OCR,
+        semanticSearch: this.raw.AI_FEATURES__SEMANTIC_SEARCH,
+        demandForecast: this.raw.AI_FEATURES__DEMAND_FORECAST,
+        descriptionEnrich: this.raw.AI_FEATURES__DESCRIPTION_ENRICH,
+      },
+    } as const;
+  }
+
+  // ------------------------------------------------------ feature flags
 
   /** Bootstrap defaults only. Runtime values live in the `feature_flag` table. */
   get bootstrapFlags(): Readonly<Record<string, boolean>> {

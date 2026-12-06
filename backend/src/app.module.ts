@@ -22,6 +22,7 @@ import { MetricsInterceptor, ObservabilityModule } from './infra/observability';
 // Feature modules are reached through their public barrels, never by deep
 // import — see `scripts/check-module-boundaries.mjs`.
 import { AuditModule } from './modules/audit';
+import { AiModule } from './modules/ai';
 import { CartModule } from './modules/cart';
 import { CatalogModule } from './modules/catalog';
 import { HealthModule } from './modules/health';
@@ -102,6 +103,7 @@ import { SupportModule } from './modules/support';
     // HTTP-facing modules.
     HealthModule,
     IamModule,
+    AiModule,
     OnboardingModule,
     CatalogModule,
     SaltEngineModule,

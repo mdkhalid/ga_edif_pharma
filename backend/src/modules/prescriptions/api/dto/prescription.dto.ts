@@ -3,6 +3,7 @@ import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from
 import { Type } from 'class-transformer';
 
 import type { VerificationDecision } from '../../domain/prescription.types';
+import { OCR_SUPPORTED_MIME_TYPES } from '../../domain/prescription-ocr.types';
 
 export class CreatePrescriptionDto {
   @ApiProperty({ example: 'org-uuid' })
@@ -71,6 +72,32 @@ export class VerifyPrescriptionDto {
   @IsString()
   @MaxLength(500)
   reason?: string | null;
+}
+
+export class ExtractPrescriptionOcrDto {
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Base64-encoded image bytes (a data: URL prefix is also accepted)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(8_000_000)
+  documentBase64?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'HTTPS URL the AI provider can fetch; use instead of documentBase64',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2_000)
+  documentUrl?: string;
+
+  @ApiPropertyOptional({ enum: [...OCR_SUPPORTED_MIME_TYPES], example: 'image/jpeg' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  mimeType?: string;
 }
 
 export class ListPrescriptionsQuery {

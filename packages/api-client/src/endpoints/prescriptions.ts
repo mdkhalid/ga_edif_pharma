@@ -1,4 +1,5 @@
 import type {
+  PrescriptionOcrExtractionSummary,
   PrescriptionPage,
   PrescriptionSummary,
   PrescriptionVerificationResult,
@@ -16,6 +17,8 @@ import type { components } from '../generated/schema';
  */
 export type CreatePrescriptionRequest = components['schemas']['CreatePrescriptionDto'];
 export type VerifyPrescriptionRequest = components['schemas']['VerifyPrescriptionDto'];
+export type ExtractPrescriptionOcrRequest =
+  components['schemas']['ExtractPrescriptionOcrDto'];
 
 export interface ListPrescriptionsOptions {
   /** Staff only: filter the queue to one buying organisation. */
@@ -32,6 +35,11 @@ export interface PrescriptionsApi {
   create(body: CreatePrescriptionRequest): Promise<{ id: string }>;
   /** Approve or reject. A rejection must carry a reason. */
   verify(id: string, body: VerifyPrescriptionRequest): Promise<PrescriptionVerificationResult>;
+  /** Advisory extraction; every returned field still needs pharmacist review. */
+  extractOcr(
+    id: string,
+    body: ExtractPrescriptionOcrRequest,
+  ): Promise<PrescriptionOcrExtractionSummary>;
 }
 
 export function createPrescriptionsApi(client: MediChainClient): PrescriptionsApi {
@@ -55,6 +63,15 @@ export function createPrescriptionsApi(client: MediChainClient): PrescriptionsAp
     async verify(id, body) {
       return unwrap<PrescriptionVerificationResult>(
         await client.POST('/prescriptions/{id}/verify', {
+          body,
+          params: { path: { id } },
+        }),
+      );
+    },
+
+    async extractOcr(id, body) {
+      return unwrap<PrescriptionOcrExtractionSummary>(
+        await client.POST('/prescriptions/{id}/ocr', {
           body,
           params: { path: { id } },
         }),
