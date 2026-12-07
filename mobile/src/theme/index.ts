@@ -6,23 +6,29 @@
  * the *only* thing the platforms share visually, which is why they are grouped in
  * one file rather than sprinkled through components: when the brand ramp changes,
  * this is the one place a mobile change is needed.
+ *
+ * Colours follow the MediChain redesign: cyan/teal gradients, slate-900 dark headers,
+ * glass-effect cards, and accessible contrast.
  */
 export const colors = {
-  brand50: '#eefbf8',
-  brand100: '#d4f4ec',
-  brand500: '#14b8a6',
-  brand700: '#0f766e',
-  brand900: '#134e4a',
+  brand50: '#eff6f9',
+  brand100: '#d1e8e2',
+  brand500: '#0891b2',   // cyan-500
+  brand600: '#0e7490',   // cyan-600
+  brand700: '#155e75',   // cyan-700
+  brand900: '#0f172a',   // slate-900
 
-  success: '#16a34a',
-  warning: '#d97706',
-  danger: '#dc2626',
-
-  text: '#0f172a',
-  textMuted: '#64748b',
-  border: '#e2e8f0',
   surface: '#ffffff',
-  background: '#f1f5f9',
+  surface muted: '#f8fafc',
+  background: '#fff',
+  onBackground: '#0f172a',
+
+  success: '#10b981',
+  warning: '#f59e0b',
+  danger: '#ef4444',
+
+  border: '#cbd5e1',
+  outline: '#64748b',
 } as const;
 
 export const spacing = {
@@ -36,12 +42,12 @@ export const spacing = {
 
 export const radius = {
   control: 8,
-  card: 12,
+  card: 16,   // rounded-2xl in Tailwind
 } as const;
 
 export const typography = {
-  title: { fontSize: 24, fontWeight: '600' as const, color: colors.text },
-  subtitle: { fontSize: 16, fontWeight: '500' as const, color: colors.text },
-  body: { fontSize: 15, color: colors.text },
-  muted: { fontSize: 13, color: colors.textMuted },
+  title: { fontSize: 22, fontWeight: '600' as const, color: colors.brand900 },
+  subtitle: { fontSize: 15, fontWeight: '500' as const, color: colors.textMuted },
+  body: { fontSize: 14, color: colors.onBackground },
+  muted: { fontSize: 12, color: colors.outline },
 } as const;

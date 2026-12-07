@@ -1982,7 +1982,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "example": 20,
+              "example": 100,
               "type": "number"
             }
           }
@@ -1998,6 +1998,68 @@
           }
         ],
         "summary": "Search products by salt combination",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/search/semantic": {
+      "post": {
+        "description": "Embeds the query and ranks products by cosine similarity. Falls back to salt search, with `degraded: true` and a machine-readable reason, when AI is unavailable.",
+        "operationId": "searchSemanticSearch",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SemanticSearchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Semantic product search",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/search/semantic/reindex": {
+      "post": {
+        "description": "Embeds up to `limit` products whose text or model changed. Run again while `remaining` is greater than zero. Requires catalogue or settings write.",
+        "operationId": "searchReindexEmbeddings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReindexEmbeddingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Embed stale catalogue products (bounded)",
         "tags": [
           "search"
         ]
@@ -5558,6 +5620,41 @@
           "description": {
             "type": "string",
             "example": "Pain and fever relief"
+          }
+        }
+      },
+      "SemanticSearchDto": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "example": "fever and body ache after vaccination"
+          },
+          "limit": {
+            "type": "number",
+            "example": 20,
+            "minimum": 1,
+            "maximum": 50
+          },
+          "minScore": {
+            "type": "number",
+            "example": 0.2,
+            "minimum": -1,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "q"
+        ]
+      },
+      "ReindexEmbeddingsDto": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "example": 100,
+            "minimum": 1,
+            "maximum": 200
           }
         }
       },

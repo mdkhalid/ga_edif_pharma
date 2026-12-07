@@ -1,9 +1,10 @@
 'use client';
 
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardHeader, CardTitle, CardDescription } from '@medichain/ui';
 import { createCartApi, createOrdersApi } from '@medichain/api-client';
 import Link from 'next/link';
+import { useState } from 'react';
 
 import { callAuthed } from '@/features/auth/api';
 
@@ -21,6 +22,11 @@ import { callAuthed } from '@/features/auth/api';
  * dropped response, replays the first order rather than placing a second.
  */
 export function CheckoutScreen() {
+  const queryClient = useQueryClient();
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [notes, setNotes] = useState('');
+  const [addressError, setAddressError] = useState<string | null>(null);
+
   const cart = useQuery({
     queryKey: ['cart', 'me'],
     queryFn: () => callAuthed((client) => createCartApi(client).get()),
@@ -33,10 +39,30 @@ export function CheckoutScreen() {
         throw new Error('Cart is empty');
       }
       return callAuthed((client) =>
-        createOrdersApi(client).place({ deliveryAddress: '', notes: '' }, crypto.randomUUID()),
+        createOrdersApi(client).place(
+          { deliveryAddress, notes },
+          crypto.randomUUID(),
+        ),
       );
     },
+    onSuccess: () => {
+      // The cart was consumed by the order: drop the cached view so the cart and
+      // checkout pages reflect the empty state instead of the pre-order lines.
+      void queryClient.invalidateQueries({ queryKey: ['cart', 'me'] });
+    },
   });
+
+  function handlePlaceOrder(): void {
+    // The API treats the address as optional (pickup orders exist), but an order
+    // that is going anywhere needs somewhere to go. A typed, non-empty string is
+    // the cheap gate that keeps dispatch from stalling downstream.
+    if (deliveryAddress.trim() === '') {
+      setAddressError('Enter a delivery address, or contact support to arrange pickup.');
+      return;
+    }
+    setAddressError(null);
+    placeOrder.mutate();
+  }
 
   if (cart.isPending) {
     return (
@@ -99,13 +125,43 @@ export function CheckoutScreen() {
         </CardHeader>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3 text-sm">
-            <div>
-              <label className="block text-slate-600">Delivery address</label>
-              <CardDescription>Enter your delivery address (or leave blank for pickup)</CardDescription>
+            <div className="space-y-1">
+              <label htmlFor="delivery-address" className="block text-slate-600">
+                Delivery address
+              </label>
+              <textarea
+                id="delivery-address"
+                name="deliveryAddress"
+                rows={3}
+                maxLength={500}
+                value={deliveryAddress}
+                onChange={(event) => setDeliveryAddress(event.target.value)}
+                placeholder="14, Residency Road, Bengaluru 560025"
+                aria-invalid={addressError !== null}
+                aria-describedby={addressError !== null ? 'delivery-address-error' : undefined}
+                className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-600 focus:outline-none"
+              />
+              {addressError !== null && (
+                <p id="delivery-address-error" role="alert" className="text-xs text-red-600">
+                  {addressError}
+                </p>
+              )}
             </div>
-            <div>
-              <label className="block text-slate-600">Notes</label>
+            <div className="space-y-1">
+              <label htmlFor="order-notes" className="block text-slate-600">
+                Notes
+              </label>
               <CardDescription>Any special instructions for the fulfilment team</CardDescription>
+              <textarea
+                id="order-notes"
+                name="notes"
+                rows={3}
+                maxLength={500}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                placeholder="Call before delivery"
+                className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-600 focus:outline-none"
+              />
             </div>
           </div>
         </div>
@@ -113,7 +169,7 @@ export function CheckoutScreen() {
 
       <button
         disabled={placeOrder.isPending}
-        onClick={() => placeOrder.mutate()}
+        onClick={handlePlaceOrder}
         className="w-full px-4 py-2 bg-brand-600 text-white rounded hover:bg-brand-700 disabled:opacity-50"
         type="button"
       >
@@ -121,14 +177,19 @@ export function CheckoutScreen() {
       </button>
 
       {placeOrder.isSuccess && (
-        <div className="mt-4 p-4 bg-green-100 rounded text-green-800">
+        <div role="status" aria-live="polite" className="mt-4 p-4 bg-green-100 rounded text-green-800">
           <p>Order placed successfully!</p>
-          <p>Your order will be processed shortly.</p>
+          <p>
+            Your order will be processed shortly.{' '}
+            <Link href="/orders" className="font-medium text-brand-700 hover:underline">
+              View order history →
+            </Link>
+          </p>
         </div>
       )}
 
       {placeOrder.isError && (
-        <div className="mt-4 p-4 bg-red-100 rounded text-red-800">
+        <div role="alert" aria-live="polite" className="mt-4 p-4 bg-red-100 rounded text-red-800">
           <p>Failed to place order. Please try again.</p>
         </div>
       )}

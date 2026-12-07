@@ -14,7 +14,7 @@ import { SemanticSearchService } from '../application/semantic-search.service';
 import {
   ReindexEmbeddingsDto,
   SearchProductsQuery,
-  SemanticSearchQuery,
+  SemanticSearchDto,
 } from './dto/search.dto';
 
 /**
@@ -53,7 +53,7 @@ export class SearchController {
     });
   }
 
-  @Get('semantic')
+  @Post('semantic')
   @RequireAnyCapability(Capability.SALT_READ, Capability.CATALOG_READ)
   @ApiOperation({
     summary: 'Semantic product search',
@@ -63,12 +63,12 @@ export class SearchController {
   })
   async semanticSearch(
     @CurrentTenant() tenantId: string,
-    @Query() query: SemanticSearchQuery,
+    @Body() dto: SemanticSearchDto,
   ): Promise<{ data: SemanticSearchResponse }> {
     return {
-      data: await this.semantic.search(tenantId, query.q, {
-        limit: query.limit,
-        minScore: query.minScore,
+      data: await this.semantic.search(tenantId, dto.q, {
+        limit: dto.limit,
+        minScore: dto.minScore,
       }),
     };
   }

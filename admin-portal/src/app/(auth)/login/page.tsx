@@ -2,7 +2,6 @@
 
 import { ApiError } from '@medichain/api-client';
 import type { MfaSetupResult } from '@medichain/shared-types';
-import { Button, Card, CardDescription, CardHeader, CardTitle, Input, Label } from '@medichain/ui';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
@@ -157,182 +156,375 @@ export default function AdminLoginPage() {
     setRecoveryCodes(null);
   }
 
+  // Recovery codes screen
   if (recoveryCodes !== null) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Save your recovery codes</CardTitle>
-          <CardDescription>
-            Each code can be used once in place of your authenticator app. They are shown only
-            this once — store them somewhere safe before continuing.
-          </CardDescription>
-        </CardHeader>
+      <div className="w-full max-w-md mx-auto">
+        <div className="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden">
+          <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-8 py-8 relative overflow-hidden">
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(8,145,178,0.2),_transparent_50%)]" />
+            <div className="relative">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/25 mb-4">
+                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
+              </div>
+              <h1 className="text-2xl font-bold text-white">Save your recovery codes</h1>
+              <p className="mt-1 text-sm text-slate-400">
+                Each code can be used once in place of your authenticator app
+              </p>
+            </div>
+          </div>
 
-        <div className="space-y-4">
-          <ul className="grid grid-cols-2 gap-2 font-mono text-sm">
-            {recoveryCodes.map((code) => (
-              <li key={code} className="rounded bg-slate-100 px-2 py-1 text-center">
-                {code}
-              </li>
-            ))}
-          </ul>
+          <div className="px-8 py-8">
+            <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 mb-6">
+              <div className="flex items-start gap-3">
+                <svg className="w-5 h-5 text-amber-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                <p className="text-sm text-amber-800">
+                  They are shown only this once — store them somewhere safe before continuing.
+                </p>
+              </div>
+            </div>
 
-          <Button type="button" className="w-full" onClick={() => router.replace('/dashboard')}>
-            Continue to dashboard
-          </Button>
+            <div className="grid grid-cols-2 gap-2 mb-6">
+              {recoveryCodes.map((code) => (
+                <div
+                  key={code}
+                  className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-center font-mono text-sm text-slate-700"
+                >
+                  {code}
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => router.replace('/dashboard')}
+              className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-gradient-to-r from-cyan-500 to-teal-600 text-white font-semibold shadow-lg shadow-cyan-500/25 hover:shadow-cyan-500/40 hover:translate-y-[-1px] transition-all"
+            >
+              Continue to dashboard
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+              </svg>
+            </button>
+          </div>
         </div>
-      </Card>
+      </div>
     );
   }
 
+  // MFA enrollment screen
   if (step.name === 'enrol') {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Set up two-factor authentication</CardTitle>
-          <CardDescription>
-            Add this account to an authenticator app, then enter the six-digit code it shows.
-          </CardDescription>
-        </CardHeader>
-
-        <div className="space-y-4">
-          <div className="space-y-1">
-            <Label>Secret key</Label>
-            <p className="break-all rounded bg-slate-100 px-3 py-2 font-mono text-sm">
-              {step.setup.secret}
-            </p>
-            <p className="text-xs text-slate-600">
-              Enter this key manually in your authenticator app (Google Authenticator, Authy,
-              1Password, etc.).
-            </p>
-          </div>
-
-          <div className="space-y-1">
-            <Label>Setup URI</Label>
-            <p className="break-all rounded bg-slate-100 px-3 py-2 font-mono text-xs">
-              {step.setup.otpauthUri}
-            </p>
-          </div>
-
-          <form onSubmit={handleEnrol} className="space-y-4" noValidate>
-            <div className="space-y-1">
-              <Label htmlFor="code">Authentication code</Label>
-              <Input
-                id="code"
-                name="code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                autoFocus
-                invalid={fieldError['code'] !== undefined}
-              />
-              <FieldMessage id="code-error" message={fieldError['code']} />
-            </div>
-
-            {formError !== null && (
-              <p role="alert" className="text-sm text-danger-500">
-                {formError}
+      <div className="w-full max-w-md mx-auto">
+        <div className="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden">
+          <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-8 py-8 relative overflow-hidden">
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(8,145,178,0.2),_transparent_50%)]" />
+            <div className="relative">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center shadow-lg shadow-cyan-500/25 mb-4">
+                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+              </div>
+              <h1 className="text-2xl font-bold text-white">Set up two-factor authentication</h1>
+              <p className="mt-1 text-sm text-slate-400">
+                Add this account to an authenticator app
               </p>
-            )}
-
-            <div className="flex gap-2">
-              <Button type="button" variant="secondary" onClick={restart}>
-                Back
-              </Button>
-              <Button type="submit" loading={submitting} className="flex-1">
-                Confirm and continue
-              </Button>
             </div>
-          </form>
+          </div>
+
+          <div className="px-8 py-8">
+            <div className="space-y-5">
+              {/* Secret key */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                  Secret key
+                </label>
+                <div className="bg-slate-50 border border-slate-200 rounded-lg px-4 py-3 font-mono text-sm text-slate-700 break-all">
+                  {step.setup.secret}
+                </div>
+                <p className="mt-1.5 text-xs text-slate-500">
+                  Enter this key manually in your authenticator app (Google Authenticator, Authy, 1Password, etc.).
+                </p>
+              </div>
+
+              {/* Setup URI */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                  Setup URI
+                </label>
+                <div className="bg-slate-50 border border-slate-200 rounded-lg px-4 py-3 font-mono text-xs text-slate-600 break-all">
+                  {step.setup.otpauthUri}
+                </div>
+              </div>
+
+              {/* Code form */}
+              <form onSubmit={handleEnrol} className="space-y-4" noValidate>
+                <div>
+                  <label htmlFor="code" className="block text-sm font-medium text-slate-700 mb-1.5">
+                    Authentication code
+                  </label>
+                  <input
+                    id="code"
+                    name="code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    placeholder="000000"
+                    className={`w-full px-4 py-3 rounded-lg border transition-all text-center font-mono text-lg tracking-widest ${
+                      fieldError['code']
+                        ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-100'
+                        : 'border-slate-200 bg-slate-50 focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-100'
+                    } focus:outline-none`}
+                    aria-describedby={fieldError['code'] === undefined ? undefined : 'code-error'}
+                  />
+                  <FieldMessage id="code-error" message={fieldError['code']} />
+                </div>
+
+                {formError !== null && (
+                  <div className="flex items-start gap-3 p-4 rounded-lg bg-red-50 border border-red-200">
+                    <svg className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <p role="alert" className="text-sm text-red-700">{formError}</p>
+                  </div>
+                )}
+
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={restart}
+                    className="flex-1 px-4 py-3 rounded-lg bg-slate-100 text-slate-700 font-medium hover:bg-slate-200 transition-all"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-gradient-to-r from-cyan-500 to-teal-600 text-white font-semibold shadow-lg shadow-cyan-500/25 hover:shadow-cyan-500/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {submitting ? (
+                      <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                      </svg>
+                    ) : (
+                      'Confirm'
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
         </div>
-      </Card>
+      </div>
     );
   }
 
+  // MFA code screen
   if (step.name === 'code') {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Two-factor authentication</CardTitle>
-          <CardDescription>
-            Enter the six-digit code from your authenticator app, or a recovery code.
-          </CardDescription>
-        </CardHeader>
-
-        <form onSubmit={handleCode} className="space-y-4" noValidate>
-          <div className="space-y-1">
-            <Label htmlFor="code">Authentication code</Label>
-            <Input
-              id="code"
-              name="code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              autoFocus
-              invalid={fieldError['code'] !== undefined}
-            />
-            <FieldMessage id="code-error" message={fieldError['code']} />
+      <div className="w-full max-w-md mx-auto">
+        <div className="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden">
+          <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-8 py-8 relative overflow-hidden">
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(8,145,178,0.2),_transparent_50%)]" />
+            <div className="relative">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center shadow-lg shadow-cyan-500/25 mb-4">
+                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+              </div>
+              <h1 className="text-2xl font-bold text-white">Two-factor authentication</h1>
+              <p className="mt-1 text-sm text-slate-400">
+                Enter the six-digit code from your authenticator app
+              </p>
+            </div>
           </div>
 
-          {formError !== null && (
-            <p role="alert" className="text-sm text-danger-500">
-              {formError}
-            </p>
-          )}
+          <div className="px-8 py-8">
+            <form onSubmit={handleCode} className="space-y-5" noValidate>
+              <div>
+                <label htmlFor="code" className="block text-sm font-medium text-slate-700 mb-1.5">
+                  Authentication code
+                </label>
+                <input
+                  id="code"
+                  name="code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  placeholder="000000"
+                  className={`w-full px-4 py-3 rounded-lg border transition-all text-center font-mono text-lg tracking-widest ${
+                    fieldError['code']
+                      ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-100'
+                      : 'border-slate-200 bg-slate-50 focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-100'
+                  } focus:outline-none`}
+                  aria-describedby={fieldError['code'] === undefined ? undefined : 'code-error'}
+                />
+                <FieldMessage id="code-error" message={fieldError['code']} />
+              </div>
 
-          <div className="flex gap-2">
-            <Button type="button" variant="secondary" onClick={restart}>
-              Back
-            </Button>
-            <Button type="submit" loading={submitting} className="flex-1">
-              Verify
-            </Button>
+              {formError !== null && (
+                <div className="flex items-start gap-3 p-4 rounded-lg bg-red-50 border border-red-200">
+                  <svg className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <p role="alert" className="text-sm text-red-700">{formError}</p>
+                </div>
+              )}
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={restart}
+                  className="flex-1 px-4 py-3 rounded-lg bg-slate-100 text-slate-700 font-medium hover:bg-slate-200 transition-all"
+                >
+                  Back
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-gradient-to-r from-cyan-500 to-teal-600 text-white font-semibold shadow-lg shadow-cyan-500/25 hover:shadow-cyan-500/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {submitting ? (
+                    <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                  ) : (
+                    'Verify'
+                  )}
+                </button>
+              </div>
+            </form>
           </div>
-        </form>
-      </Card>
+        </div>
+      </div>
     );
   }
 
+  // Password login screen
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>MediChain Admin</CardTitle>
-        <CardDescription>Staff sign-in. This portal is not for buyer accounts.</CardDescription>
-      </CardHeader>
-
-      <form onSubmit={handlePassword} className="space-y-4" noValidate>
-        <div className="space-y-1">
-          <Label htmlFor="identifier">Email or phone</Label>
-          <Input
-            id="identifier"
-            name="identifier"
-            autoComplete="username"
-            autoFocus
-            invalid={fieldError['identifier'] !== undefined}
-          />
-          <FieldMessage id="identifier-error" message={fieldError['identifier']} />
+    <div className="w-full max-w-md mx-auto">
+      <div className="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden">
+        {/* Header */}
+        <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-8 py-8 relative overflow-hidden">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(8,145,178,0.2),_transparent_50%)]" />
+          <div className="relative">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center shadow-lg shadow-cyan-500/25">
+                <span className="text-white font-bold">M</span>
+              </div>
+              <div>
+                <div className="text-white font-bold">MediChain</div>
+                <div className="text-slate-400 text-xs">Admin Portal</div>
+              </div>
+            </div>
+            <h1 className="text-2xl font-bold text-white">Welcome back</h1>
+            <p className="mt-1 text-sm text-slate-400">
+              Staff sign-in. This portal is not for buyer accounts.
+            </p>
+          </div>
         </div>
 
-        <div className="space-y-1">
-          <Label htmlFor="password">Password</Label>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            invalid={fieldError['password'] !== undefined}
-          />
-          <FieldMessage id="password-error" message={fieldError['password']} />
+        {/* Form */}
+        <div className="px-8 py-8">
+          <form onSubmit={handlePassword} className="space-y-5" noValidate>
+            {/* Email/phone */}
+            <div>
+              <label htmlFor="identifier" className="block text-sm font-medium text-slate-700 mb-1.5">
+                Email or phone
+              </label>
+              <input
+                id="identifier"
+                name="identifier"
+                type="text"
+                autoComplete="username"
+                autoFocus
+                placeholder="you@company.com"
+                className={`w-full px-4 py-3 rounded-lg border transition-all ${
+                  fieldError['identifier']
+                    ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-100'
+                    : 'border-slate-200 bg-slate-50 focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-100'
+                } focus:outline-none`}
+                aria-describedby={fieldError['identifier'] === undefined ? undefined : 'identifier-error'}
+              />
+              <FieldMessage id="identifier-error" message={fieldError['identifier']} />
+            </div>
+
+            {/* Password */}
+            <div>
+              <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1.5">
+                Password
+              </label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="••••••••"
+                className={`w-full px-4 py-3 rounded-lg border transition-all ${
+                  fieldError['password']
+                    ? 'border-red-300 bg-red-50 focus:ring-2 focus:ring-red-100'
+                    : 'border-slate-200 bg-slate-50 focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-100'
+                } focus:outline-none`}
+                aria-describedby={fieldError['password'] === undefined ? undefined : 'password-error'}
+              />
+              <FieldMessage id="password-error" message={fieldError['password']} />
+            </div>
+
+            {/* Error */}
+            {formError !== null && (
+              <div className="flex items-start gap-3 p-4 rounded-lg bg-red-50 border border-red-200">
+                <svg className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <p role="alert" className="text-sm text-red-700">{formError}</p>
+              </div>
+            )}
+
+            {/* Submit */}
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-gradient-to-r from-cyan-500 to-teal-600 text-white font-semibold shadow-lg shadow-cyan-500/25 hover:shadow-cyan-500/40 hover:translate-y-[-1px] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:translate-y-0"
+            >
+              {submitting ? (
+                <>
+                  <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  Signing in...
+                </>
+              ) : (
+                <>
+                  Sign in
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                  </svg>
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Security notice */}
+          <div className="mt-6 p-4 rounded-lg bg-slate-50 border border-slate-200">
+            <div className="flex items-start gap-3">
+              <svg className="w-5 h-5 text-slate-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <p className="text-xs text-slate-500">
+                Staff accounts are provisioned by your administrator. Contact support if you need access.
+              </p>
+            </div>
+          </div>
         </div>
-
-        {formError !== null && (
-          <p role="alert" className="text-sm text-danger-500">
-            {formError}
-          </p>
-        )}
-
-        <Button type="submit" loading={submitting} className="w-full">
-          Sign in
-        </Button>
-      </form>
-    </Card>
+      </div>
+    </div>
   );
 }

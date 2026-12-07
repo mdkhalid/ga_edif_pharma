@@ -1,6 +1,6 @@
 import { createCartApi, createOrdersApi } from '@medichain/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ActivityIndicator, FlatList, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../../components/ui/Button';
 import { Card, Screen } from '../../components/ui/Screen';
@@ -27,7 +27,6 @@ export function OrdersScreen() {
     mutationFn: (orderId: string) =>
       callAuthedClient(async (client) => {
         const ordersApi = createOrdersApi(client);
-        const cart = createCartApi(client);
         const detail = await ordersApi.getById(orderId);
 
         let added = 0;
@@ -56,7 +55,6 @@ export function OrdersScreen() {
             : `${reorder.data} line${reorder.data === 1 ? '' : 's'} added to your cart.`}
         </Text>
       ) : null}
-
       {orders.isPending ? (
         <ActivityIndicator color={colors.brand700} />
       ) : orders.isError || orders.data === undefined ? (
@@ -75,29 +73,52 @@ export function OrdersScreen() {
           keyExtractor={(order) => order.id}
           scrollEnabled={false}
           renderItem={({ item }) => (
-            <Card>
-              <Text style={styles.body}>Order {item.id.slice(0, 8)}</Text>
-              <Text style={styles.muted}>{new Date(item.createdAt).toLocaleDateString()}</Text>
-              <Text style={styles.muted}>Status: {item.status}</Text>
-              <Text style={styles.total}>₹{item.total}</Text>
-              <Button
-                title="Reorder"
-                variant="secondary"
-                loading={reorder.isPending}
-                onPress={() => reorder.mutate(item.id)}
-              />
-            </Card>
+            <Card style={styles.orderCard} onPress={() => navigation.navigate('Cart')}>
+              <View style={styles.orderInfo}>
+                <Text style={styles.orderId}>Order {item.id.slice(0, 8)}</Text>
+                <Text style={styles.orderDate}>{new Date(item.createdAt).toLocaleDateString()}</Text>
+                <Text style={styles.orderStatus}>Status: {item.status}</Text>
+              </View>
+              <Text style={styles.orderTotal}>₹{item.total}</Text>
+            </View>
+            <Button title="Reorder" variant="secondary" loading={reorder.isPending} onPress={() => reorder.mutate(item.id)} />
           )}
-        />
+        )}
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { ...typography.subtitle },
-  muted: typography.muted,
-  total: { ...typography.subtitle, fontWeight: '700', marginBottom: spacing.xs },
-  error: { color: colors.danger },
-  notice: { color: colors.brand700 },
+  body: { ...typography.body, color: colors.onBackground },
+  muted: { ...typography.muted },
+
+  error: { color: colors.danger, marginBottom: spacing.sm },
+  notice: { color: colors.brand700, marginBottom: spacing.sm },
+
+  orderCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    shadowColor: colors.brand900,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  orderInfo: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
+  orderId: { ...typography.body, color: colors.brand900, fontWeight: '500' },
+  orderDate: { ...typography.muted, fontSize: 12 },
+  orderStatus: { ...typography.muted, fontSize: 12 },
+  orderTotal: { ...typography.subtitle, fontWeight: '600', color: colors.brand700 },
+
+  notice: { color: colors.brand700, marginBottom: spacing.sm },
 });

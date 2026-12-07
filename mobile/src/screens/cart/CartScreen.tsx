@@ -3,7 +3,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -90,51 +90,46 @@ export function CartScreen() {
               renderItem={({ item }) => {
                 const quantity = Number(item.quantity);
                 return (
-                  <Card>
-                    <Text style={styles.subtitle}>{item.productName}</Text>
-                    <Text style={styles.muted}>
-                      ₹{item.unitPrice} each · {item.available} available
-                    </Text>
-                    <Text style={styles.total}>₹{item.lineTotal}</Text>
-                    <Text style={styles.muted}>Quantity: {item.quantity}</Text>
-                    <Button
-                      title="Decrease"
-                      variant="secondary"
-                      disabled={update.isPending || !Number.isFinite(quantity) || quantity <= 1}
-                      onPress={() =>
-                        update.mutate({ productId: item.productId, quantity: quantity - 1 })
-                      }
-                    />
-                    <Button
-                      title="Increase"
-                      variant="secondary"
-                      loading={update.isPending}
-                      disabled={!Number.isFinite(quantity)}
-                      onPress={() =>
-                        update.mutate({ productId: item.productId, quantity: quantity + 1 })
-                      }
-                    />
-                    <Button
-                      title="Remove"
-                      variant="secondary"
-                      loading={remove.isPending}
-                      onPress={() => remove.mutate(item.productId)}
-                    />
+                  <Card style={styles.productCard} onPress={() => navigation.navigate('ProductDetail', { productId: item.productId })}>
+                    <View style={styles.productRow}>
+                      <Text style={styles.productName}>{item.productName}</Text>
+                      <Text style={styles.productQty}>Qty: {item.quantity}</Text>
+                      <Text style={styles.productPrice}>₹{item.unitPrice}</Text>
+                    </View>
+                    <View style={styles.productActions}>
+                      <Button title="−" variant="secondary" size="small" disabled={update.isPending || !Number.isFinite(quantity) || quantity <= 1} onPress={() => update.mutate({ productId: item.productId, quantity: quantity - 1 }) } />
+                      <Text style={styles.productQtyNumber}>{quantity}</Text>
+                      <Button title="+" variant="secondary" size="small" loading={update.isPending} disabled={!Number.isFinite(quantity)} onPress={() => update.mutate({ productId: item.productId, quantity: quantity + 1 }) } />
+                      <Button title="×" variant="secondary" size="small" loading={remove.isPending} onPress={() => remove.mutate(item.productId)} />
+                    </View>
                   </Card>
                 );
               }}
             />
           )}
 
-          <Card>
-            <Text style={styles.subtitle}>Total: ₹{cart.data.total}</Text>
-            <Input
-              label="Delivery address"
-              value={address}
-              onChangeText={setAddress}
-              placeholder="Flat, street, city, PIN"
-              multiline
-            />
+          <Card style={styles.totalsCard}>
+            <View style={styles.totalsRow}>
+              <Text style={styles.totalLabel}>Total</Text>
+              <Text style={styles.totalAmount}>₹{cart.data.total}</Text>
+            </View>
+          </Card>
+
+          {address ? (
+            <Card style={styles.addressCard}>
+              <Text style={styles.addressLabel}>Delivery address</Text>
+              <Input
+                label="Delivery address"
+                value={address}
+                onChangeText={setAddress}
+                placeholder="Flat, street, city, PIN"
+                multiline
+                rows={3}
+              />
+            </Card>
+          ) : null}
+
+          <Card style={styles.actionCard}>
             <Button
               title={`Place order · ₹${cart.data.total}`}
               loading={place.isPending}
@@ -142,11 +137,11 @@ export function CartScreen() {
               onPress={() => place.mutate(address.trim())}
             />
             {place.isError ? (
-              <Text style={styles.error}>{apiErrorMessage(place.error)}</Text>
+              <Text style={styles.errorMsg}>{apiErrorMessage(place.error)}</Text>
             ) : null}
             {place.isSuccess ? (
               <>
-                <Text style={styles.success}>Order {place.data.id.slice(0, 8)} placed.</Text>
+                <Text style={styles.successMsg}>Order {place.data.id.slice(0, 8)} placed.</Text>
                 <Button title="View orders" variant="secondary" onPress={() => navigation.navigate('Orders')} />
               </>
             ) : null}
@@ -158,10 +153,83 @@ export function CartScreen() {
 }
 
 const styles = StyleSheet.create({
-  body: typography.body,
-  subtitle: typography.subtitle,
-  muted: { ...typography.muted, marginBottom: spacing.xs },
-  total: { ...typography.body, fontWeight: '700', color: colors.brand700 },
-  error: { ...typography.body, color: colors.danger },
-  success: { ...typography.body, color: colors.success },
+  body: { ...typography.body, color: colors.onBackground },
+  muted: { ...typography.muted },
+
+  productCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    shadowColor: colors.brand900,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  productRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
+  productName: { ...typography.body, color: colors.brand900, flex: 1 },
+  productQty: { ...typography.muted, fontSize: 12, marginRight: spacing.sm },
+  productQtyNumber: { ...typography.body, fontWeight: '600', color: colors.brand700, marginLeft: spacing.xs },
+  productPrice: { ...typography.subtitle, fontWeight: '600', color: colors.brand700 },
+
+  totalsCard: {
+    backgroundColor: colors.brand50,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginTop: spacing.lg,
+    shadowColor: colors.brand900,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  totalsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  totalLabel: { ...typography.subtitle, color: colors.brand900 },
+  totalAmount: { ...typography.subtitle, fontWeight: '700', color: colors.brand700 },
+
+  addressCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginTop: spacing.lg,
+    shadowColor: colors.brand900,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  addressLabel: { ...typography.subtitle, color: colors.brand900, marginBottom: spacing.xs },
+
+  actionCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginTop: spacing.lg,
+    shadowColor: colors.brand900,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+
+  errorMsg: { ...typography.muted, color: colors.danger, marginBottom: spacing.sm },
+  successMsg: { ...typography.subtitle, color: colors.success, marginBottom: spacing.sm },
 });

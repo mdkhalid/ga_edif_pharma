@@ -1,13 +1,17 @@
 'use client';
 
 import { Button, Input, Label } from '@medichain/ui';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createCartApi } from '@medichain/api-client';
+import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
 import { Notice } from '@/components/notice';
 import { Pagination } from '@/components/pagination';
 import { CATALOGUE_PAGE_SIZE, listProducts } from '@/features/catalog/api';
+import { callAuthed } from '@/features/auth/api';
 import { ProductTable, ProductTableSkeleton } from '@/features/catalog/components/product-table';
+import type { ProductTableRow } from '@/features/catalog/components/product-table';
 
 /**
  * Catalogue browse.
@@ -20,6 +24,7 @@ import { ProductTable, ProductTableSkeleton } from '@/features/catalog/component
 export function CatalogueScreen() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
+  const queryClient = useQueryClient();
 
   const products = useQuery({
     queryKey: ['catalog', 'products', { page, search }],
@@ -41,14 +46,42 @@ export function CatalogueScreen() {
 
   const result = products.data;
 
+  // One quantity per add — the buyer adjusts quantities in the cart, which keeps
+  // the table row a single tap. The Idempotency-Key makes a double-tap safe.
+  const addToCart = useMutation({
+    mutationFn: (product: ProductTableRow) =>
+      callAuthed((client) =>
+        createCartApi(client).add({ productId: product.id, quantity: 1 }, crypto.randomUUID()),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cart', 'me'] }),
+  });
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Catalogue</h1>
         <p className="text-sm text-slate-500">
-          Live prices and availability for your organisation.
+          Live prices and availability for your organisation.{' '}
+          <Link href="/cart" className="text-brand-700 hover:underline">
+            View cart
+          </Link>
         </p>
       </div>
+
+      {addToCart.isSuccess && (
+        <div role="status" className="flex items-center justify-between p-3 bg-green-50 rounded text-green-800 text-sm">
+          <span>Added to cart.</span>
+          <Link href="/cart" className="font-medium text-brand-700 hover:underline">
+            Go to cart →
+          </Link>
+        </div>
+      )}
+
+      {addToCart.isError && (
+        <div role="alert" className="p-3 bg-red-100 rounded text-red-800 text-sm">
+          Could not add that product to the cart. It may be out of stock — please try again.
+        </div>
+      )}
 
       <form onSubmit={handleSearch} className="flex items-end gap-3">
         <div className="flex-1 space-y-1">
@@ -83,7 +116,11 @@ export function CatalogueScreen() {
         />
       ) : (
         <div className="space-y-4">
-          <ProductTable rows={result.data} />
+          <ProductTable
+            rows={result.data}
+            onAddToCart={(row) => addToCart.mutate(row)}
+            pendingProductId={addToCart.isPending ? addToCart.variables?.id : null}
+          />
           <Pagination meta={result.meta} onPage={setPage} />
         </div>
       )}

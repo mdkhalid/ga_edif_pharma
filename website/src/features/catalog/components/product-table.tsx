@@ -23,8 +23,20 @@ export interface ProductTableRow {
  *
  * A table rather than a card grid: buyers compare prices and schedules down a
  * column, and tabular-nums keeps the decimal points aligned while they do.
+ *
+ * `onAddToCart` is optional: the catalogue passes it (the buyer's entry point
+ * into ordering), and salt search omits it so the results table stays a pure
+ * comparison view. When present an action column is rendered.
  */
-export function ProductTable({ rows }: { rows: readonly ProductTableRow[] }) {
+export function ProductTable({
+  rows,
+  onAddToCart,
+  pendingProductId,
+}: {
+  rows: readonly ProductTableRow[];
+  onAddToCart?: (row: ProductTableRow) => void;
+  pendingProductId?: string | null;
+}) {
   return (
     <div className="overflow-hidden rounded-[var(--radius-card)] bg-white ring-1 ring-slate-200">
       <table className="w-full text-left text-sm">
@@ -39,6 +51,11 @@ export function ProductTable({ rows }: { rows: readonly ProductTableRow[] }) {
             <th scope="col" className="px-4 py-3 text-right font-medium">
               Price
             </th>
+            {onAddToCart === undefined ? null : (
+              <th scope="col" className="px-4 py-3 font-medium">
+                <span className="sr-only">Actions</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -55,6 +72,18 @@ export function ProductTable({ rows }: { rows: readonly ProductTableRow[] }) {
               <td className="px-4 py-3 text-right tabular-nums text-slate-900">
                 {formatMoney(row.price)}
               </td>
+              {onAddToCart === undefined ? null : (
+                <td className="px-4 py-3 text-right">
+                  <button
+                    type="button"
+                    onClick={() => onAddToCart(row)}
+                    disabled={pendingProductId === row.id}
+                    className="rounded bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                  >
+                    {pendingProductId === row.id ? 'Adding…' : 'Add to cart'}
+                  </button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

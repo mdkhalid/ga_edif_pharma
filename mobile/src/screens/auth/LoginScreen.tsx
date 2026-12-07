@@ -1,7 +1,7 @@
 import { ApiError } from '@medichain/api-client';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -9,8 +9,6 @@ import { Card, Screen } from '../../components/ui/Screen';
 import { login } from '../../lib/api/client';
 import type { AuthStackParamList } from '../../navigation/types';
 import { colors, spacing, typography } from '../../theme';
-
-type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 /**
  * Sign-in.
@@ -25,7 +23,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
  * answers `ACCOUNT_NOT_VERIFIED`, and the user is sent to the OTP screen with their
  * address already filled in.
  */
-export function LoginScreen({ navigation }: Props) {
+export function LoginScreen({ navigation }: NativeStackScreenProps<AuthStackParamList, 'Login'>) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [identifierError, setIdentifierError] = useState<string | undefined>(undefined);
@@ -73,49 +71,79 @@ export function LoginScreen({ navigation }: Props) {
 
   return (
     <Screen title="Sign in" subtitle="Use the email address or phone number on your account.">
-      <Card>
-        <Input
-          label="Email or phone"
-          value={identifier}
-          onChangeText={setIdentifier}
-          autoCapitalize="none"
-          autoComplete="username"
-          keyboardType="email-address"
-          error={identifierError}
-        />
-        <Input
-          label="Password"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoCapitalize="none"
-          autoComplete="current-password"
-          error={passwordError}
-        />
+      <Card style={styles.card}>
+        <View style={styles.inputGroup}>
+          <Input
+            label="Email or phone"
+            value={identifier}
+            onChangeText={setIdentifier}
+            autoCapitalize="none"
+            autoComplete="username"
+            keyboardType="email-address"
+            error={identifierError}
+          />
+          <Input
+            label="Password"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="current-password"
+            error={passwordError}
+          />
+        </View>
 
         {formError !== null ? (
-          <Text accessibilityRole="alert" style={styles.error}>
+          <Text accessibilityRole="alert" style={styles.formError}>
             {formError}
           </Text>
         ) : null}
 
-        <Button title="Sign in" onPress={() => void handleSubmit()} loading={submitting} />
+        <Button title="Sign in" onPress={() => void handleSubmit()} loading={submitting} style={styles.signInButton} />
       </Card>
 
-      <Pressable onPress={() => navigation.navigate('Register')} accessibilityRole="link">
-        <Text style={styles.link}>Create an account</Text>
+      <Pressable onPress={() => navigation.navigate('Register')} accessibilityRole="link" style={styles.linkPress}>
+        <Text style={styles.linkText}>Create an account</Text>
       </Pressable>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  error: { ...typography.muted, color: colors.danger },
-  link: {
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    shadowColor: colors.brand900,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  inputGroup: { gap: spacing.md, marginBottom: spacing.lg },
+
+  formError: {
+    ...typography.muted,
+    color: colors.danger,
+    marginBottom: spacing.lg,
+  },
+
+  signInButton: {
+    width: '100%',
+    ...typography.subtitle,
+    fontWeight: '600',
+  },
+
+  linkPress: {
+    paddingVertical: spacing.sm,
+    textAlign: 'center',
+  },
+
+  linkText: {
     ...typography.body,
     color: colors.brand700,
     fontWeight: '600',
-    textAlign: 'center',
-    paddingVertical: spacing.sm,
   },
 });

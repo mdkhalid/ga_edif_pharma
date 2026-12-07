@@ -44,13 +44,17 @@ export class SearchProductsQuery {
 }
 
 /**
- * Semantic search query.
+ * Semantic search body.
  *
  * `q` is free text rather than a salt expression: "something for fever and body
  * ache" is the whole point of the embedding path. `limit` caps the number of
  * hits; `minScore` lets a caller trade recall for precision.
+ *
+ * This is a request body rather than a query string so the typed api-client can
+ * send it as `POST /search/semantic` — free text does not belong in a URL, and
+ * the generated client declares the route as POST.
  */
-export class SemanticSearchQuery {
+export class SemanticSearchDto {
   @ApiProperty({ example: 'fever and body ache after vaccination' })
   @IsString()
   @MinLength(1)
