@@ -16,7 +16,11 @@ services:
       # Needed for pg_trgm / unaccent / pgcrypto extension installs
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
     ports:
-      - "5432:5432"
+      # Host port 5434, not 5432: a native PostgreSQL install often already owns
+      # 5432 on a developer machine, and whichever process binds it first wins
+      # the connection — which makes Docker's database unreachable in a way that
+      # looks like a password error. 5434 removes that ambiguity entirely.
+      - "5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
@@ -71,9 +75,13 @@ services:
       - opensearch
 
   minio:
-    image: minio/minio:latest
+    # minio/minio was removed from Docker Hub (repo deleted) and quay.io/minio/minio
+    # is anonymous-pull-blocked (401). bitnamilegacy/minio is Bitnami's frozen archive
+    # of the same server — fine for local dev. See docs/LOCAL-SETUP.md.
+    image: bitnamilegacy/minio:latest
     container_name: medichain-minio
     restart: unless-stopped
+    user: root
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: minioadmin

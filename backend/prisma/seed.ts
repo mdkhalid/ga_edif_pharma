@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { requestContext } from '../src/common/context/request-context';
 import { seedAdminUsers } from './seeds/admin-user.seed';
 import { seedCommerce } from './seeds/commerce.seed';
+import { seedDemoUsers } from './seeds/demo-users.seed';
 import { seedFeatureFlags } from './seeds/feature-flags.seed';
 import { seedPlatformSettings } from './seeds/platform-settings.seed';
 import { seedRoles } from './seeds/roles.seed';
@@ -51,8 +52,9 @@ async function main(): Promise<void> {
 
     // 2. Demo commerce data (buyer org, catalogue, stock). Needs only the
     // tenant; runs before roles so a fresh environment is browsable even if a
-    // later step fails.
-    await seedCommerce(prisma, tenant.id);
+    // later step fails. The returned organisation id anchors the demo buyer
+    // accounts created in step 7.
+    const { organisationId } = await seedCommerce(prisma, tenant.id);
 
     // 3. Global roles (tenantId = null) and per-tenant roles.
     await seedRoles(prisma, tenant.id);
@@ -65,6 +67,10 @@ async function main(): Promise<void> {
 
     // 6. Development accounts. Refuses to run in production.
     await seedAdminUsers(prisma, tenant.id);
+
+    // 7. Demo accounts for each app (website buyers, admin staff, mobile sales).
+    // Same production refusal; depends on the roles above and the demo org.
+    await seedDemoUsers(prisma, tenant.id, organisationId);
   }, 'seed');
 
   console.log(`Seeding complete in ${Date.now() - startedAt}ms.`);

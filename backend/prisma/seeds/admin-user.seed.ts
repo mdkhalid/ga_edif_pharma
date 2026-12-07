@@ -86,7 +86,7 @@ export async function seedAdminUsers(prisma: PrismaClient, tenantId: string): Pr
   });
 }
 
-async function upsertDevUser(
+export async function upsertDevUser(
   prisma: PrismaClient,
   input: {
     email: string;
