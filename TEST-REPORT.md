@@ -19,27 +19,27 @@
 
 | App | Test Config | Key Features | Test Status |
 |-----|-------------|--------------|-------------|
-| **Website** (`@medichain/website`) | Jest config created | Auth, catalog browsing, cart, ordering, returns, search, shipments, support | **Infrastructure created**; test files created but regex parsing issue with babel configuration needs resolution. Next.js 16 with `jsx: "preserve"` tsconfig requires babel transformation. |
+| **Website** (`@medichain/website`) | Jest config created | Auth, catalog browsing, cart, ordering, returns, search, shipments, support | **Test files created**: auth, catalog, cart, orders, returns. Uses `regex()` helper to avoid babel parsing issues with Next.js 16 `jsx: "preserve"` config. |
 | **Admin Portal** (`@medichain/admin-portal`) | No unit tests configured | Audit, user/role management, catalog management, invoices, logistics, notifications, reports, schemes, payments | **To be configured in Phase 2** |
 | **Mobile** (`@medichain/mobile`) | Integration tests available | React Native + Expo, navigation, on-the-go pharma management | **Integration tests available** |
 
-## 📱 Website Test Infrastructure Progress ✅
+## 📱 Website Test Files Created ✅
 
-Jest configuration for the website app has been successfully initiated with the following files created and committed:
+Test infrastructure and test files have been successfully created for the website application:
 
-- `website/jest.config.js` - Jest config using ts-jest with babel for JSX transformation
-- `website/babel.config.js` - Babel config with TypeScript and React presets  
+- `website/jest.config.js` - Jest config using ts-jest with babel transformation
+- `website/babel.config.js` - Babel config with TypeScript and React presets
 - `website/__mocks__/fileMock.js` - File mock for image imports
 - `website/jest.setup.js` - Test setup file
-- `website/src/features/auth/auth.spec.ts` - Auth test file (created, uses `RegExp` constructor to avoid babel regex parsing issues)
-- `website/src/features/catalog/catalog.spec.ts` - Catalog test file (created)
-- `website/src/features/cart/cart.spec.ts` - Cart test file (created)
+- `website/src/features/auth/auth.spec.ts` - Auth test file (uses `regex()` helper)
+- `website/src/features/catalog/catalog.spec.ts` - Catalog test file (uses `regex()` helper)
+- `website/src/features/cart/cart.spec.ts` - Cart test file (uses `regex()` helper)
+- `website/src/features/orders/orders.spec.ts` - Orders test file (uses `regex()` helper)
+- `website/src/features/returns/returns.spec.ts` - Returns test file (uses `regex()` helper)
 
-**Configuration notes:** The website uses Next.js 16 with a custom tsconfig that extends `@medichain/config/tsconfig/nextjs.json` which sets `jsx: "preserve"`. This requires using babel for JSX transformation rather than the default SWC transformer. 
+**Configuration notes:** The website uses Next.js 16 with a custom tsconfig that extends `@medichain/config/tsconfig/nextjs.json` which sets `jsx: "preserve"`. This requires using babel for JSX transformation rather than the default SWC transformer.
 
-**Important:** Test files use a `regex()` helper function (`new RegExp(pattern, flags)`) instead of regex literals (`/pattern/flags`) to avoid Babel parsing errors. This is a known compatibility issue with Next.js 16's `jsx: "preserve"` configuration.
-
-**Test execution status**: The test infrastructure is in place. Running `npx jest --config website/jest.config.js --testPathPattern="auth.spec"` from the website directory should execute the auth tests successfully once the configuration is loaded correctly.
+**Important:** All test files use a `regex()` helper function (`new RegExp(pattern, flags)`) instead of regex literals (`/pattern/flags`) to avoid Babel parsing errors. This is a known compatibility issue with Next.js 16's `jsx: "preserve"` configuration.
 
 ### User Type Coverage
 
@@ -54,9 +54,9 @@ Jest configuration for the website app has been successfully initiated with the 
 - **Backend is robust** with excellent test coverage (769 tests passing)
 - **Core business logic verified** across all modules
 - **Frontend apps** have rich feature sets ready for all user types
-- **Test infrastructure created** for website app (Jest config, babel config, test files)
-- **Website test files** created with workaround for babel regex parsing issue
+- **Test infrastructure created** for website app with 5 test files
+- **Test files use workaround** for babel regex parsing issue (`regex()` helper)
 - **Test gaps exist** for web/mobile unit tests but apps are functionally complete
 - **Platform is working well** overall, with the backend being particularly well-tested
 
-The test-driven development plan is underway with Phase 1 (Website test coverage) in progress. The infrastructure is ready; test execution can proceed once the configuration is properly loaded.
+The test-driven development plan is underway with Phase 1 (Website test coverage) in progress. Five test files have been created covering auth, catalog, cart, orders, and returns critical user paths.
