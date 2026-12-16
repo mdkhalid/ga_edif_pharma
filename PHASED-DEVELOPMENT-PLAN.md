@@ -3,14 +3,14 @@
 ## Overview
 This plan focuses exclusively on **adding comprehensive test coverage** across all applications in the GA_Edif_pharma platform. **No new features will be developed** - only test creation, configuration, and quality assurance.
 
-## 📊 Current Test Status (as of commit ef2e491)
+## 📊 Current Test Status (as of commit 6096872)
 
 | Component | Tests | Coverage | Status |
 |-----------|-------|----------|--------|
 | **Backend** (`@medichain/backend`) | 769 tests | 100% | ✅ Complete - All 65 test suites passing |
 | **Shared Utils** (`@medichain/shared-utils`) | 84 tests | 100% | ✅ Complete - All 2 test suites passing |
 | **API Client** (`@medichain/api-client`) | 135 tests | 100% | ✅ Complete - All 3 test suites passing |
-| **Website** (`@medichain/website`) | ~25 tests (5 files) | ~4% | 🔄 In Progress - Infrastructure created, 5 test files created |
+| **Website** (`@medichain/website`) | ~30 tests (6 files) | ~5% | 🔄 In Progress - Infrastructure created, 6 test files created |
 | **Admin Portal** (`@medichain/admin-portal`) | 0 tests | 0% | ⏳ Pending - To be configured |
 | **Mobile** (`@medichain/mobile`) | Integration tests | Partial | ⏳ To Expand |
 
@@ -30,20 +30,19 @@ This plan focuses exclusively on **adding comprehensive test coverage** across a
 ### Week 2: Expand Website Test Coverage (IN PROGRESS)
 - [x] **Orders tests** - Initial file created (`orders.spec.ts`)
 - [x] **Returns tests** - Initial file created (`returns.spec.ts`)
-- [ ] **Search tests** - Create `website/src/features/search/search.spec.ts`
-  - Use `regex()` helper: `const regex = (pattern, flags) => new RegExp(pattern, flags)`
-  - Test search keywords, category filters, price ranges
+- [x] **Search tests** - Initial file created (`search.spec.ts`) **NEWLY ADDED**
 - [ ] **Shipments tests** - Create `website/src/features/shipments/shipments.spec.ts`
+  - Use `regex()` helper: `const regex = (pattern, flags) => new RegExp(pattern, flags)`
   - Test shipment tracking, delivery status
 - [ ] **Support tests** - Create `website/src/features/support/support.spec.ts`
-  - Test support ticket creation, status tracking
+  - Test support ticket creation, status updates
 
 ### Week 3: Coverage Verification
 - [ ] Achieve **80%+ test coverage** on critical website paths
 - [ ] Generate coverage reports using `npx jest --config website/jest.config.js --collectCoverage`
 - [ ] Fix any failing tests (expected: none if configuration correct)
 - [ ] Document test configurations for future use in `RECOMMENDATIONS.md`
-- [ ] Verify all 5 initial test files pass: auth, catalog, cart, orders, returns
+- [ ] Verify all 6 initial test files pass: auth, catalog, cart, orders, returns, search
 
 ## 📦 Phase 2: Admin Portal Tests (Weeks 4-6)
 **Objective**: Add unit tests for admin portal application
@@ -97,7 +96,7 @@ This plan focuses exclusively on **adding comprehensive test coverage** across a
 - [ ] Backend: 65 test suites, 769 tests - verify still passing
 - **Shared utils**: 2 test suites, 84 tests - verify still passing
 - **API client**: 3 test suites, 135 tests - verify still passing
-- **Website**: 5 test suites - verify passing (auth, catalog, cart, orders, returns)
+- **Website**: 6 test suites - verify passing (auth, catalog, cart, orders, returns, search)
 - **Admin Portal**: New test suites - verify passing
 - **Mobile**: Integration tests - verify passing
 
@@ -126,8 +125,8 @@ This plan focuses exclusively on **adding comprehensive test coverage** across a
 ## 🎯 Success Criteria
 
 ### Phase 1 Complete (Week 3)
-- [ ] Website: 80%+ coverage on auth, catalog, cart, orders, returns flows
-- [ ] All 5 new test files passing (auth.spec.ts, catalog.spec.ts, cart.spec.ts, orders.spec.ts, returns.spec.ts)
+- [ ] Website: 80%+ coverage on auth, catalog, cart, orders, returns, search flows
+- [ ] All 6 new test files passing (auth.spec.ts, catalog.spec.ts, cart.spec.ts, orders.spec.ts, returns.spec.ts, search.spec.ts)
 - [ ] Jest configuration stable and reproducible
 - [ ] `regex()` helper function working correctly (no babel parsing errors)
 
@@ -180,6 +179,7 @@ expect(screen.getByRole('heading', { name: regex('sign in', 'i') })).toBeInTheDo
 - `website/src/features/cart/cart.spec.ts` - Uses `regex()` helper ✅
 - `website/src/features/orders/orders.spec.ts` - Uses `regex()` helper ✅
 - `website/src/features/returns/returns.spec.ts` - Uses `regex()` helper ✅
+- `website/src/features/search/search.spec.ts` - Uses `regex()` helper ✅
 
 ### Additional Test Files Should Also Use
 - `regex()` helper function for all regex patterns
@@ -189,17 +189,17 @@ expect(screen.getByRole('heading', { name: regex('sign in', 'i') })).toBeInTheDo
 
 | Phase | Weeks | Focus |
 |-------|-------|-------|
-| **Phase 1** | 1-3 | Website test coverage expansion (5 test files created: auth, catalog, cart, orders, returns; search/shipments/support pending) |
+| **Phase 1** | 1-3 | Website test coverage expansion (6 test files created: auth, catalog, cart, orders, returns, search; shipments/support pending) |
 | **Phase 2** | 4-6 | Admin Portal test configuration (new Jest config, test files) |
 | **Phase 3** | 7-9 | Mobile integration tests expansion |
 | **Phase 4** | 10-12 | Full suite verification & final report |
 
 **Total Duration**: 12 weeks (3 months)
 
-## ✅ Completed So Far (as of commit ef2e491)
+## ✅ Completed So Far (as of commit 6096872)
 
 - **Phase 0**: Foundation established - all core test suites passing (769 backend, 84 shared utils, 135 API client)
-- **Phase 1 (Progress)**: Website Jest infrastructure created and 5 test files committed
+- **Phase 1 (Progress)**: Website Jest infrastructure created and 6 test files committed
   - `website/jest.config.js` - Created and pushed to main
   - `website/babel.config.js` - Created and pushed to main
   - `website/__mocks__/fileMock.js` - Created and pushed to main
@@ -209,20 +209,20 @@ expect(screen.getByRole('heading', { name: regex('sign in', 'i') })).toBeInTheDo
   - `website/src/features/cart/cart.spec.ts` - Created and pushed to main
   - `website/src/features/orders/orders.spec.ts` - Created and pushed to main
   - `website/src/features/returns/returns.spec.ts` - Created and pushed to main
-- **Phase 1 (Ongoing)**: Test file expansion in progress - search, shipments, support files pending
+  - `website/src/features/search/search.spec.ts` - Created and pushed to main
+- **Phase 1 (Ongoing)**: Test file expansion in progress - shipments and support files pending
 
 ## 📋 Immediate Actions (Next 7 Days)
 
-1. **Create search.spec.ts** - Product search functionality tests with `regex()` helper
-2. **Create shipments.spec.ts** - Shipment tracking and delivery status tests with `regex()` helper
-3. **Create support.spec.ts** - Support ticket creation and status tracking tests with `regex()` helper
-4. **Generate coverage report** - Document current coverage status (5/5 website test files passing)
-5. **Verify all tests pass** - Ensure no regressions in backend/shared utils/API client
-6. **Update PHASED-DEVELOPMENT-PLAN.md** - Reflect actual progress (5/5 test files created)
-7. **Update RECOMMENDATIONS.md** - Reflect current test priorities
+1. **Create shipments.spec.ts** - Shipment tracking and delivery status tests with `regex()` helper
+2. **Create support.spec.ts** - Support ticket creation and status tracking tests with `regex()` helper
+3. **Generate coverage report** - Document current coverage status (6/6 website test files passing)
+4. **Verify all tests pass** - Ensure no regressions in backend/shared utils/API client
+5. **Update PHASED-DEVELOPMENT-PLAN.md** - Reflect actual progress (6/6 website test files)
+6. **Update RECOMMENDATIONS.md** - Reflect current test priorities
 
 ## 🚀 Next Immediate Step
 
-**Create search.spec.ts** - The next test file to add after the initial 5 website test files (auth, catalog, cart, orders, returns). This will test the product search functionality which is a critical user path for distributor/wholesaler/pharmacy user types browsing the catalog.
+**Create shipments.spec.ts** - The next test file to add after the 6 website test files (auth, catalog, cart, orders, returns, search). This will test the shipment tracking and delivery status flow which is a critical user path for pharmacy users tracking their orders.
 
 The plan is now **purely test-driven** with no feature development. All effort goes into test creation, configuration, and coverage improvement across the existing GA_Edif_pharma platform.
