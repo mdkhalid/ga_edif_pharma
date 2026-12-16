@@ -1,70 +1,66 @@
 # GA_Edif_pharma Recommendations
 
-## Test Coverage Improvements
+## Test Coverage - Current Status
 
-### High Priority - Completed
-1. ✅ **Add Jest configuration for Website app**
-   - Created `website/jest.config.js` with ts-jest and babel configuration
-   - Created `website/babel.config.js` with TypeScript and React presets
-   - Created test mocks and setup files
-   - Added initial test files for auth, catalog, and cart features
+### ✅ Already Complete (100% Passing)
+- **Backend**: 769 tests across 65 suites - No changes needed
+- **Shared Utils**: 84 tests across 2 suites - No changes needed
+- **API Client**: 135 tests across 3 suites - No changes needed
 
-2. ✅ **Initialize test infrastructure for shared packages**
-   - Shared utils tests already passing (84/84)
-   - API client tests already passing (135/135)
+### 🔄 In Progress - Website Tests
+- **Status**: Jest configuration initiated, test files created
+- **Challenge**: Next.js 16 with `jsx: "preserve"` tsconfig requires babel transformation
+- **Files created**: 
+  - `website/jest.config.js` - ts-jest with babel config
+  - `website/babel.config.js` - TypeScript + React presets
+  - `website/__mocks__/fileMock.js` - Image mock
+  - `website/jest.setup.js` - Global setup
+  - `website/src/features/auth/auth.spec.ts` - Auth test (created)
+  - `website/src/features/catalog/catalog.spec.ts` - Catalog test (created)
+  - `website/src/features/cart/cart.spec.ts` - Cart test (created)
+- **Next steps**: Resolve regex parsing issues, expand test coverage to orders, returns, search, shipments, support
 
-### High Priority - In Progress
-3. **Complete website test suite**
-   - Add tests for remaining features: orders, returns, search, shipments, support
-   - Configure test data fixtures and mock APIs
-   - Achieve 80%+ coverage on critical paths
+### ⏳ Pending - Admin Portal Tests
+- **Status**: Not yet configured
+- **Plan**: Follow same pattern as website setup
+- **Estimated effort**: 1 week for Jest config + 1 week for test files
 
-4. **Add Jest configuration for Admin Portal**
-   - Follow same pattern as website setup
-   - Configure for Next.js 16 with custom tsconfig
+### 📋 Mobile Integration Tests
+- **Status**: Available, to be expanded
+- **Plan**: Leverage existing Jest config, add integration tests for key flows
 
-### Medium Priority
-5. **Add mobile integration tests**
-   - Leverage existing Jest config if possible
-   - Write tests for key user flows
+## Development Priorities - Test-Driven Focus
 
-6. **Set up CI/CD test gates**
-   - Enforce test coverage minimums
-   - Run tests on every PR
-   - Block merges if coverage drops
+### Phase 1: Website Test Coverage (Weeks 1-3)
+- [ ] Resolve babel regex parsing issue (currently blocking test execution)
+- [ ] Expand auth.spec.ts with complete login/logout/logout tests
+- [ ] Expand catalog.spec.ts with product browsing and filter tests
+- [ ] Expand cart.spec.ts with cart functionality and checkout tests
+- [ ] Add orders.spec.ts for order placement and history
+- [ ] Add returns.spec.ts for return initiation and processing
+- [ ] Add search.spec.ts for product search functionality
+- [ ] Add shipments.spec.ts for tracking and delivery status
+- [ ] Achieve 80%+ coverage on critical website paths
 
-### Code Quality
-7. **TypeScript strict mode** - Ensure all files use strict typing
-8. **Linting across all packages** - Consistent code style
-9. **Documentation updates** - Keep API docs and feature flags current
+### Phase 2: Admin Portal Tests (Weeks 4-6)
+- [ ] Configure Jest for admin Next.js 16 app
+- [ ] Add user-role management tests
+- [ ] Add order management tests
+- [ ] Add inventory/stock update tests
+- [ ] Add report generation tests
+- [ ] Add payment processing tests
+- [ ] Achieve 80%+ coverage on critical admin paths
 
-## Development Priorities
+### Phase 3: Mobile Integration Tests (Weeks 7-9)
+- [ ] Expand existing integration tests
+- [ ] Add tests for key user flows (login, navigation, orders)
+- [ ] Test Expo-specific features
 
-### Phase 1: Test Foundation (Weeks 1-4)
-- [x] **Backend tests** - Already complete (769 tests passing)
-- [x] **Shared utils tests** - Already complete (84 tests passing)
-- [x] **API client tests** - Already complete (135 tests passing)
-- [ ] **Website Jest configuration** - In progress (see TEST-REPORT.md)
-- [ ] **Admin Portal Jest configuration** - Pending
-- [ ] **Write website unit tests** - Auth, catalog, cart started; orders, returns, search, shipments, support pending
-- [ ] **Admin Portal unit tests** - Plan for user-role management, order management, inventory, reports
-
-### Phase 2: Feature Enhancements (Weeks 5-12)
-- [ ] Website: PWA capabilities, improved search, wishlist, compare products
-- [ ] Admin Portal: Bulk order processing, advanced reporting dashboards, notification management, user activity tracking
-- [ ] Mobile: Push notifications, offline mode for catalog viewing, QR code scanning, multi-language support
-- [ ] API: v2 with enhanced endpoints, webhook improvements, third-party integrations, rate limiting
-
-### Phase 3: Infrastructure & Scale (Weeks 13-20)
-- [ ] Docker production readiness with optimized images
-- [ ] Kubernetes deployment with Helm charts
-- [ ] Monitoring & observability with OpenTelemetry
-- [ ] Load testing with k6
-
-### Phase 4: Polish & Launch (Weeks 21-24)
-- [ ] Final QA and bug fixing
-- [ ] Complete documentation
-- [ ] Launch preparation
+### Phase 4: Comprehensive Verification (Weeks 10-12)
+- [ ] Run all test suites across entire platform
+- [ ] Generate final coverage report
+- [ ] Verify no regressions in existing tests
+- [ ] Document test configurations for future use
 
 ## Key Technical Notes
 
@@ -72,20 +68,38 @@
 - The website uses Next.js 16 with a custom tsconfig extending `@medichain/config/tsconfig/nextjs.json`
 - The tsconfig sets `jsx: "preserve"` which means TypeScript doesn't transform JSX
 - Requires using babel for JSX transformation in Jest tests
-- Configuration files created: `website/jest.config.js`, `website/babel.config.js`
+- Configuration files already created: `website/jest.config.js`, `website/babel.config.js`
+- **Current blocker**: Regex literals in test files cause parsing errors - need to use `RegExp` constructor or string matches
 
 ### Test Infrastructure Status
-- **Backend**: 769/769 tests passing - no changes needed
-- **Shared utils**: 84/84 tests passing - no changes needed  
-- **API client**: 135/135 tests passing - no changes needed
-- **Website**: Test infrastructure initiated, configuration in progress
-- **Admin Portal**: No tests configured - to be added in Phase 1
-- **Mobile**: Integration tests available - to be expanded
+- **Backend**: 769/769 tests passing - Complete, no further work needed
+- **Shared utils**: 84/84 tests passing - Complete, no further work needed
+- **API client**: 135/135 tests passing - Complete, no further work needed
+- **Website**: Infrastructure initiated, test files created, configuration refining needed
+- **Admin Portal**: Not configured - to be started in Phase 2
+- **Mobile**: Integration tests available - to be expanded in Phase 3
 
 ## Test File Summary
-- `website/src/features/auth/auth.spec.ts` - Auth login/logout tests
-- `website/src/features/catalog/catalog.spec.ts` - Product catalog browsing tests
-- `website/src/features/cart/cart.spec.ts` - Shopping cart functionality tests
-- Backend: 65 test suites, 769 tests
-- Shared utils: 2 test suites, 84 tests
-- API client: 3 test suites, 135 tests
+- `website/src/features/auth/auth.spec.ts` - Auth tests (created, pending configuration resolution)
+- `website/src/features/catalog/catalog.spec.ts` - Catalog tests (created)
+- `website/src/features/cart/cart.spec.ts` - Cart tests (created)
+- Backend: 65 test suites, 769 tests - Complete
+- Shared utils: 2 test suites, 84 tests - Complete
+- API client: 3 test suites, 135 tests - Complete
+
+## Recommended Next Steps
+
+1. **Immediate**: Resolve the regex/babel parsing issue blocking website test execution
+2. **Short-term**: Expand website test coverage to all critical paths (orders, returns, search, shipments, support)
+3. **Medium-term**: Configure Admin Portal Jest tests following website pattern
+4. **Long-term**: Expand mobile integration tests
+5. **Maintenance**: Keep test suites running in CI/CD pipeline
+
+## Test Coverage Goals by Phase
+
+| Phase | Focus | Target |
+|-------|-------|--------|
+| **Phase 1** | Website critical paths | 80%+ coverage |
+| **Phase 2** | Admin Portal critical paths | 80%+ coverage |
+| **Phase 3** | Mobile key user flows | 70%+ coverage |
+| **Phase 3** | Full suite verification | All tests passing, no regressions |
