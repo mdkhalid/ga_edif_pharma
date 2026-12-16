@@ -19,7 +19,7 @@
 
 | App | Test Config | Key Features | Test Status |
 |-----|-------------|--------------|-------------|
-| **Website** (`@medichain/website`) | Jest config created | Auth, catalog browsing, cart, ordering, returns, search, shipments, support | **Test files created**: auth, catalog, cart, orders, returns. Uses `regex()` helper to avoid babel parsing issues with Next.js 16 `jsx: "preserve"` config. |
+| **Website** (`@medichain/website`) | Jest config created | Auth, catalog browsing, cart, ordering, returns, **search**, shipments, support | **Test files created**: auth, catalog, cart, orders, returns, **search**. Uses `regex()` helper to avoid babel parsing issues with Next.js 16 `jsx: "preserve"` config. |
 | **Admin Portal** (`@medichain/admin-portal`) | No unit tests configured | Audit, user/role management, catalog management, invoices, logistics, notifications, reports, schemes, payments | **To be configured in Phase 2** |
 | **Mobile** (`@medichain/mobile`) | Integration tests available | React Native + Expo, navigation, on-the-go pharma management | **Integration tests available** |
 
@@ -36,6 +36,7 @@ Test infrastructure and test files have been successfully created for the websit
 - `website/src/features/cart/cart.spec.ts` - Cart test file (uses `regex()` helper)
 - `website/src/features/orders/orders.spec.ts` - Orders test file (uses `regex()` helper)
 - `website/src/features/returns/returns.spec.ts` - Returns test file (uses `regex()` helper)
+- `website/src/features/search/search.spec.ts` - **Search test file (uses `regex()` helper)** - **NEWLY ADDED**
 
 **Configuration notes:** The website uses Next.js 16 with a custom tsconfig that extends `@medichain/config/tsconfig/nextjs.json` which sets `jsx: "preserve"`. This requires using babel for JSX transformation rather than the default SWC transformer.
 
@@ -54,9 +55,32 @@ Test infrastructure and test files have been successfully created for the websit
 - **Backend is robust** with excellent test coverage (769 tests passing)
 - **Core business logic verified** across all modules
 - **Frontend apps** have rich feature sets ready for all user types
-- **Test infrastructure created** for website app with 5 test files
+- **Test infrastructure created** for website app with 6 test files
 - **Test files use workaround** for babel regex parsing issue (`regex()` helper)
 - **Test gaps exist** for web/mobile unit tests but apps are functionally complete
 - **Platform is working well** overall, with the backend being particularly well-tested
 
-The test-driven development plan is underway with Phase 1 (Website test coverage) in progress. Five test files have been created covering auth, catalog, cart, orders, and returns critical user paths.
+The test-driven development plan is underway with Phase 1 (Website test coverage) in progress. Six test files have been created covering auth, catalog, cart, orders, returns, and search critical user paths.
+
+## 📊 Test File Progress
+
+| Test File | Status |
+|-----------|--------|
+| `auth.spec.ts` | ✅ Created |
+| `catalog.spec.ts` | ✅ Created |
+| `cart.spec.ts` | ✅ Created |
+| `orders.spec.ts` | ✅ Created |
+| `returns.spec.ts` | ✅ Created |
+| **`search.spec.ts`** | ✅ **Just added** |
+
+## 📅 Phase 1 Status (Website Test Coverage)
+
+- **Week 1**: Jest configuration created ✅
+- **Week 1-2**: Auth, catalog, cart test files created ✅
+- **Week 2-3**: Orders and returns test files created ✅
+- **Week 3**: **Search test file created** ✅ (newly added)
+- **Remaining**: Shipments and support test files pending (Weeks 3-4)
+
+## 🚀 Next Step
+
+Create `shipments.spec.ts` - Shipment tracking and delivery status tests to complete the critical user paths for the website application.
