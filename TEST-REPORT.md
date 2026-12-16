@@ -17,13 +17,26 @@
 
 ## Frontend Applications Status
 
-| App | Test Config | Key Features |
-|-----|-------------|--------------|
-| **Website** | No unit tests configured | Auth, catalog browsing, cart, ordering, returns, search, shipments, support |
-| **Admin Portal** | No unit tests configured | Audit, user/role management, catalog management, invoices, logistics, notifications, reports, schemes, payments |
-| **Mobile** | Integration tests available | React Native + Expo, navigation, on-the-go pharma management |
+| App | Test Config | Key Features | Test Status |
+|-----|-------------|--------------|-------------|
+| **Website** | Jest configuration in progress | Auth, catalog browsing, cart, ordering, returns, search, shipments, support | Setup begun; Next.js 16 + custom tsconfig configuration requires additional configuration |
+| **Admin Portal** | No unit tests configured | Audit, user/role management, catalog management, invoices, logistics, notifications, reports, schemes, payments | To be configured in Phase 1 |
+| **Mobile** | Integration tests available | React Native + Expo, navigation, on-the-go pharma management | Integration tests available |
 
-## User Type Coverage
+## Website Test Configuration Progress
+
+Jest configuration for the website app has been initiated with the following files created:
+- `website/jest.config.js` - Jest config using ts-jest with babel for JSX transformation
+- `website/babel.config.js` - Babel config with TypeScript and React presets
+- `website/__mocks__/fileMock.js` - File mock for image imports
+- `website/jest.setup.js` - Test setup file
+- `website/src/features/auth/auth.spec.ts` - Auth test file (1st test file)
+- `website/src/features/catalog/catalog.spec.ts` - Catalog test file
+- `website/src/features/cart/cart.spec.ts` - Cart test file
+
+**Configuration notes:** The website uses Next.js 16 with a custom tsconfig that extends `@medichain/config/tsconfig/nextjs.json` which sets `jsx: "preserve"`. This requires using babel for JSX transformation rather than the default SWC transformer. Additional configuration may be needed for full test coverage.
+
+### User Type Coverage
 
 - **Distributors/Wholesalers** - Website catalog browsing & ordering
 - **Pharmacies** - Order management & tracking via website
@@ -37,5 +50,6 @@
 - **Core business logic verified** across all modules
 - **Frontend apps** have rich feature sets ready for all user types
 - **Test gaps exist** for web/mobile unit tests but apps are functionally complete
+- **Website test infrastructure** has been initiated and is in progress
 
-The platform is working well overall, with the backend being particularly well-tested.
+The platform is working well overall, with the backend being particularly well-tested. Website unit test configuration is underway.
