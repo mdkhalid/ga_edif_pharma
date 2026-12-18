@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardHeader, CardTitle, CardDescription } from '@medichain/ui';
-import { createCartApi, createOrdersApi } from '@medichain/api-client';
+import { ApiError, createCartApi, createOrdersApi } from '@medichain/api-client';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -70,7 +70,32 @@ export function CheckoutScreen() {
     );
   }
 
-  if (cart.isError || cart.data === undefined) {
+  if (cart.isError) {
+    // Same reasoning as the cart screen: no ACTIVE cart yet is an empty cart,
+    // not a load failure — and checkout should route the buyer back to shopping.
+    const isNoCart = cart.error instanceof ApiError && cart.error.status === 404;
+    if (isNoCart) {
+      return (
+        <div className="text-center py-12">
+          <p className="text-slate-500">
+            Your cart is empty.{' '}
+            <Link href="/products" className="font-medium text-brand-700 hover:underline">
+              Browse products
+            </Link>
+          </p>
+        </div>
+      );
+    }
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Could not load cart</CardTitle>
+          <CardDescription>Signing in again should fix it.</CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+  if (cart.data === undefined) {
     return (
       <Card>
         <CardHeader>

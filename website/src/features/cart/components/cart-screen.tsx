@@ -1,8 +1,8 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError, createCartApi } from '@medichain/api-client';
 import { Card, CardHeader, CardTitle, CardDescription } from '@medichain/ui';
-import { createCartApi } from '@medichain/api-client';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -68,7 +68,34 @@ export function CartScreen() {
     );
   }
 
-  if (cart.isError || cart.data === undefined) {
+  if (cart.isError) {
+    // A buyer who has never added anything has no ACTIVE cart, and the API
+    // answers the lookup with `NOT_FOUND`. That is an empty cart, not a failure
+    // — rendering the generic error card here would tell a first-time buyer to
+    // "sign in again", which is both wrong and discouraging.
+    const isNoCart = cart.error instanceof ApiError && cart.error.status === 404;
+    if (isNoCart) {
+      return (
+        <div className="text-center py-12">
+          <p className="text-slate-500">
+            Your cart is empty.{' '}
+            <Link href="/products" className="font-medium text-brand-700 hover:underline">
+              Browse products
+            </Link>
+          </p>
+        </div>
+      );
+    }
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Could not load cart</CardTitle>
+          <CardDescription>Signing in again should fix it.</CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+  if (cart.data === undefined) {
     return (
       <Card>
         <CardHeader>

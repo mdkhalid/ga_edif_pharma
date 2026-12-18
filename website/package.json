@@ -24,6 +24,8 @@
     "zustand": "5.0.15"
   },
   "devDependencies": {
+    "@babel/preset-react": "^8.1.5",
+    "@babel/preset-typescript": "^7.29.17",
     "@medichain/config": "*",
     "@tailwindcss/postcss": "4.3.3",
     "@types/node": "26.5.1",
@@ -31,6 +33,7 @@
     "@types/react-dom": "19.3.0",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
+    "jest-environment-jsdom": "^30.5.2",
     "tailwindcss": "4.3.3",
     "typescript": "5.7.2"
   }

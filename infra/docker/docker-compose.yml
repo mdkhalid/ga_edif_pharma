@@ -36,7 +36,11 @@ services:
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
     ports:
-      - "6379:6379"
+      # Host port 6380, not 6379: 6379 collides with other projects that run a
+      # Redis (e.g. portfolio-redis) on the same machine. Container port is
+      # unchanged — clients connect to redis://localhost:6380 from the host,
+      # and to redis:6379 from inside the compose network.
+      - "6380:6379"
     volumes:
       - redisdata:/data
     healthcheck:
