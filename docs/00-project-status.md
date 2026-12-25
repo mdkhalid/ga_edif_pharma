@@ -58,6 +58,19 @@
 > the 2026-09-30 pass; **Docker was unavailable in the 2026-11-30 pass**, so the
 > payments migration, the duplicate-webhook suite and the audit reader's SQL are
 > unverified against Postgres. Phase 1 stands as recorded below (§7) ·
+> **2026-12-25 — UI modernisation pass (`062bd81`).** Every buyer and admin screen
+> was rebuilt on shared primitives (`Badge`, `Alert`, `PageHeader`, `EmptyState`,
+> `StatTile`, `Skeleton`, `Table`, `linkButtonClasses`), with behaviour, API calls
+> and copy unchanged. Two silent root causes were fixed: Tailwind never scanned
+> `packages/ui`, so utilities used only there (the Card's `p-6`) were missing from
+> the stylesheet and every card rendered with **0px padding**; and unlayered element
+> rules outranked utilities, so `a { color: inherit }` beat `text-white` and `th`/`td`
+> rules beat the Table primitives. The buyer website was verified page by page in a
+> headless browser (dashboard, catalogue, cart, salt search, orders, shipments,
+> support, checkout); **the admin portal was not rendered** — every staff account
+> requires MFA enrolment. The support query DTO's missing numeric coercion, which
+> rejected every paginated request with a 400, was fixed in the same pass. Remaining
+> gaps are tracked as Scope C in [docs/20](20-shortfalls-and-estimates.md).
 > **CI:** 🟢 on every job this phase can affect, at docs head `f82da17`
 > (run 119, which includes code head `4275dad`): *Tests + coverage* ✅ (the
 > new DB-backed reconciliation suite passes on the runner), *Build* ✅ (incl.

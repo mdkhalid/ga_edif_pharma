@@ -1,6 +1,17 @@
 # 20 — Shortfalls, Estimates and Future Work
 
-> **Last updated:** 2026-12-03 · **Branch:** `main` (check `git log -1`; A1, A2, A9, A10, A11 and A12 closed; B2 payments `206eb9d`, audit trail `6596f38`, users/roles `ad1eb25`, reports `1842a43`, jobs `c720217`, pricing `d18a84b`, returns `38288f2`, logistics `6472ac6`, support `422c3f2`, the first users/roles write slice `fdb354e`, the A9 dependency upgrade `54f7570`, the invite/role-assignment slice `9219f99`, the support assignment/status slice `c59e79d`, the logistics create/dispatch/status slice `59c188d`, the returns approve/reject slice `9ede883`, the reports CSV export `f4b86c3`, the support buyer conversation `561c72d`, the returns receive/credit slice (`c5f7f3b`), shipment→order status propagation (`2070967`), the buyer returns page (`a94ea88`) and stock movement on dispatch (`3493943`) landed on 2026-12-03) ·
+> **Last updated:** 2026-12-25 · **Branch:** `main` (check `git log -1`; the UI
+> modernisation pass `062bd81` landed 2026-12-25 and added Scope C below; A1, A2,
+> A9, A10, A11 and A12 closed; B2 payments `206eb9d`, audit trail `6596f38`,
+> users/roles `ad1eb25`, reports `1842a43`, jobs `c720217`, pricing `d18a84b`,
+> returns `38288f2`, logistics `6472ac6`, support `422c3f2`, the first users/roles
+> write slice `fdb354e`, the A9 dependency upgrade `54f7570`, the invite/role-assignment
+> slice `9219f99`, the support assignment/status slice `c59e79d`, the logistics
+> create/dispatch/status slice `59c188d`, the returns approve/reject slice `9ede883`,
+> the reports CSV export `f4b86c3`, the support buyer conversation `561c72d`, the
+> returns receive/credit slice (`c5f7f3b`), shipment→order status propagation (`2070967`),
+> the buyer returns page (`a94ea88`) and stock movement on dispatch (`3493943`) landed
+> on 2026-12-03) ·
 > **Purpose:** the honest backlog for work that is *not done yet*. This file
 > records gaps found during the 2026-11-25 pass, rough estimates, blockers, and
 > the order I recommend taking them in.
@@ -101,6 +112,34 @@ silently folded into "finish the design".
 
 **Combined view:** Scope A ≈ 8–18 d; Scope B (B1+B2) ≈ 16–32 d; Phases 3–6
 are a separate programme and are deliberately not estimated here.
+
+## Scope C — UI modernisation pass (2026-12-25)
+
+The whole buyer website and admin portal were rebuilt on shared primitives
+(`062bd81`). Two defects were root causes rather than polish, and both are worth
+remembering because they are silent:
+
+- **Tailwind never scanned `packages/ui`.** Utilities used only in the shared
+  package (the Card's `p-6`) were missing from the compiled CSS, so every card
+  rendered with **0px padding** while the class was present in the DOM. Fixed with
+  `@source '../../../packages/ui/src'` in both apps.
+- **Unlayered element rules outranked utilities.** `a { color: inherit }` beat
+  `text-white` and `th`/`td` rules beat the Table primitives, because unlayered CSS
+  wins over layered rules regardless of specificity. Fixed by moving element
+  defaults into `@layer base`.
+
+| ID | Item | Current state | Why it matters | Estimate | Blocked by | Status |
+|---|---|---|---|---:|---|---|
+| **C1** | Render the admin screens in a browser | Every admin screen was modernised 2026-12-25 but verified by typecheck + lint only. All staff accounts require MFA enrolment, so no headless screenshot was possible — the buyer website was verified visually, the portal was not | Same argument as A3: a build proves compilation, not that a table shows rows | 0.5–1 d | An authenticated staff session (MFA) | [ ] |
+| **C2** | Audit query DTOs for numeric coercion | `ListMySupportTicketsQuery` had `@IsInt()` on `page`/`pageSize` with no `@Type(() => Number)`, so every paginated request was rejected with 400 and the buyer support screen could never load tickets (fixed 2026-12-25). The staff query DTO already coerced — the defect was one file, but the class of defect is not audited | Query params arrive as strings; any `@IsInt()`/`@IsNumber()` without coercion is a latent 400 that looks like a client bug | 0.5 d | — | [ ] — one instance fixed |
+| **C3** | `packages/ui` `dist` is not committed | The apps typecheck against `dist`, so a fresh clone must run `npm run build` in `packages/ui` or the new primitives appear missing (`Property 'variant' does not exist`). Local src/dist drift is possible | A green local build that fails on a clean checkout is a trap for the next session | 0.25 d (doc or a `prepare` script) | — | [ ] |
+| **C4** | No `Select` / `Textarea` / checkbox primitives | Screens use native elements with hand-copied token class strings — the same duplication that produced the original drift | The next screen will copy a third variant of the same classes | 0.5–1 d | — | [ ] |
+| **C5** | Decorative admin shell controls | The top-bar search box and the notification bell have no handlers; they look interactive and do nothing | A control that cannot be used reads as a broken product | 0.5–1 d to implement, 0.25 d to remove | — | [ ] |
+| **C6** | Checkout shows Subtotal = Grand total | The cart API exposes a single `total`, so no tax or shipping split is shown and none was invented client-side | A buyer cannot see what they are being charged for | Not estimated | An API decision on tax/shipping breakdown | [ ] |
+| **C7** | Landing page duplicates the public chrome | `website/src/app/page.tsx` renders its own header/footer because it sits outside the `(public)` route group, which currently has no pages | Two headers drift apart | 0.25 d | — | [ ] |
+
+**Recommended order:** C2 → C3 → C1 → C4 → C7 → C5 → C6. C2 and C3 are cheap and
+prevent the next session losing time to the same two silent failures.
 
 ## Refactoring status
 
