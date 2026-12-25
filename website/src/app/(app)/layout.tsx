@@ -2,7 +2,7 @@
 
 import { Button } from '@medichain/ui';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 
 import { logout } from '@/features/auth/api';
@@ -27,7 +27,19 @@ import { useAuth } from '@/features/auth/use-auth';
  */
 export default function AppLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { status, user } = useAuth();
+
+  const navItems = [
+    { href: '/dashboard', label: 'Dashboard' },
+    { href: '/products', label: 'Catalogue' },
+    { href: '/cart', label: 'Cart' },
+    { href: '/salt-search', label: 'Search by salt' },
+    { href: '/orders', label: 'Orders' },
+    { href: '/shipments', label: 'Shipments' },
+    { href: '/returns', label: 'Returns' },
+    { href: '/support', label: 'Support' },
+  ];
 
   useEffect(() => {
     if (status === 'anonymous') {
@@ -52,31 +64,23 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <Link href="/dashboard" className="text-sm font-semibold tracking-wide text-brand-700">
               MediChain
             </Link>
-            <nav className="flex gap-4 text-sm text-slate-600">
-              <Link href="/dashboard" className="hover:text-slate-900">
-                Dashboard
-              </Link>
-              <Link href="/products" className="hover:text-slate-900">
-                Catalogue
-              </Link>
-              <Link href="/cart" className="hover:text-slate-900">
-                Cart
-              </Link>
-              <Link href="/salt-search" className="hover:text-slate-900">
-                Search by salt
-              </Link>
-              <Link href="/orders" className="hover:text-slate-900">
-                Orders
-              </Link>
-              <Link href="/shipments" className="hover:text-slate-900">
-                Shipments
-              </Link>
-              <Link href="/returns" className="hover:text-slate-900">
-                Returns
-              </Link>
-              <Link href="/support" className="hover:text-slate-900">
-                Support
-              </Link>
+            <nav className="flex gap-1 text-sm">
+              {navItems.map((item) => {
+                const active = pathname === item.href || pathname.startsWith(item.href + '/');
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={
+                      active
+                        ? 'whitespace-nowrap rounded-md bg-brand-50 px-3 py-1.5 font-medium text-brand-700'
+                        : 'whitespace-nowrap rounded-md px-3 py-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
             </nav>
           </div>
 
@@ -85,6 +89,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <Button
               size="sm"
               variant="secondary"
+              className="whitespace-nowrap"
               onClick={() => {
                 void logout().then(() => router.replace('/login'));
               }}

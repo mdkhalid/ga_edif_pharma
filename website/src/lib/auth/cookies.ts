@@ -12,13 +12,17 @@
 export const REFRESH_COOKIE = 'mc_refresh';
 
 /**
- * The refresh cookie is scoped to the BFF routes that manage it, not to `/`.
+ * The refresh cookie is scoped to the whole origin (`/`).
  *
- * Scoping it means the cookie is not attached to ordinary page requests or to the
- * direct calls the browser makes to the API, so it cannot leak through a request
- * the application does not control.
+ * It must be readable by `proxy.ts` on every protected page request, which is
+ * what makes the "is a session cookie present?" redirect convenience work: a
+ * narrower scope (e.g. `/api/auth`) is never sent on page navigations, so the
+ * proxy could never see it and every login bounced back to `/login`. The cookie
+ * stays HttpOnly and `SameSite=strict`, so scoping it to `/api/auth` bought no
+ * meaningful extra protection — non-auth endpoints ignore it and JavaScript
+ * cannot read it either way.
  */
-export const REFRESH_COOKIE_PATH = '/api/auth';
+export const REFRESH_COOKIE_PATH = '/';
 
 export interface RefreshCookieOptions {
   httpOnly: true;

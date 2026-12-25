@@ -19,7 +19,7 @@ export default function GlobalError({
 }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg items-center px-6">
-      <Card className="w-full">
+      <Card variant="elevated" className="w-full">
         <CardHeader>
           <CardTitle>Something went wrong</CardTitle>
           <CardDescription>

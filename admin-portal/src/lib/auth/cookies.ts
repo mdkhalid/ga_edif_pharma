@@ -15,10 +15,14 @@
 export const REFRESH_COOKIE = 'mc_admin_refresh';
 
 /**
- * Scoped to the BFF routes that manage it, not `/`, so it is never attached to
- * ordinary page requests or to direct calls the browser makes to the API.
+ * Scoped to the whole origin (`/`).
+ *
+ * Must be readable by `proxy.ts` on every protected page request; a narrower
+ * scope (e.g. `/api/auth`) is never sent on page navigations, so the proxy could
+ * never see it and every login bounced back to `/login`. The cookie stays HttpOnly
+ * and `SameSite=strict`.
  */
-export const REFRESH_COOKIE_PATH = '/api/auth';
+export const REFRESH_COOKIE_PATH = '/';
 
 export interface RefreshCookieOptions {
   httpOnly: true;

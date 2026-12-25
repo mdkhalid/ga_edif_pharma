@@ -134,7 +134,7 @@ export default function AdminDashboardPage() {
       {/* Stats grid */}
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => (
-          <div key={stat.label} className="bg-white rounded-xl border border-slate-200 p-6 hover:shadow-lg hover:border-cyan-200 transition-all">
+          <div key={stat.label} className="stat-card elevated">
             <div className="flex items-start justify-between mb-4">
               <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${stat.gradient} flex items-center justify-center text-white shadow-lg`}>
                 {stat.icon}

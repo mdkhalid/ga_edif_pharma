@@ -18,4 +18,6 @@ export {
   CardDescription,
   CardHeader,
   CardTitle,
+  type CardVariant,
+  type CardSize,
 } from './components/card';

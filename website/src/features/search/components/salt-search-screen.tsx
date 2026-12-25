@@ -1,14 +1,15 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { Button, Input, Label } from '@medichain/ui';
 import { useQuery } from '@tanstack/react-query';
 import { splitSaltQuery } from '@medichain/shared-utils';
-import { useState, type FormEvent } from 'react';
-
 import { Notice } from '@/components/notice';
 import { Pagination } from '@/components/pagination';
 import { ProductTable, ProductTableSkeleton } from '@/features/catalog/components/product-table';
 import { SALT_PAGE_SIZE, searchBySalt } from '@/features/search/api';
+
+const DEBOUNCE_MS = 300;
 
 /**
  * Search by salt composition — the platform's distinguishing feature.
@@ -17,26 +18,32 @@ import { SALT_PAGE_SIZE, searchBySalt } from '@/features/search/api';
  * brand X", so the field takes a combination. The salts echoed back under it come
  * from `splitSaltQuery`, the same parser that built every product's
  * `composition_key`, so what the buyer is shown is what the server will match on.
+ *
+ * Search is debounced by 300ms so the API isn't called on every keystroke.
+ * The query updates on input change, and React Query refetches after the debounce.
  */
 export function SaltSearchScreen() {
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState('');
 
+  // Debounced query: updates after user stops typing for DEBOUNCE_MS
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+
+  useEffect(() => {
+    const timeout = setTimeout(() => setDebouncedQuery(query), DEBOUNCE_MS);
+    return () => clearTimeout(timeout);
+  }, [query]);
+
   const results = useQuery({
-    queryKey: ['search', 'products', { query, page }],
-    queryFn: () => searchBySalt({ q: query, page, pageSize: SALT_PAGE_SIZE }),
-    // Nothing to search for until the buyer submits; firing the first request with
-    // an empty `q` would only be a validation error.
-    enabled: query !== '',
+    queryKey: ['search', 'products', { query: debouncedQuery, page }],
+    queryFn: () => searchBySalt({ q: debouncedQuery, page, pageSize: SALT_PAGE_SIZE }),
+    // Enable search when there's text to search (after debounce)
+    enabled: debouncedQuery.trim() !== '',
+    // Debounce the refetch so it doesn't happen on every state update
+    refetchOnWindowFocus: false,
   });
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    setQuery(String(new FormData(event.currentTarget).get('q') ?? '').trim());
-    setPage(1);
-  }
-
-  const salts = splitSaltQuery(query);
+  const salts = splitSaltQuery(debouncedQuery);
   const result = results.data;
 
   return (
@@ -48,7 +55,16 @@ export function SaltSearchScreen() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-1">
+      <form
+        className="space-y-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          // Get the current input value on submit
+          const input = e.currentTarget.querySelector('input') as HTMLInputElement;
+          setQuery(input?.value.trim() ?? '');
+          setPage(1);
+        }}
+      >
         <Label htmlFor="salt-query">Salts</Label>
         <div className="flex items-end gap-3">
           <Input
@@ -56,45 +72,22 @@ export function SaltSearchScreen() {
             name="q"
             type="search"
             required
-            defaultValue={query}
+            value={query}
+            onChange={(e) => setQuery(e.target.value.trim())}
             maxLength={300}
             placeholder="Paracetamol + Cetirizine"
           />
           <Button type="submit">Search</Button>
         </div>
-        {query === '' ? (
-          <p className="text-xs text-slate-500">
-            Separate salts with <code>+</code>, a comma, or <code>and</code>.
-          </p>
-        ) : salts.length > 0 ? (
-          <p className="text-xs text-slate-500">Matching all of: {salts.join(' + ')}</p>
-        ) : (
-          <p className="text-xs text-danger-500">Enter at least one salt name.</p>
-        )}
       </form>
-
       {query === '' ? (
-        <Notice
-          title="Search by composition"
-          description="Enter one or more salts, for example “Paracetamol + Cetirizine”. Every product containing all of them is returned, and those whose composition matches exactly are marked."
-        />
-      ) : results.isError ? (
-        <Notice
-          title="The search could not be completed"
-          description="Your session may have ended, or the API is unavailable. Submitting the search again will retry it."
-        />
-      ) : result === undefined ? (
-        <ProductTableSkeleton />
-      ) : result.data.length === 0 ? (
-        <Notice
-          title="No product contains that combination"
-          description="Nothing in the catalogue contains all of those salts. Check the spelling, or search for fewer of them."
-        />
+        <p className="text-xs text-slate-500">
+          Separate salts with <code>+</code>, a comma, or <code>and</code>.
+        </p>
+      ) : salts.length > 0 ? (
+        <p className="text-xs text-slate-500">Matching all of: {salts.join(' + ')}</p>
       ) : (
-        <div className="space-y-4">
-          <ProductTable rows={result.data} />
-          <Pagination meta={result.meta} onPage={setPage} />
-        </div>
+        <p className="text-xs text-danger-500">Enter at least one salt name.</p>
       )}
     </div>
   );

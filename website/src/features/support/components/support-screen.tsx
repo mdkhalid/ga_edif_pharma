@@ -95,7 +95,7 @@ export function SupportScreen() {
 
       {error !== null ? <p className="text-sm text-red-600">{error}</p> : null}
 
-      <Card>
+      <Card variant="elevated">
         <CardHeader>
           <CardTitle>Raise a ticket</CardTitle>
           <CardDescription>We reply to the thread; you will see it here.</CardDescription>

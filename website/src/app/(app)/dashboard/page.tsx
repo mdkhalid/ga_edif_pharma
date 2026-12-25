@@ -41,43 +41,71 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Welcome, {user.fullName}</h1>
-        <p className="text-sm text-slate-500">Signed in as {user.email ?? user.phone}</p>
+      <div className="flex items-center gap-3">
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-100 text-brand-700">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 14a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7Z" />
+          </svg>
+        </span>
+        <div>
+          <h1 className="text-2xl font-semibold text-slate-900">Welcome, {user.fullName}</h1>
+          <p className="text-sm text-slate-500">Signed in as {user.email ?? user.phone}</p>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
+        <Card variant="hover-lift">
           <CardHeader>
             <CardTitle>Your account</CardTitle>
-            <CardDescription>Status: {user.status}</CardDescription>
+            <CardDescription>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2 w-2 rounded-full bg-success-500" />
+                {user.status}
+              </span>
+            </CardDescription>
           </CardHeader>
-          <dl className="space-y-1 text-sm text-slate-600">
-            <div className="flex justify-between gap-4">
+          <dl className="space-y-2 text-sm text-slate-600">
+            <div className="flex items-center justify-between gap-4">
               <dt>Roles</dt>
-              <dd className="font-medium text-slate-900">{user.roles.join(', ') || '—'}</dd>
+              <dd className="inline-flex flex-wrap gap-1.5">
+                {user.roles.map((role) => (
+                  <span
+                    key={role}
+                    className="inline-flex items-center rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700"
+                  >
+                    {role}
+                  </span>
+                ))}
+              </dd>
             </div>
-            <div className="flex justify-between gap-4">
+            <div className="flex items-center justify-between gap-4">
               <dt>Capabilities</dt>
-              <dd className="font-medium text-slate-900">{user.capabilities.length}</dd>
+              <dd className="inline-flex items-center justify-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                {user.capabilities.length}
+              </dd>
             </div>
           </dl>
         </Card>
 
-        <Card>
+        <Card variant="elevated">
           <CardHeader>
             <CardTitle>Start ordering</CardTitle>
             <CardDescription>
               Browse the catalogue for a brand, or search by salt composition when you know what
-              the product contains but not what it is called. The cart and order history arrive
-              with the rest of Phase 1.
+              the product contains but not what it is called.
             </CardDescription>
           </CardHeader>
-          <div className="flex gap-4 text-sm">
-            <Link href="/products" className="font-medium text-brand-700 hover:underline">
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/products"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-700 px-4 text-sm font-medium text-white transition-colors hover:bg-brand-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+            >
               Browse the catalogue
             </Link>
-            <Link href="/salt-search" className="font-medium text-brand-700 hover:underline">
+            <Link
+              href="/salt-search"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-medium text-brand-700 ring-1 ring-inset ring-brand-200 transition-colors hover:bg-brand-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+            >
               Search by salt
             </Link>
           </div>

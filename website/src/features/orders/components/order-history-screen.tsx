@@ -31,7 +31,7 @@ export function OrderHistoryScreen() {
 
   if (orders.isError || orders.data === undefined) {
     return (
-      <Card>
+      <Card variant="elevated">
         <CardHeader>
           <CardTitle>Could not load order history</CardTitle>
           <CardDescription>Signing in again should fix it.</CardDescription>
@@ -55,7 +55,7 @@ export function OrderHistoryScreen() {
           </p>
         </div>
       ) : (
-        <Card>
+        <Card variant="elevated">
           <CardHeader>
             <CardTitle>Orders</CardTitle>
           </CardHeader>
