@@ -2,7 +2,18 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Input, Label } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+  Label,
+} from '@medichain/ui';
 import { createCatalogApi } from '@medichain/api-client';
 import {
   ProductStatus,
@@ -17,6 +28,10 @@ const STATUSES: readonly ProductStatus[] = [
   ProductStatus.INACTIVE,
   ProductStatus.ARCHIVED,
 ];
+
+/** Selects have no shared primitive, so they borrow the Input ring and focus treatment. */
+const SELECT_CLASS =
+  'h-10 w-full rounded-[var(--radius-control)] bg-white px-3 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700';
 
 /**
  * Inline editor for a catalogue product.
@@ -59,67 +74,83 @@ export function ProductEditDialog({
   });
 
   return (
-    <form
-      className="space-y-3 rounded-[var(--radius-card)] border border-slate-200 bg-slate-50 p-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        setError(null);
-        if (Number.isNaN(Number(price))) {
-          setError('Price must be a number.');
-          return;
-        }
-        update.mutate();
-      }}
-    >
-      <p className="text-sm font-medium text-slate-900">{product.name}</p>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="edit-price">Price (₹)</Label>
-          <Input id="edit-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="edit-category">Category</Label>
-          <select
-            id="edit-category"
-            className="h-10 w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-            value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value)}
-          >
-            <option value="">Uncategorised</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="edit-status">Status</Label>
-          <select
-            id="edit-status"
-            className="h-10 w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-            value={status}
-            onChange={(e) => setStatus(e.target.value as ProductStatus)}
-          >
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+    <Card variant="outlined">
+      <CardHeader>
+        <CardTitle>{product.name}</CardTitle>
+        <CardDescription>Update the price, category and lifecycle status.</CardDescription>
+      </CardHeader>
 
-      {error !== null && <p className="text-sm text-danger-600">{error}</p>}
+      <form
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setError(null);
+          if (Number.isNaN(Number(price))) {
+            setError('Price must be a number.');
+            return;
+          }
+          update.mutate();
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-price">Price (₹)</Label>
+            <Input
+              id="edit-price"
+              inputMode="decimal"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-category">Category</Label>
+            <select
+              id="edit-category"
+              className={SELECT_CLASS}
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+            >
+              <option value="">Uncategorised</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-status">Status</Label>
+            <select
+              id="edit-status"
+              className={SELECT_CLASS}
+              value={status}
+              onChange={(e) => setStatus(e.target.value as ProductStatus)}
+            >
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
 
-      <div className="flex items-center gap-2">
-        <Button type="submit" disabled={update.isPending}>
-          {update.isPending ? 'Saving…' : 'Save'}
-        </Button>
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+        {error !== null && (
+          <Alert variant="danger">
+            <AlertTitle>Could not update the product</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="flex items-center gap-2">
+          <Button type="submit" loading={update.isPending}>
+            {update.isPending ? 'Saving…' : 'Save'}
+          </Button>
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Card>
   );
 }

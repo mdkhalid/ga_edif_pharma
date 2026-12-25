@@ -2,7 +2,28 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+  type BadgeVariant,
+} from '@medichain/ui';
 import { ApiError, createStockApi } from '@medichain/api-client';
 
 import { callAuthed } from '@/features/auth/api';
@@ -31,27 +52,27 @@ function parseDecimalString(value: string | null | undefined): number {
 }
 
 /**
- * Determine the stock status label and class name from the available quantity string.
+ * Determine the stock status label and badge variant from the available quantity string.
  */
 function stockStatus(
   available: string | null | undefined,
   quantity: string | null | undefined
-) {
+): { label: string; variant: BadgeVariant } {
   const availableNum = parseDecimalString(available);
   const quantityNum = parseDecimalString(quantity);
 
   // If we can't parse the numbers, default to OK
   if (Number.isNaN(availableNum) || Number.isNaN(quantityNum)) {
-    return { label: 'OK', class: 'bg-gray-100 text-gray-800' };
+    return { label: 'OK', variant: 'neutral' };
   }
 
   if (availableNum <= 0) {
-    return { label: 'Out of stock', class: 'bg-red-100 text-red-800' };
+    return { label: 'Out of stock', variant: 'danger' };
   }
   if (availableNum < LOW_STOCK_THRESHOLD) {
-    return { label: 'Low stock', class: 'bg-yellow-100 text-yellow-800' };
+    return { label: 'Low stock', variant: 'warning' };
   }
-  return { label: 'OK', class: 'bg-green-100 text-green-800' };
+  return { label: 'OK', variant: 'success' };
 }
 
 /**
@@ -83,22 +104,26 @@ export function StockScreen() {
   });
 
   if (stock.isPending) {
-    return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return <StockSkeleton />;
   }
 
   if (stock.isError || stock.data === undefined) {
     const forbidden = stock.error instanceof ApiError && stock.error.isForbidden;
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load stock</CardTitle>
-          <CardDescription>
+      <div className="space-y-6">
+        <PageHeader
+          title="Stock"
+          description="Authoritative warehouse stock, with reservations and the available quantity."
+        />
+        <Alert variant="danger" icon={<WarningIcon />}>
+          <AlertTitle>Could not load stock</AlertTitle>
+          <AlertDescription>
             {forbidden
               ? 'Your role needs the inventory:read capability.'
               : 'Signing in again should fix it.'}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+          </AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -107,121 +132,106 @@ export function StockScreen() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Stock</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {pageData.meta.total} stock records. Available is on-hand minus what open orders have
-          reserved, computed in decimal arithmetic by the database.
-        </p>
-      </div>
+      <PageHeader
+        title="Stock"
+        description={`${pageData.meta.total} stock records. Available is on-hand minus what open orders have reserved, computed in decimal arithmetic by the database.`}
+      />
 
-      <form
-        className="flex flex-wrap items-end gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          setFilters({
-            productId: String(form.get('productId') ?? '').trim(),
-            warehouseId: String(form.get('warehouseId') ?? '').trim(),
-          });
-          setPage(1);
-          setRefreshKey((k) => k + 1);
-        }}
-      >
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="stock-product">
-            Product id
-          </label>
-          <input
-            id="stock-product"
-            name="productId"
-            maxLength={64}
-            defaultValue={filters.productId}
-            placeholder="Exact id"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="stock-warehouse">
-            Warehouse id
-          </label>
-          <input
-            id="stock-warehouse"
-            name="warehouseId"
-            maxLength={64}
-            defaultValue={filters.warehouseId}
-            placeholder="Exact id"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        <Button size="sm" type="submit">
-          Filter
-        </Button>
-      </form>
+      <Card variant="outlined" size="sm">
+        <form
+          className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            setFilters({
+              productId: String(form.get('productId') ?? '').trim(),
+              warehouseId: String(form.get('warehouseId') ?? '').trim(),
+            });
+            setPage(1);
+            setRefreshKey((k) => k + 1);
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="stock-product">Product id</Label>
+            <Input
+              id="stock-product"
+              name="productId"
+              maxLength={64}
+              defaultValue={filters.productId}
+              placeholder="Exact id"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="stock-warehouse">Warehouse id</Label>
+            <Input
+              id="stock-warehouse"
+              name="warehouseId"
+              maxLength={64}
+              defaultValue={filters.warehouseId}
+              placeholder="Exact id"
+            />
+          </div>
+          <div className="flex">
+            <Button size="sm" type="submit" leadingIcon={<FunnelIcon />}>
+              Filter
+            </Button>
+          </div>
+        </form>
+      </Card>
 
       {rows.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>No stock records match</CardTitle>
-            <CardDescription>
-              Stock appears here after a receipt is posted. Use the filters above to
-              find a specific product or warehouse.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          icon={<BoxesIcon />}
+          title="No stock records match"
+          description="Stock appears here after a receipt is posted. Use the filters above to find a specific product or warehouse."
+        />
       ) : (
         <Card>
           <CardHeader>
             <CardTitle>Warehouse stock</CardTitle>
           </CardHeader>
-          <div className="overflow-x-auto">
-            <table className="w-full rounded border border-slate-200">
-              <thead>
-                <tr className="border-b border-slate-200">
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Product</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Warehouse</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Batch</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Expiry</th>
-                  <th className="p-3 text-right text-sm font-medium text-slate-600">On hand</th>
-                  <th className="p-3 text-right text-sm font-medium text-slate-600">Reserved</th>
-                  <th className="p-3 text-right text-sm font-medium text-slate-600">Available</th>
-                  <th className="p-3 text-left text-xs font-medium text-slate-500">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const status = stockStatus(row.available, row.quantity);
+          <Table className="shadow-none ring-0">
+            <TableHead>
+              <TableRow>
+                <TableHeadCell>Product</TableHeadCell>
+                <TableHeadCell>Warehouse</TableHeadCell>
+                <TableHeadCell>Batch</TableHeadCell>
+                <TableHeadCell>Expiry</TableHeadCell>
+                <TableHeadCell className="text-right">On hand</TableHeadCell>
+                <TableHeadCell className="text-right">Reserved</TableHeadCell>
+                <TableHeadCell className="text-right">Available</TableHeadCell>
+                <TableHeadCell>Status</TableHeadCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((row) => {
+                const status = stockStatus(row.available, row.quantity);
 
-                  return (
-                    <tr key={row.id} className="border-b border-slate-100">
-                      <td className="p-3 text-sm font-medium text-slate-900">
-                        {row.productName ?? (
-                          <span className="font-mono text-xs text-slate-500">{row.productId}</span>
-                        )}
-                      </td>
-                      <td className="p-3 font-mono text-xs text-slate-500">{row.warehouseId}</td>
-                      <td className="p-3 text-sm text-slate-500">{row.batchId ?? '—'}</td>
-                      <td className="p-3 text-sm text-slate-500">{formatExpiry(row.expiryDate)}</td>
-                      <td className="p-3 text-right text-sm text-slate-500">{row.quantity}</td>
-                      <td className="p-3 text-right text-sm text-slate-500">{row.reserved}</td>
-                      <td className="p-3 text-right text-sm font-medium text-slate-900">
-                        {row.available}
-                      </td>
-                      <td className="p-3">
-                        <span
-                          className={status.class}
-                          role="button"
-                          tabIndex={0}
-                        >
-                          {status.label}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                return (
+                  <TableRow key={row.id}>
+                    <TableCell className="font-medium text-slate-900">
+                      {row.productName ?? (
+                        <span className="font-mono text-xs text-slate-500">{row.productId}</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-slate-500">
+                      {row.warehouseId}
+                    </TableCell>
+                    <TableCell className="text-slate-500">{row.batchId ?? '—'}</TableCell>
+                    <TableCell className="text-slate-500">{formatExpiry(row.expiryDate)}</TableCell>
+                    <TableCell className="text-right text-slate-500">{row.quantity}</TableCell>
+                    <TableCell className="text-right text-slate-500">{row.reserved}</TableCell>
+                    <TableCell className="text-right font-medium text-slate-900">
+                      {row.available}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={status.variant}>{status.label}</Badge>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </Card>
       )}
 
@@ -251,5 +261,93 @@ export function StockScreen() {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * A placeholder that mirrors the loaded screen — heading, filters and table rows —
+ * so the page does not jump when the stock rows arrive.
+ */
+function StockSkeleton() {
+  return (
+    <div className="space-y-6">
+      <span className="sr-only" role="status">
+        Loading stock…
+      </span>
+      <div className="space-y-6" aria-hidden="true">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-32" />
+          <Skeleton className="h-4 w-96" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-10" />
+          <Skeleton className="h-10" />
+          <Skeleton className="h-10" />
+        </div>
+        <div className="overflow-hidden rounded-[var(--radius-card)] bg-white ring-1 ring-slate-200">
+          <Skeleton className="h-10 w-full rounded-none" />
+          {[0, 1, 2, 3, 4, 5].map((row) => (
+            <Skeleton key={row} className="h-14 w-full rounded-none" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FunnelIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z"
+      />
+    </svg>
+  );
+}
+
+function BoxesIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"
+      />
+    </svg>
+  );
+}
+
+function WarningIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"
+      />
+    </svg>
   );
 }

@@ -3,7 +3,26 @@
 import { Fragment, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, createReturnsApi } from '@medichain/api-client';
-import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+  type BadgeVariant,
+} from '@medichain/ui';
 import {
   Capability,
   type ReturnRequestSummary,
@@ -13,13 +32,13 @@ import {
 import { callAuthed } from '@/features/auth/api';
 import { usePermission } from '@/features/auth/use-permission';
 
-const STATUS_TONE: Record<string, string> = {
-  REQUESTED: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-  APPROVED: 'bg-blue-50 text-blue-700 ring-blue-600/20',
-  REJECTED: 'bg-red-50 text-red-700 ring-red-600/20',
-  RECEIVED: 'bg-green-50 text-green-700 ring-green-600/20',
-  CREDITED: 'bg-green-50 text-green-700 ring-green-600/20',
-  CANCELLED: 'bg-slate-100 text-slate-600 ring-slate-400/20',
+const STATUS_VARIANT: Record<string, BadgeVariant> = {
+  REQUESTED: 'warning',
+  APPROVED: 'brand',
+  REJECTED: 'danger',
+  RECEIVED: 'success',
+  CREDITED: 'success',
+  CANCELLED: 'neutral',
 };
 
 const STATUSES: readonly ReturnStatus[] = [
@@ -115,22 +134,47 @@ export function ReturnsScreen() {
   });
 
   if (returns.isPending) {
-    return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return (
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-48" />
+          <Skeleton className="h-4 w-full max-w-2xl" />
+        </div>
+        <Card>
+          <div className="flex flex-wrap items-end gap-4">
+            {Array.from({ length: 3 }, (_, index) => (
+              <Skeleton key={index} className="h-16 w-56" />
+            ))}
+          </div>
+        </Card>
+        <Card>
+          <div className="space-y-3">
+            {Array.from({ length: 6 }, (_, index) => (
+              <Skeleton key={index} className="h-12 w-full" />
+            ))}
+          </div>
+        </Card>
+      </div>
+    );
   }
 
   if (returns.isError || returns.data === undefined) {
     const forbidden = returns.error instanceof ApiError && returns.error.isForbidden;
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load returns</CardTitle>
-          <CardDescription>
+      <div className="space-y-6">
+        <PageHeader
+          title="Returns"
+          description="Decide a pending request, receive approved goods into stock, then issue the credit note."
+        />
+        <Alert variant="danger">
+          <AlertTitle>Could not load returns</AlertTitle>
+          <AlertDescription>
             {forbidden
               ? 'Your role needs the return:read capability.'
               : 'Check the filters below; signing in again may also fix it.'}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+          </AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -138,199 +182,196 @@ export function ReturnsScreen() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Returns</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {pageData.meta.total} return request{pageData.meta.total === 1 ? '' : 's'} in this
-          tenant. Decide a pending request, receive approved goods into stock, then issue the
-          credit note.
-        </p>
-      </div>
+      <PageHeader
+        title="Returns"
+        description={`${pageData.meta.total} return request${
+          pageData.meta.total === 1 ? '' : 's'
+        } in this tenant. Decide a pending request, receive approved goods into stock, then issue the credit note.`}
+      />
 
       {actionError !== null ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Action failed</CardTitle>
-            <CardDescription>{actionError}</CardDescription>
-          </CardHeader>
-        </Card>
+        <Alert variant="danger">
+          <AlertTitle>Action failed</AlertTitle>
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
       ) : null}
 
       {notice !== null ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Done</CardTitle>
-            <CardDescription>{notice}</CardDescription>
-          </CardHeader>
-        </Card>
+        <Alert variant="success">
+          <AlertTitle>Done</AlertTitle>
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
       ) : null}
 
-      <form
-        className="flex flex-wrap items-end gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          setOrganisationId(String(form.get('organisationId') ?? '').trim());
-          setReason(String(form.get('reason') ?? '').trim());
-          setPage(1);
-        }}
-      >
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="returns-status">
-            Status
-          </label>
-          <select
-            id="returns-status"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value as typeof status);
-              setPage(1);
-            }}
-          >
-            <option value="ALL">All</option>
-            {STATUSES.map((value) => (
-              <option key={value} value={value}>
-                {value.toLowerCase()}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="returns-org">
-            Organisation id
-          </label>
-          <input
-            id="returns-org"
-            name="organisationId"
-            maxLength={36}
-            defaultValue={organisationId}
-            placeholder="UUID"
-            className="h-10 w-72 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="returns-reason">
-            Reason
-          </label>
-          <input
-            id="returns-reason"
-            name="reason"
-            maxLength={64}
-            defaultValue={reason}
-            placeholder="e.g. DAMAGED"
-            className="h-10 w-56 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        <Button size="sm" type="submit">
-          Filter
-        </Button>
-      </form>
+      <Card>
+        <form
+          className="flex flex-wrap items-end gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            setOrganisationId(String(form.get('organisationId') ?? '').trim());
+            setReason(String(form.get('reason') ?? '').trim());
+            setPage(1);
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="returns-status">Status</Label>
+            <select
+              id="returns-status"
+              className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm text-slate-900"
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value as typeof status);
+                setPage(1);
+              }}
+            >
+              <option value="ALL">All</option>
+              {STATUSES.map((value) => (
+                <option key={value} value={value}>
+                  {value.toLowerCase()}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="returns-org">Organisation id</Label>
+            <Input
+              id="returns-org"
+              name="organisationId"
+              maxLength={36}
+              defaultValue={organisationId}
+              placeholder="UUID"
+              className="w-72"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="returns-reason">Reason</Label>
+            <Input
+              id="returns-reason"
+              name="reason"
+              maxLength={64}
+              defaultValue={reason}
+              placeholder="e.g. DAMAGED"
+              className="w-56"
+            />
+          </div>
+          <Button size="sm" type="submit">
+            Filter
+          </Button>
+        </form>
+      </Card>
 
       {pageData.data.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>No returns match</CardTitle>
-            <CardDescription>Try a broader filter or clear it.</CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          icon={
+            <svg
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"
+              />
+            </svg>
+          }
+          title="No returns match"
+          description="Try a broader filter or clear it."
+        />
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full rounded border border-slate-200 text-sm">
-              <thead>
-                <tr className="bg-slate-50 text-left">
-                  <th className="p-3">Requested</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Reason</th>
-                  <th className="p-3">Organisation</th>
-                  <th className="p-3">Order / invoice</th>
-                  <th className="p-3">Decided</th>
-                  <th className="p-3">Decision</th>
-                  <th className="p-3">Detail</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pageData.data.map((item) => (
-                  <Fragment key={item.id}>
-                    <tr className="border-t border-slate-200">
-                      <td className="p-3 text-slate-500">{formatDate(item.requestedAt)}</td>
-                      <td className="p-3">
-                        <span
-                          className={`rounded-full px-2 py-1 text-xs ring-1 ${
-                            STATUS_TONE[item.status] ?? 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {item.status.toLowerCase()}
-                        </span>
-                      </td>
-                      <td className="p-3 font-mono text-xs text-slate-900">{item.reason}</td>
-                      <td className="p-3 font-mono text-xs text-slate-500">
-                        {item.organisationId.slice(0, 8)}
-                      </td>
-                      <td className="p-3 text-slate-500">
-                        {item.orderId === null ? '—' : item.orderId.slice(0, 8)}
-                        {item.invoiceId !== null ? (
-                          <span className="block text-xs">inv {item.invoiceId.slice(0, 8)}</span>
-                        ) : null}
-                      </td>
-                      <td className="p-3 text-slate-500">
-                        {formatDate(item.decidedAt)}
-                        {item.decisionReason !== null ? (
-                          <span className="block text-xs">{item.decisionReason}</span>
-                        ) : null}
-                      </td>
-                      <td className="p-3">
-                        {canDecide && item.status === 'REQUESTED' ? (
-                          <ReturnDecision
-                            key={item.id}
-                            request={item}
-                            busy={busy === item.id}
-                            onApprove={(decisionReason) =>
-                              approve.mutate({
-                                id: item.id,
-                                ...(decisionReason === '' ? {} : { reason: decisionReason }),
-                              })
-                            }
-                            onReject={(decisionReason) =>
-                              reject.mutate({ id: item.id, reason: decisionReason })
-                            }
-                          />
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
-                      </td>
-                      <td className="p-3">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          type="button"
-                          onClick={() =>
-                            setExpanded((current) => (current === item.id ? null : item.id))
-                          }
-                        >
-                          {expanded === item.id ? 'Hide' : 'View'}
-                        </Button>
-                      </td>
-                    </tr>
-                    {expanded === item.id ? (
-                      <tr className="border-t border-slate-200">
-                        <td colSpan={8} className="bg-slate-50 p-4">
-                          <ReturnDetail
-                            requestId={item.id}
-                            canReceive={canReceive}
-                            canCredit={canCredit}
-                            onChanged={refresh}
-                          />
-                        </td>
-                      </tr>
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableHeadCell>Requested</TableHeadCell>
+              <TableHeadCell>Status</TableHeadCell>
+              <TableHeadCell>Reason</TableHeadCell>
+              <TableHeadCell>Organisation</TableHeadCell>
+              <TableHeadCell>Order / invoice</TableHeadCell>
+              <TableHeadCell>Decided</TableHeadCell>
+              <TableHeadCell>Decision</TableHeadCell>
+              <TableHeadCell>Detail</TableHeadCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {pageData.data.map((item) => (
+              <Fragment key={item.id}>
+                <TableRow>
+                  <TableCell className="text-slate-500">{formatDate(item.requestedAt)}</TableCell>
+                  <TableCell>
+                    <Badge variant={STATUS_VARIANT[item.status] ?? 'neutral'}>
+                      {item.status.toLowerCase()}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-slate-900">{item.reason}</TableCell>
+                  <TableCell className="font-mono text-xs text-slate-500">
+                    {item.organisationId.slice(0, 8)}
+                  </TableCell>
+                  <TableCell className="text-slate-500">
+                    {item.orderId === null ? '—' : item.orderId.slice(0, 8)}
+                    {item.invoiceId !== null ? (
+                      <span className="block text-xs">inv {item.invoiceId.slice(0, 8)}</span>
                     ) : null}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+                  </TableCell>
+                  <TableCell className="text-slate-500">
+                    {formatDate(item.decidedAt)}
+                    {item.decisionReason !== null ? (
+                      <span className="block text-xs">{item.decisionReason}</span>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    {canDecide && item.status === 'REQUESTED' ? (
+                      <ReturnDecision
+                        key={item.id}
+                        request={item}
+                        busy={busy === item.id}
+                        onApprove={(decisionReason) =>
+                          approve.mutate({
+                            id: item.id,
+                            ...(decisionReason === '' ? {} : { reason: decisionReason }),
+                          })
+                        }
+                        onReject={(decisionReason) =>
+                          reject.mutate({ id: item.id, reason: decisionReason })
+                        }
+                      />
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      type="button"
+                      aria-expanded={expanded === item.id}
+                      onClick={() =>
+                        setExpanded((current) => (current === item.id ? null : item.id))
+                      }
+                    >
+                      {expanded === item.id ? 'Hide' : 'View'}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+                {expanded === item.id ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="bg-slate-50 p-4">
+                      <ReturnDetail
+                        requestId={item.id}
+                        canReceive={canReceive}
+                        canCredit={canCredit}
+                        onChanged={refresh}
+                      />
+                    </TableCell>
+                  </TableRow>
+                ) : null}
+              </Fragment>
+            ))}
+          </TableBody>
+        </Table>
       )}
 
       <div className="flex items-center justify-between text-sm text-slate-500">
@@ -375,13 +416,13 @@ function ReturnDecision({
 
   return (
     <div className="space-y-1.5">
-      <input
+      <Input
         aria-label={`Decision reason for ${request.id.slice(0, 8)}`}
         value={reason}
         onChange={(event) => setReason(event.target.value)}
         maxLength={500}
         placeholder="reason (required to reject)"
-        className="h-8 w-48 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-xs"
+        className="h-8 w-48 px-2 text-xs"
       />
       <div className="flex gap-1">
         <Button
@@ -476,16 +517,25 @@ function ReturnDetail({
   });
 
   if (detail.isPending) {
-    return <div className="h-20 animate-pulse rounded bg-slate-200" />;
+    return (
+      <div className="space-y-3">
+        {Array.from({ length: 3 }, (_, index) => (
+          <Skeleton key={index} className="h-10 w-full" />
+        ))}
+        <Skeleton className="h-4 w-64" />
+      </div>
+    );
   }
 
   if (detail.isError || detail.data === undefined) {
     return (
-      <p className="text-sm text-red-700">
-        {detail.error instanceof ApiError
-          ? detail.error.message
-          : 'Could not load this return detail.'}
-      </p>
+      <Alert variant="danger">
+        <AlertDescription>
+          {detail.error instanceof ApiError
+            ? detail.error.message
+            : 'Could not load this return detail.'}
+        </AlertDescription>
+      </Alert>
     );
   }
 
@@ -494,35 +544,35 @@ function ReturnDetail({
   return (
     <div className="space-y-4">
       {data.lines.length === 0 ? (
-        <p className="text-sm text-slate-500">
-          This request has no lines — it was raised before line-level returns existed, so it
-          cannot be received or credited.
-        </p>
+        <EmptyState
+          title="No lines on this request"
+          description="This request was raised before line-level returns existed, so it cannot be received or credited."
+        />
       ) : (
-        <table className="w-full border border-slate-200 bg-white text-sm">
-          <thead>
-            <tr className="bg-slate-100 text-left text-xs uppercase text-slate-500">
-              <th className="p-2">Product</th>
-              <th className="p-2">Quantity</th>
-              <th className="p-2">Unit price</th>
-              <th className="p-2">Net taxable</th>
-              <th className="p-2">GST rate</th>
-              <th className="p-2">HSN</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableHeadCell>Product</TableHeadCell>
+              <TableHeadCell className="text-right">Quantity</TableHeadCell>
+              <TableHeadCell className="text-right">Unit price</TableHeadCell>
+              <TableHeadCell className="text-right">Net taxable</TableHeadCell>
+              <TableHeadCell className="text-right">GST rate</TableHeadCell>
+              <TableHeadCell>HSN</TableHeadCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
             {data.lines.map((line) => (
-              <tr key={line.id} className="border-t border-slate-200">
-                <td className="p-2 text-slate-900">{line.productName ?? line.productId}</td>
-                <td className="p-2 text-slate-700">{line.quantity}</td>
-                <td className="p-2 text-slate-700">₹{line.unitPrice}</td>
-                <td className="p-2 text-slate-700">₹{line.taxableValue}</td>
-                <td className="p-2 text-slate-700">{line.taxRate}%</td>
-                <td className="p-2 font-mono text-xs text-slate-500">{line.hsnCode}</td>
-              </tr>
+              <TableRow key={line.id}>
+                <TableCell className="text-slate-900">{line.productName ?? line.productId}</TableCell>
+                <TableCell className="text-right tabular-nums">{line.quantity}</TableCell>
+                <TableCell className="text-right tabular-nums">₹{line.unitPrice}</TableCell>
+                <TableCell className="text-right tabular-nums">₹{line.taxableValue}</TableCell>
+                <TableCell className="text-right tabular-nums">{line.taxRate}%</TableCell>
+                <TableCell className="font-mono text-xs text-slate-500">{line.hsnCode}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
 
       <div className="flex flex-wrap items-end gap-4 text-sm text-slate-600">
@@ -532,32 +582,33 @@ function ReturnDetail({
         </span>
         {data.creditNote !== null ? (
           <span>
-            Credit note <span className="font-mono">{data.creditNote.creditNoteNumber}</span> for
-            ₹{data.creditNote.total}
+            Credit note <span className="font-mono">{data.creditNote.creditNoteNumber}</span> for ₹
+            {data.creditNote.total}
           </span>
         ) : null}
       </div>
 
       {actionError !== null ? (
-        <p className="text-sm text-red-700">{actionError}</p>
+        <Alert variant="danger">
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
       ) : null}
-      {notice !== null ? <p className="text-sm text-green-700">{notice}</p> : null}
+      {notice !== null ? (
+        <Alert variant="success">
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {data.status === 'APPROVED' && canReceive ? (
         <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1">
-            <label
-              className="block text-xs font-medium text-slate-700"
-              htmlFor={`receive-warehouse-${requestId}`}
-            >
-              Receive into warehouse
-            </label>
-            <input
+          <div className="space-y-1.5">
+            <Label htmlFor={`receive-warehouse-${requestId}`}>Receive into warehouse</Label>
+            <Input
               id={`receive-warehouse-${requestId}`}
               value={warehouseId}
               onChange={(event) => setWarehouseId(event.target.value)}
               maxLength={100}
-              className="h-9 w-48 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-sm"
+              className="w-48"
             />
           </div>
           <Button

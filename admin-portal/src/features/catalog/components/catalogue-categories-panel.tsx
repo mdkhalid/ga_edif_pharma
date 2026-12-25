@@ -3,7 +3,20 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, createCatalogApi } from '@medichain/api-client';
-import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  Skeleton,
+} from '@medichain/ui';
 import type { CategorySummary } from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
@@ -65,8 +78,13 @@ export function CatalogueCategoriesPanel() {
         </CardDescription>
       </CardHeader>
 
-      <div className="space-y-3 px-6 pb-6">
-        {error !== null ? <p className="text-sm text-red-600">{error}</p> : null}
+      <div className="space-y-4">
+        {error !== null ? (
+          <Alert variant="danger">
+            <AlertTitle>That category change did not go through</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
 
         <form
           className="flex flex-wrap items-end gap-3"
@@ -81,44 +99,47 @@ export function CatalogueCategoriesPanel() {
           }}
         >
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700" htmlFor="category-name">
-              Name
-            </label>
-            <input
-              id="category-name"
-              name="name"
-              required
-              maxLength={120}
-              className="h-10 w-56 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-            />
+            <Label htmlFor="category-name">Name</Label>
+            <Input id="category-name" name="name" required maxLength={120} className="sm:w-56" />
           </div>
           <div className="space-y-1.5">
-            <label
-              className="block text-sm font-medium text-slate-700"
-              htmlFor="category-description"
-            >
-              Description (optional)
-            </label>
-            <input
+            <Label htmlFor="category-description">Description (optional)</Label>
+            <Input
               id="category-description"
               name="description"
               maxLength={500}
-              className="h-10 w-72 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+              className="sm:w-72"
             />
           </div>
-          <Button size="sm" type="submit" disabled={create.isPending}>
+          <Button size="sm" type="submit" loading={create.isPending}>
             Add category
           </Button>
         </form>
 
         {categories.isPending ? (
-          <div className="h-16 animate-pulse rounded bg-slate-200" />
+          <div className="space-y-2">
+            <span className="sr-only" role="status">
+              Loading categories…
+            </span>
+            <div className="space-y-2" aria-hidden="true">
+              {[0, 1, 2].map((row) => (
+                <Skeleton key={row} className="h-12 w-full rounded-[var(--radius-card)]" />
+              ))}
+            </div>
+          </div>
         ) : categories.isError || categories.data === undefined ? (
-          <p className="text-sm text-slate-500">Could not load categories.</p>
+          <Alert variant="danger">
+            <AlertTitle>Could not load categories</AlertTitle>
+            <AlertDescription>Signing in again should fix it.</AlertDescription>
+          </Alert>
         ) : categories.data.data.length === 0 ? (
-          <p className="text-sm text-slate-500">No categories yet.</p>
+          <EmptyState
+            icon={<FolderIcon />}
+            title="No categories yet"
+            description="Add one with the form above to group products."
+          />
         ) : (
-          <ul className="divide-y divide-slate-200 rounded border border-slate-200">
+          <ul className="divide-y divide-slate-200 rounded-[var(--radius-card)] border border-slate-200">
             {categories.data.data.map((category) => (
               <CategoryRow
                 key={category.id}
@@ -150,12 +171,12 @@ function CategoryRow({
 
   return (
     <li className="flex flex-wrap items-center gap-3 p-3 text-sm">
-      <input
+      <Input
         aria-label={`Name for ${category.name}`}
         value={name}
         onChange={(event) => setName(event.target.value)}
         maxLength={120}
-        className="h-8 w-52 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-sm"
+        className="h-8 w-full sm:w-52"
       />
       <span className="text-slate-500">{category.productCount} product(s)</span>
       {category.description !== null ? (
@@ -171,10 +192,29 @@ function CategoryRow({
         >
           Rename
         </Button>
-        <Button size="sm" variant="secondary" type="button" disabled={busy} onClick={onDelete}>
+        <Button size="sm" variant="danger" type="button" disabled={busy} onClick={onDelete}>
           Delete
         </Button>
       </div>
     </li>
+  );
+}
+
+function FolderIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M2.25 12.75V12a2.25 2.25 0 0 1 2.25-2.25h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z"
+      />
+    </svg>
   );
 }

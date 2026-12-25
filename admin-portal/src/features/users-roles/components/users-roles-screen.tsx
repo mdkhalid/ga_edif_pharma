@@ -3,7 +3,29 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, createRolesApi, createUsersApi } from '@medichain/api-client';
-import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+  type BadgeVariant,
+} from '@medichain/ui';
 import {
   Capability,
   type InviteUserRequest,
@@ -18,11 +40,11 @@ import { usePermission } from '@/features/auth/use-permission';
 
 type Tab = 'users' | 'roles';
 
-const STATUS_TONE: Record<string, string> = {
-  ACTIVE: 'bg-green-50 text-green-700 ring-green-600/20',
-  PENDING_VERIFICATION: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-  SUSPENDED: 'bg-red-50 text-red-700 ring-red-600/20',
-  DEACTIVATED: 'bg-slate-100 text-slate-600 ring-slate-400/20',
+const STATUS_VARIANT: Record<string, BadgeVariant> = {
+  ACTIVE: 'success',
+  PENDING_VERIFICATION: 'warning',
+  SUSPENDED: 'danger',
+  DEACTIVATED: 'neutral',
 };
 
 const USER_STATUSES: readonly UserStatus[] = [
@@ -32,12 +54,66 @@ const USER_STATUSES: readonly UserStatus[] = [
   'DEACTIVATED',
 ];
 
+/**
+ * Chrome for the native `<select>` elements. The design system has no select
+ * primitive yet, so the control is styled from the same tokens as `Input`
+ * instead of being left to the browser default.
+ */
+const SELECT_CLASS =
+  'block h-10 w-full rounded-[var(--radius-control)] bg-white px-3 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700';
+
+/** The same chrome at table density, for the per-row editors. */
+const COMPACT_SELECT_CLASS =
+  'h-8 w-36 rounded-[var(--radius-control)] bg-white px-2 text-xs text-slate-900 ring-1 ring-inset ring-slate-300 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700';
+
 function formatDate(value: string | null): string {
   return value === null ? '—' : new Date(value).toLocaleString();
 }
 
 function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : 'The action failed. Try again.';
+}
+
+function RemoveIcon() {
+  return (
+    <svg
+      className="h-4 w-4"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
+  );
+}
+
+/** Mirrors the final table: a header strip, then one block per row. */
+function TableSkeleton({ columns, rows = 6 }: { columns: number; rows?: number }) {
+  return (
+    <Card>
+      <div className="space-y-4" aria-hidden="true">
+        <div className="flex flex-wrap gap-6">
+          {Array.from({ length: columns }, (_, index) => (
+            <Skeleton key={index} className="h-3 w-20" />
+          ))}
+        </div>
+        {Array.from({ length: rows }, (_, row) => (
+          <div key={row} className="flex flex-wrap items-center gap-6">
+            {Array.from({ length: columns }, (_, cell) => (
+              <Skeleton key={cell} className="h-4 w-24" />
+            ))}
+          </div>
+        ))}
+      </div>
+      <span className="sr-only" role="status">
+        Loading the directory…
+      </span>
+    </Card>
+  );
 }
 
 /**
@@ -225,43 +301,40 @@ export function UsersRolesScreen() {
   // the authority: it would 403 either way.
   if (!canReadUsers && !canReadRoles) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>No access to the directory</CardTitle>
-          <CardDescription>
+      <div className="space-y-6">
+        <PageHeader
+          title="Users & roles"
+          description="Accounts and the role bundles they hold."
+        />
+        <Alert variant="warning">
+          <AlertTitle>No access to the directory</AlertTitle>
+          <AlertDescription>
             Your role needs user:read or role:read to view accounts and roles.
-          </CardDescription>
-        </CardHeader>
-      </Card>
+          </AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Users &amp; roles</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Accounts and the role bundles they hold. Deactivation revokes every session; capability
-          changes are audited and apply immediately. System roles are read-only here.
-        </p>
-      </div>
+      <PageHeader
+        title="Users & roles"
+        description="Accounts and the role bundles they hold. Deactivation revokes every session; capability changes are audited and apply immediately. System roles are read-only here."
+      />
 
       {actionError !== null ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Action failed</CardTitle>
-            <CardDescription>{actionError}</CardDescription>
-          </CardHeader>
-        </Card>
+        <Alert variant="danger">
+          <AlertTitle>Action failed</AlertTitle>
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
       ) : null}
 
       {notice !== null ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Done</CardTitle>
-            <CardDescription>{notice}</CardDescription>
-          </CardHeader>
-        </Card>
+        <Alert variant="success">
+          <AlertTitle>Done</AlertTitle>
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
       ) : null}
 
       {tab === 'users' && canWriteUsers && canReadRoles && roleOptions.data !== undefined ? (
@@ -274,7 +347,7 @@ export function UsersRolesScreen() {
             </CardDescription>
           </CardHeader>
           <form
-            className="mt-4 flex flex-wrap items-end gap-4"
+            className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3"
             onSubmit={(event) => {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
@@ -301,63 +374,29 @@ export function UsersRolesScreen() {
             }}
           >
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="invite-name">
-                Full name
-              </label>
-              <input
-                id="invite-name"
-                name="fullName"
-                required
-                maxLength={200}
-                className="h-10 w-52 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-              />
+              <Label htmlFor="invite-name">Full name</Label>
+              <Input id="invite-name" name="fullName" required maxLength={200} />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="invite-email">
-                Email
-              </label>
-              <input
-                id="invite-email"
-                name="email"
-                type="email"
-                maxLength={320}
-                className="h-10 w-56 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-              />
+              <Label htmlFor="invite-email">Email</Label>
+              <Input id="invite-email" name="email" type="email" maxLength={320} />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="invite-phone">
-                Phone
-              </label>
-              <input
-                id="invite-phone"
-                name="phone"
-                maxLength={20}
-                placeholder="+919876543210"
-                className="h-10 w-44 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-              />
+              <Label htmlFor="invite-phone">Phone</Label>
+              <Input id="invite-phone" name="phone" maxLength={20} placeholder="+919876543210" />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="invite-org">
-                Organisation id (optional)
-              </label>
-              <input
-                id="invite-org"
-                name="organisationId"
-                maxLength={36}
-                placeholder="UUID"
-                className="h-10 w-64 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-              />
+              <Label htmlFor="invite-org">Organisation id (optional)</Label>
+              <Input id="invite-org" name="organisationId" maxLength={36} placeholder="UUID" />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="invite-roles">
-                Roles
-              </label>
+              <Label htmlFor="invite-roles">Roles</Label>
               <select
                 id="invite-roles"
                 name="roleIds"
                 multiple
                 required
-                className="h-24 w-56 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+                className="block h-24 w-full rounded-[var(--radius-control)] bg-white px-3 py-2 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700"
               >
                 {roleOptions.data.data.map((option) => (
                   <option key={option.id} value={option.id}>
@@ -366,97 +405,105 @@ export function UsersRolesScreen() {
                 ))}
               </select>
             </div>
-            <Button size="sm" type="submit" disabled={busy === 'invite'}>
+            <Button type="submit" loading={busy === 'invite'}>
               Invite
             </Button>
           </form>
         </Card>
       ) : null}
 
-      {canReadUsers && canReadRoles ? (
-        <div className="flex gap-1 border-b border-slate-200">
-          <TabButton active={tab === 'users'} onClick={() => changeTab('users')} label="Users" />
-          <TabButton active={tab === 'roles'} onClick={() => changeTab('roles')} label="Roles" />
-        </div>
-      ) : null}
-
-      <form
-        className="flex flex-wrap items-end gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          setSearch(String(form.get('search') ?? '').trim());
-          if (tab === 'users') setStatus(String(form.get('status') ?? 'ALL') as typeof status);
-          if (tab === 'users') setRole(String(form.get('role') ?? '').trim());
-          setPage(1);
-        }}
-      >
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="directory-search">
-            {tab === 'users' ? 'Name, email or phone' : 'Code or name'}
-          </label>
-          <input
-            id="directory-search"
-            name="search"
-            maxLength={120}
-            defaultValue={search}
-            placeholder={tab === 'users' ? 'e.g. Asha' : 'e.g. Pharmacist'}
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        {tab === 'users' ? (
-          <>
-            <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="users-status">
-                Status
-              </label>
-              <select
-                id="users-status"
-                name="status"
-                defaultValue={status}
-                className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+      <Card size="sm">
+        <div className="space-y-4">
+          {canReadUsers && canReadRoles ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant={tab === 'users' ? 'primary' : 'secondary'}
+                aria-current={tab === 'users' ? 'page' : undefined}
+                onClick={() => changeTab('users')}
               >
-                <option value="ALL">All</option>
-                {USER_STATUSES.map((value) => (
-                  <option key={value} value={value}>
-                    {value.toLowerCase().replaceAll('_', ' ')}
-                  </option>
-                ))}
-              </select>
+                Users
+              </Button>
+              <Button
+                size="sm"
+                variant={tab === 'roles' ? 'primary' : 'secondary'}
+                aria-current={tab === 'roles' ? 'page' : undefined}
+                onClick={() => changeTab('roles')}
+              >
+                Roles
+              </Button>
             </div>
+          ) : null}
+
+          <form
+            className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              setSearch(String(form.get('search') ?? '').trim());
+              if (tab === 'users') setStatus(String(form.get('status') ?? 'ALL') as typeof status);
+              if (tab === 'users') setRole(String(form.get('role') ?? '').trim());
+              setPage(1);
+            }}
+          >
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="users-role">
-                Role code
-              </label>
-              <input
-                id="users-role"
-                name="role"
-                maxLength={64}
-                defaultValue={role}
-                placeholder="e.g. PHARMACIST"
-                className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+              <Label htmlFor="directory-search">
+                {tab === 'users' ? 'Name, email or phone' : 'Code or name'}
+              </Label>
+              <Input
+                id="directory-search"
+                name="search"
+                maxLength={120}
+                defaultValue={search}
+                placeholder={tab === 'users' ? 'e.g. Asha' : 'e.g. Pharmacist'}
               />
             </div>
-          </>
-        ) : null}
-        <Button size="sm" type="submit">
-          Filter
-        </Button>
-      </form>
+            {tab === 'users' ? (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="users-status">Status</Label>
+                  <select
+                    id="users-status"
+                    name="status"
+                    defaultValue={status}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="ALL">All</option>
+                    {USER_STATUSES.map((value) => (
+                      <option key={value} value={value}>
+                        {value.toLowerCase().replaceAll('_', ' ')}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="users-role">Role code</Label>
+                  <Input
+                    id="users-role"
+                    name="role"
+                    maxLength={64}
+                    defaultValue={role}
+                    placeholder="e.g. PHARMACIST"
+                  />
+                </div>
+              </>
+            ) : null}
+            <Button type="submit">Filter</Button>
+          </form>
+        </div>
+      </Card>
 
       {active.isPending ? (
-        <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />
+        <TableSkeleton columns={tab === 'users' ? 8 : 5} />
       ) : active.isError || active.data === undefined ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Could not load the directory</CardTitle>
-            <CardDescription>
-              {forbidden
-                ? `Your role needs the ${tab === 'users' ? 'user:read' : 'role:read'} capability.`
-                : 'Check the filters below; signing in again may also fix it.'}
-            </CardDescription>
-          </CardHeader>
-        </Card>
+        <Alert variant="danger">
+          <AlertTitle>Could not load the directory</AlertTitle>
+          <AlertDescription>
+            {forbidden
+              ? `Your role needs the ${tab === 'users' ? 'user:read' : 'role:read'} capability.`
+              : 'Check the filters below; signing in again may also fix it.'}
+          </AlertDescription>
+        </Alert>
       ) : tab === 'users' && users.data !== undefined ? (
         <UsersTable
           rows={users.data.data}
@@ -482,7 +529,7 @@ export function UsersRolesScreen() {
       ) : null}
 
       {active.data !== undefined ? (
-        <div className="flex items-center justify-between text-sm text-slate-500">
+        <div className="flex flex-col gap-3 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
           <span>
             {active.data.meta.total} {tab} · page {active.data.meta.page} of{' '}
             {active.data.meta.totalPages}
@@ -508,31 +555,6 @@ export function UsersRolesScreen() {
         </div>
       ) : null}
     </div>
-  );
-}
-
-function TabButton({
-  active,
-  onClick,
-  label,
-}: {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={active ? 'page' : undefined}
-      className={`px-4 py-2 text-sm font-medium ${
-        active
-          ? 'border-b-2 border-brand-600 text-brand-700'
-          : 'text-slate-500 hover:text-slate-800'
-      }`}
-    >
-      {label}
-    </button>
   );
 }
 
@@ -563,105 +585,118 @@ function UsersTable({
 }) {
   if (rows.length === 0) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>No users match</CardTitle>
-          <CardDescription>Try a broader search or clear the filters.</CardDescription>
-        </CardHeader>
-      </Card>
+      <EmptyState
+        title="No users match"
+        description="Try a broader search or clear the filters."
+        icon={
+          <svg
+            className="h-5 w-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.75}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+        }
+      />
     );
   }
 
   return (
-    <Card>
-      <div className="overflow-x-auto">
-        <table className="w-full rounded border border-slate-200 text-sm">
-          <thead>
-            <tr className="bg-slate-50 text-left">
-              <th className="p-3">Name</th>
-              <th className="p-3">Contact</th>
-              <th className="p-3">Status</th>
-              <th className="p-3">Roles</th>
-              <th className="p-3">Organisation</th>
-              <th className="p-3">MFA</th>
-              <th className="p-3">Last login</th>
-              <th className="p-3">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((user) => {
-              const settled = user.status === 'DEACTIVATED' || user.status === 'SUSPENDED';
-              const canDeactivateRow =
-                canDeactivate && user.status !== 'DEACTIVATED' && user.id !== selfId;
-              return (
-                <tr key={user.id} className="border-t border-slate-200">
-                  <td className="p-3 font-medium text-slate-900">{user.fullName}</td>
-                  <td className="p-3 text-slate-500">
-                    {user.email ?? user.phone ?? '—'}
-                    {user.email !== null && user.phone !== null ? (
-                      <span className="block text-xs">{user.phone}</span>
-                    ) : null}
-                  </td>
-                  <td className="p-3">
-                    <span
-                      className={`rounded-full px-2 py-1 text-xs ring-1 ${
-                        STATUS_TONE[user.status] ?? 'bg-slate-100 text-slate-600'
-                      }`}
-                    >
-                      {user.status.toLowerCase().replaceAll('_', ' ')}
-                    </span>
-                  </td>
-                  <td className="p-3 text-slate-700">
-                    {canManageRoles ? (
-                      <UserRolesEditor
-                        user={user}
-                        roleOptions={roleOptions}
-                        editable={user.id !== selfId}
-                        busy={busyId === user.id}
-                        onGrant={(roleId) => onGrantRole(user.id, roleId)}
-                        onRevoke={(roleId) => onRevokeRole(user.id, roleId)}
-                      />
-                    ) : user.roles.length === 0 ? (
-                      '—'
-                    ) : (
-                      user.roles.join(', ')
-                    )}
-                  </td>
-                  <td className="p-3 font-mono text-xs text-slate-500">
-                    {user.organisationId === null ? '—' : user.organisationId.slice(0, 8)}
-                  </td>
-                  <td className="p-3 text-slate-500">{user.mfaEnabled ? 'On' : 'Off'}</td>
-                  <td className="p-3 text-slate-500">{formatDate(user.lastLoginAt)}</td>
-                  <td className="p-3">
-                    {settled && canReactivate ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={busyId === user.id}
-                        onClick={() => onReactivate(user.id)}
-                      >
-                        Reactivate
-                      </Button>
-                    ) : canDeactivateRow ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={busyId === user.id}
-                        onClick={() => onDeactivate(user.id)}
-                      >
-                        Deactivate
-                      </Button>
-                    ) : (
-                      <span className="text-slate-400">—</span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </Card>
+    <Table>
+      <TableHead>
+        <TableRow>
+          <TableHeadCell>Name</TableHeadCell>
+          <TableHeadCell>Contact</TableHeadCell>
+          <TableHeadCell>Status</TableHeadCell>
+          <TableHeadCell>Roles</TableHeadCell>
+          <TableHeadCell>Organisation</TableHeadCell>
+          <TableHeadCell>MFA</TableHeadCell>
+          <TableHeadCell>Last login</TableHeadCell>
+          <TableHeadCell>Action</TableHeadCell>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {rows.map((user) => {
+          const settled = user.status === 'DEACTIVATED' || user.status === 'SUSPENDED';
+          const canDeactivateRow =
+            canDeactivate && user.status !== 'DEACTIVATED' && user.id !== selfId;
+          return (
+            <TableRow key={user.id}>
+              <TableCell className="font-medium text-slate-900">{user.fullName}</TableCell>
+              <TableCell className="text-slate-500">
+                {user.email ?? user.phone ?? '—'}
+                {user.email !== null && user.phone !== null ? (
+                  <span className="block text-xs">{user.phone}</span>
+                ) : null}
+              </TableCell>
+              <TableCell>
+                <Badge variant={STATUS_VARIANT[user.status] ?? 'neutral'}>
+                  {user.status.toLowerCase().replaceAll('_', ' ')}
+                </Badge>
+              </TableCell>
+              <TableCell className="text-slate-700">
+                {canManageRoles ? (
+                  <UserRolesEditor
+                    user={user}
+                    roleOptions={roleOptions}
+                    editable={user.id !== selfId}
+                    busy={busyId === user.id}
+                    onGrant={(roleId) => onGrantRole(user.id, roleId)}
+                    onRevoke={(roleId) => onRevokeRole(user.id, roleId)}
+                  />
+                ) : user.roles.length === 0 ? (
+                  '—'
+                ) : (
+                  user.roles.join(', ')
+                )}
+              </TableCell>
+              <TableCell className="font-mono text-xs text-slate-500">
+                {user.organisationId === null ? '—' : user.organisationId.slice(0, 8)}
+              </TableCell>
+              <TableCell>
+                <Badge variant={user.mfaEnabled ? 'success' : 'neutral'}>
+                  {user.mfaEnabled ? 'On' : 'Off'}
+                </Badge>
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-slate-500">
+                {formatDate(user.lastLoginAt)}
+              </TableCell>
+              <TableCell>
+                {settled && canReactivate ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busyId === user.id}
+                    onClick={() => onReactivate(user.id)}
+                  >
+                    Reactivate
+                  </Button>
+                ) : canDeactivateRow ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busyId === user.id}
+                    onClick={() => onDeactivate(user.id)}
+                  >
+                    Deactivate
+                  </Button>
+                ) : (
+                  <span className="text-slate-400">—</span>
+                )}
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
   );
 }
 
@@ -693,23 +728,21 @@ function UserRolesEditor({
           {user.roles.map((code) => {
             const role = roleOptions.find((option) => option.code === code);
             return (
-              <span
-                key={code}
-                className="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700"
-              >
+              <Badge key={code} variant="neutral" className="font-mono">
                 {code}
                 {editable && role !== undefined ? (
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-5 w-5 px-0 text-slate-400 hover:text-danger-500"
                     aria-label={`Revoke ${code}`}
                     disabled={busy}
                     onClick={() => onRevoke(role.id)}
-                    className="ml-1 text-slate-400 hover:text-red-600 disabled:opacity-40"
                   >
-                    ×
-                  </button>
+                    <RemoveIcon />
+                  </Button>
                 ) : null}
-              </span>
+              </Badge>
             );
           })}
         </div>
@@ -729,7 +762,7 @@ function UserRolesEditor({
             aria-label={`Add role to ${user.fullName}`}
             value={selected}
             onChange={(event) => setSelected(event.target.value)}
-            className="h-8 w-36 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-xs"
+            className={COMPACT_SELECT_CLASS}
           >
             <option value="">Add role…</option>
             {available.map((option) => (
@@ -762,53 +795,68 @@ function RolesTable({
 }) {
   if (rows.length === 0) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>No roles match</CardTitle>
-          <CardDescription>Try a broader search or clear the filter.</CardDescription>
-        </CardHeader>
-      </Card>
+      <EmptyState
+        title="No roles match"
+        description="Try a broader search or clear the filter."
+        icon={
+          <svg
+            className="h-5 w-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.75}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+        }
+      />
     );
   }
 
   return (
-    <Card>
-      <div className="overflow-x-auto">
-        <table className="w-full rounded border border-slate-200 text-sm">
-          <thead>
-            <tr className="bg-slate-50 text-left">
-              <th className="p-3">Role</th>
-              <th className="p-3">Description</th>
-              <th className="p-3">Capabilities</th>
-              <th className="p-3">Users</th>
-              <th className="p-3">Type</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((role) => (
-              <tr key={role.id} className="border-t border-slate-200">
-                <td className="p-3">
-                  <span className="font-medium text-slate-900">{role.name}</span>
-                  <span className="block font-mono text-xs text-slate-500">{role.code}</span>
-                </td>
-                <td className="p-3 text-slate-500">{role.description ?? '—'}</td>
-                <td className="p-3">
-                  <RoleCapabilities
-                    role={role}
-                    editable={canWrite && !role.isSystem}
-                    busy={busyId === role.id}
-                    onGrant={onGrant}
-                    onRevoke={onRevoke}
-                  />
-                </td>
-                <td className="p-3 text-slate-700">{role.userCount}</td>
-                <td className="p-3 text-slate-500">{role.isSystem ? 'System' : 'Custom'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Card>
+    <Table>
+      <TableHead>
+        <TableRow>
+          <TableHeadCell>Role</TableHeadCell>
+          <TableHeadCell>Description</TableHeadCell>
+          <TableHeadCell>Capabilities</TableHeadCell>
+          <TableHeadCell className="text-right">Users</TableHeadCell>
+          <TableHeadCell>Type</TableHeadCell>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {rows.map((role) => (
+          <TableRow key={role.id}>
+            <TableCell>
+              <span className="font-medium text-slate-900">{role.name}</span>
+              <span className="block font-mono text-xs text-slate-500">{role.code}</span>
+            </TableCell>
+            <TableCell className="text-slate-500">{role.description ?? '—'}</TableCell>
+            <TableCell>
+              <RoleCapabilities
+                role={role}
+                editable={canWrite && !role.isSystem}
+                busy={busyId === role.id}
+                onGrant={onGrant}
+                onRevoke={onRevoke}
+              />
+            </TableCell>
+            <TableCell className="text-right tabular-nums text-slate-700">
+              {role.userCount}
+            </TableCell>
+            <TableCell>
+              <Badge variant={role.isSystem ? 'neutral' : 'brand'}>
+                {role.isSystem ? 'System' : 'Custom'}
+              </Badge>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }
 
@@ -834,23 +882,21 @@ function RoleCapabilities({
       ) : (
         <div className="flex flex-wrap gap-1">
           {role.capabilities.map((capability) => (
-            <span
-              key={capability}
-              className="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700"
-            >
+            <Badge key={capability} variant="neutral" className="font-mono">
               {capability}
               {editable ? (
-                <button
-                  type="button"
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-5 w-5 px-0 text-slate-400 hover:text-danger-500"
                   aria-label={`Revoke ${capability}`}
                   disabled={busy}
                   onClick={() => onRevoke(role.id, capability)}
-                  className="ml-1 text-slate-400 hover:text-red-600 disabled:opacity-40"
                 >
-                  ×
-                </button>
+                  <RemoveIcon />
+                </Button>
               ) : null}
-            </span>
+            </Badge>
           ))}
         </div>
       )}
@@ -866,13 +912,13 @@ function RoleCapabilities({
             setDraft('');
           }}
         >
-          <input
+          <Input
             aria-label={`Add capability to ${role.code}`}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             maxLength={64}
             placeholder="e.g. report:read"
-            className="h-8 w-40 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 font-mono text-xs"
+            className="h-8 w-40 px-2 font-mono text-xs"
           />
           <Button size="sm" variant="secondary" type="submit" disabled={busy}>
             Add

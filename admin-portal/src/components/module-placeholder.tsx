@@ -1,4 +1,4 @@
-import { Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import { EmptyState, PageHeader } from '@medichain/ui';
 
 /**
  * Placeholder for a back-office module that a later phase fills in.
@@ -17,17 +17,34 @@ export function ModulePlaceholder({
   description: string;
 }) {
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle>Not built yet</CardTitle>
-          <CardDescription>{description}</CardDescription>
-        </CardHeader>
-        <p className="text-sm text-slate-500">
-          Gated on the <span className="font-mono text-slate-700">{capability}</span> capability.
-        </p>
-      </Card>
+    <div className="space-y-6">
+      <PageHeader title={title} />
+
+      <EmptyState
+        icon={
+          <svg
+            className="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
+            />
+          </svg>
+        }
+        title="Not built yet"
+        description={description}
+        action={
+          <p className="text-sm text-slate-500">
+            Gated on the <span className="font-mono text-slate-700">{capability}</span> capability.
+          </p>
+        }
+      />
     </div>
   );
 }

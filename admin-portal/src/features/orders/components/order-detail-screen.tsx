@@ -4,7 +4,28 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, createOrdersApi } from '@medichain/api-client';
-import { Button, Card, CardHeader, CardTitle, CardDescription } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+  StatTile,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+} from '@medichain/ui';
 import { Capability, ORDER_TRANSITIONS, type OrderStatus } from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
@@ -51,6 +72,11 @@ const HANDLED: ReadonlySet<OrderStatus> = new Set<OrderStatus>([
   'DELIVERED',
   'CANCELLED',
 ]);
+
+const DESCRIPTION = 'Line items, payment state and every recorded transition.';
+
+/** Placeholder rows, so the loading state is the same shape as the loaded one. */
+const SKELETON_ROWS = ['a', 'b', 'c'] as const;
 
 /** A single order's detail — header, payment state, lines, history and actions. */
 export function OrderDetailScreen({ orderId }: { orderId: string }) {
@@ -103,18 +129,62 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
       setActionError(error instanceof ApiError ? error.message : 'The action failed.'),
   });
 
+  const backAction = (
+    <Button
+      size="sm"
+      variant="secondary"
+      leadingIcon={
+        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={1.75}
+            d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"
+          />
+        </svg>
+      }
+      onClick={() => router.back()}
+    >
+      Back
+    </Button>
+  );
+
   if (order.isPending) {
-    return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title={`Order #${orderId.slice(0, 8)}`}
+          description={DESCRIPTION}
+          actions={backAction}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+        <Skeleton className="h-40 w-full" />
+        <div className="space-y-2">
+          <Skeleton className="h-10 w-full" />
+          {SKELETON_ROWS.map((row) => (
+            <Skeleton key={row} className="h-14 w-full" />
+          ))}
+        </div>
+      </div>
+    );
   }
 
   if (order.isError || order.data === undefined) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load this order</CardTitle>
-          <CardDescription>The order may have been removed, or sign in again.</CardDescription>
-        </CardHeader>
-      </Card>
+      <div className="space-y-6">
+        <PageHeader
+          title={`Order #${orderId.slice(0, 8)}`}
+          description={DESCRIPTION}
+          actions={backAction}
+        />
+        <Alert variant="danger">
+          <AlertTitle>Could not load this order</AlertTitle>
+          <AlertDescription>The order may have been removed, or sign in again.</AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -130,30 +200,66 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Order #{detail.id.slice(0, 8)}</h1>
-        </div>
-        <OrderStatusBadge status={detail.status} label={STATUS_LABELS[detail.status] ?? detail.status} />
-      </div>
+      <PageHeader
+        title={`Order #${detail.id.slice(0, 8)}`}
+        description={DESCRIPTION}
+        actions={
+          <>
+            <OrderStatusBadge
+              status={detail.status}
+              label={STATUS_LABELS[detail.status] ?? detail.status}
+            />
+            {backAction}
+          </>
+        }
+      />
 
       {actionError !== null ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Action failed</CardTitle>
-            <CardDescription>{actionError}</CardDescription>
-          </CardHeader>
-        </Card>
+        <Alert variant="danger">
+          <AlertTitle>Action failed</AlertTitle>
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
       ) : null}
 
       {notice !== null ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Done</CardTitle>
-            <CardDescription>{notice}</CardDescription>
-          </CardHeader>
-        </Card>
+        <Alert variant="success">
+          <AlertTitle>Done</AlertTitle>
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
       ) : null}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <StatTile
+          label="Line items"
+          value={detail.items.length}
+          hint="priced as at placement"
+          icon={
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.75}
+                d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"
+              />
+            </svg>
+          }
+        />
+        <StatTile
+          label="Transitions"
+          value={detail.statusHistory.length}
+          hint="recorded against this order"
+          icon={
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.75}
+                d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"
+              />
+            </svg>
+          }
+        />
+      </div>
 
       {actionable.length > 0 ? (
         <Card>
@@ -164,16 +270,14 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
               your account. Cancelling releases every stock reservation.
             </CardDescription>
           </CardHeader>
-          <div className="mt-4 flex flex-wrap items-end gap-4">
+          <div className="flex flex-wrap items-end gap-4">
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="order-next-status">
-                Next status
-              </label>
+              <Label htmlFor="order-next-status">Next status</Label>
               <select
                 id="order-next-status"
                 value={selected}
                 onChange={(event) => setTarget(event.target.value as OrderStatus)}
-                className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+                className="h-10 w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700"
               >
                 {actionable.map((value) => (
                   <option key={value} value={value}>
@@ -183,21 +287,20 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="order-reason">
-                Reason (optional)
-              </label>
-              <input
+              <Label htmlFor="order-reason">Reason (optional)</Label>
+              <Input
                 id="order-reason"
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
                 maxLength={500}
-                className="h-10 w-72 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+                className="w-72"
               />
             </div>
             <Button
               size="sm"
               type="button"
-              disabled={transition.isPending || selected === ''}
+              loading={transition.isPending}
+              disabled={selected === ''}
               onClick={() => {
                 if (selected !== '') {
                   transition.mutate({
@@ -222,30 +325,32 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
             {detail.total.toString()}
           </CardDescription>
         </CardHeader>
-        <div className="overflow-x-auto">
-          <table className="w-full rounded border border-slate-200">
-            <thead>
-              <tr className="border-b border-slate-200">
-                <th className="p-3 text-left text-sm font-medium text-slate-600">Product</th>
-                <th className="p-3 text-left text-sm font-medium text-slate-600">Quantity</th>
-                <th className="p-3 text-left text-sm font-medium text-slate-600">Unit price</th>
-                <th className="p-3 text-left text-sm font-medium text-slate-600">Line total</th>
-              </tr>
-            </thead>
-            <tbody>
+        {detail.items.length === 0 ? (
+          <EmptyState title="No line items" description="This order has no lines recorded." />
+        ) : (
+          <Table aria-label="Order lines">
+            <TableHead>
+              <TableRow>
+                <TableHeadCell>Product</TableHeadCell>
+                <TableHeadCell>Quantity</TableHeadCell>
+                <TableHeadCell>Unit price</TableHeadCell>
+                <TableHeadCell>Line total</TableHeadCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {detail.items.map((line) => (
-                <tr key={line.productId} className="border-b border-slate-100">
-                  <td className="p-3 text-sm text-slate-900">{line.productName}</td>
-                  <td className="p-3 text-sm text-slate-500">{line.quantity.toString()}</td>
-                  <td className="p-3 text-sm text-slate-500">₹{line.price.toString()}</td>
-                  <td className="p-3 text-sm font-medium text-slate-900">
+                <TableRow key={line.productId}>
+                  <TableCell className="text-slate-900">{line.productName}</TableCell>
+                  <TableCell className="text-slate-500">{line.quantity.toString()}</TableCell>
+                  <TableCell className="text-slate-500">₹{line.price.toString()}</TableCell>
+                  <TableCell className="font-medium text-slate-900">
                     ₹{line.lineTotal.toString()}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        )}
       </Card>
 
       <Card>
@@ -253,43 +358,46 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
           <CardTitle>Status history</CardTitle>
           <CardDescription>Every transition recorded against this order.</CardDescription>
         </CardHeader>
-        <div className="overflow-x-auto">
-          <table className="w-full rounded border border-slate-200">
-            <thead>
-              <tr className="border-b border-slate-200">
-                <th className="p-3 text-left text-sm font-medium text-slate-600">From</th>
-                <th className="p-3 text-left text-sm font-medium text-slate-600">To</th>
-                <th className="p-3 text-left text-sm font-medium text-slate-600">Actor</th>
-                <th className="p-3 text-left text-sm font-medium text-slate-600">Reason</th>
-                <th className="p-3 text-left text-sm font-medium text-slate-600">When</th>
-              </tr>
-            </thead>
-            <tbody>
+        {detail.statusHistory.length === 0 ? (
+          <EmptyState
+            title="No transitions yet"
+            description="Nothing has been recorded against this order."
+          />
+        ) : (
+          <Table aria-label="Status history">
+            <TableHead>
+              <TableRow>
+                <TableHeadCell>From</TableHeadCell>
+                <TableHeadCell>To</TableHeadCell>
+                <TableHeadCell>Actor</TableHeadCell>
+                <TableHeadCell>Reason</TableHeadCell>
+                <TableHeadCell>When</TableHeadCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {detail.statusHistory.map((entry, index) => (
-                <tr key={index} className="border-b border-slate-100">
-                  <td className="p-3 text-sm text-slate-500">
+                <TableRow key={index}>
+                  <TableCell className="text-slate-500">
                     {entry.fromStatus === null
                       ? '—'
                       : STATUS_LABELS[entry.fromStatus] ?? entry.fromStatus}
-                  </td>
-                  <td className="p-3 text-sm text-slate-900">
+                  </TableCell>
+                  <TableCell className="text-slate-900">
                     {STATUS_LABELS[entry.toStatus] ?? entry.toStatus}
-                  </td>
-                  <td className="p-3 font-mono text-xs text-slate-400">{entry.actorId.slice(0, 8)}</td>
-                  <td className="p-3 text-sm text-slate-500">{entry.reason ?? '—'}</td>
-                  <td className="p-3 text-sm text-slate-500">
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-slate-500">
+                    {entry.actorId.slice(0, 8)}
+                  </TableCell>
+                  <TableCell className="text-slate-500">{entry.reason ?? '—'}</TableCell>
+                  <TableCell className="text-slate-500">
                     {new Date(entry.createdAt).toLocaleString()}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        )}
       </Card>
-
-      <Button size="sm" variant="secondary" onClick={() => router.back()}>
-        Back
-      </Button>
     </div>
   );
 }

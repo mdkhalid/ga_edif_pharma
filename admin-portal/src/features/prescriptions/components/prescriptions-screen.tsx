@@ -3,18 +3,43 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, createPrescriptionsApi } from '@medichain/api-client';
-import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+  StatTile,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+  type BadgeVariant,
+} from '@medichain/ui';
 import { Capability, type PrescriptionStatus } from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
 import { usePermission } from '@/features/auth/use-permission';
 
-const STATUS_TONE: Record<string, string> = {
-  PENDING_VERIFICATION: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-  VERIFIED: 'bg-green-50 text-green-700 ring-green-600/20',
-  REJECTED: 'bg-slate-100 text-slate-600 ring-slate-500/20',
-  EXPIRED: 'bg-slate-100 text-slate-600 ring-slate-500/20',
+const STATUS_VARIANT: Readonly<Record<PrescriptionStatus, BadgeVariant>> = {
+  PENDING_VERIFICATION: 'warning',
+  VERIFIED: 'success',
+  REJECTED: 'danger',
+  EXPIRED: 'neutral',
 };
+
+const DESCRIPTION =
+  'Verifying one here is what allows the buyer to order Schedule H, H1, X and Narcotic products.';
+
+/** Placeholder rows, so the loading state is the same shape as the loaded one. */
+const SKELETON_ROWS = ['a', 'b', 'c', 'd', 'e'] as const;
 
 function formatDate(iso: string | null): string {
   return iso === null ? 'No expiry' : new Date(iso).toLocaleDateString();
@@ -71,45 +96,90 @@ export function PrescriptionsScreen() {
   });
 
   if (prescriptions.isPending) {
-    return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Prescriptions" description={DESCRIPTION} />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+        <div className="space-y-1.5">
+          <Skeleton className="h-4 w-16" />
+          <Skeleton className="h-10 w-64" />
+        </div>
+        <div className="space-y-2">
+          <Skeleton className="h-10 w-full" />
+          {SKELETON_ROWS.map((row) => (
+            <Skeleton key={row} className="h-14 w-full" />
+          ))}
+        </div>
+      </div>
+    );
   }
 
   if (prescriptions.isError || prescriptions.data === undefined) {
     const forbidden = prescriptions.error instanceof ApiError && prescriptions.error.isForbidden;
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load prescriptions</CardTitle>
-          <CardDescription>
+      <div className="space-y-6">
+        <PageHeader title="Prescriptions" description={DESCRIPTION} />
+        <Alert variant="danger">
+          <AlertTitle>Could not load prescriptions</AlertTitle>
+          <AlertDescription>
             {forbidden
               ? 'Your role needs the prescription:read capability.'
               : 'Signing in again should fix it.'}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+          </AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
   const pageData = prescriptions.data;
   const rows = pageData.data;
+  const pendingOnPage = rows.filter((row) => row.status === 'PENDING_VERIFICATION').length;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Prescriptions</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {pageData.meta.total} document{pageData.meta.total === 1 ? '' : 's'}. Verifying one here
-          is what allows the buyer to order Schedule H, H1, X and Narcotic products.
-        </p>
+      <PageHeader title="Prescriptions" description={DESCRIPTION} />
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <StatTile
+          label="Documents"
+          value={pageData.meta.total}
+          hint={status === 'ALL' ? 'across every status' : 'matching this status'}
+          icon={
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.75}
+                d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"
+              />
+            </svg>
+          }
+        />
+        <StatTile
+          label="Pending on this page"
+          value={pendingOnPage}
+          hint="awaiting verification"
+          icon={
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.75}
+                d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+              />
+            </svg>
+          }
+        />
       </div>
 
       <div className="space-y-1.5">
-        <label className="block text-sm font-medium text-slate-700" htmlFor="prescription-status">
-          Status
-        </label>
+        <Label htmlFor="prescription-status">Status</Label>
         <select
           id="prescription-status"
-          className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+          className="h-10 w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700 sm:w-64"
           value={status}
           onChange={(event) => {
             setStatus(event.target.value as typeof status);
@@ -124,122 +194,131 @@ export function PrescriptionsScreen() {
         </select>
       </div>
 
-      {actionError !== null && <p className="text-sm text-danger-600">{actionError}</p>}
+      {actionError !== null && (
+        <Alert variant="danger">
+          <AlertTitle>Action failed</AlertTitle>
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
+      )}
 
       {rows.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Nothing to review</CardTitle>
-            <CardDescription>Try another status or come back later.</CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          title="Nothing to review"
+          description="Try another status or come back later."
+          icon={
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.75}
+                d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"
+              />
+            </svg>
+          }
+        />
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full rounded border border-slate-200 text-sm">
-              <thead>
-                <tr className="bg-slate-50 text-left">
-                  <th className="p-3">Patient / reference</th>
-                  <th className="p-3">Doctor</th>
-                  <th className="p-3">Validity</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Dispensed</th>
-                  {canVerify ? <th className="p-3">Action</th> : null}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.id} className="border-t border-slate-200">
-                    <td className="p-3">
-                      {row.patientRef ?? '—'}
-                      <span className="block text-xs text-slate-500">
-                        {row.referenceNumber ?? row.id.slice(0, 8)}
-                      </span>
-                    </td>
-                    <td className="p-3">{row.doctorName ?? '—'}</td>
-                    <td className="p-3">
-                      {formatDate(row.validFrom)} – {formatDate(row.validTo)}
-                    </td>
-                    <td className="p-3">
-                      <span
-                        className={`rounded-full px-2 py-1 text-xs ring-1 ${STATUS_TONE[row.status] ?? ''}`}
-                      >
-                        {row.status.replace(/_/g, ' ')}
-                      </span>
-                    </td>
-                    <td className="p-3">
-                      {row.dispensingCount} / {row.maxDispensings}
-                    </td>
-                    {canVerify ? (
-                      <td className="p-3">
-                        {row.status === 'PENDING_VERIFICATION' ? (
-                          rejectingId === row.id ? (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <input
-                                aria-label="Rejection reason"
-                                className="h-9 rounded-[var(--radius-control)] border border-slate-300 px-2 text-sm"
-                                maxLength={500}
-                                value={reason}
-                                onChange={(event) => setReason(event.target.value)}
-                                placeholder="Reason for rejection"
-                              />
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                disabled={reason.trim() === '' || verify.isPending}
-                                onClick={() =>
-                                  verify.mutate({
-                                    id: row.id,
-                                    decision: 'REJECT',
-                                    reason: reason.trim(),
-                                  })
-                                }
-                              >
-                                Confirm
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => {
-                                  setRejectingId(null);
-                                  setReason('');
-                                }}
-                              >
-                                Cancel
-                              </Button>
-                            </div>
-                          ) : (
-                            <div className="flex flex-wrap gap-2">
-                              <Button
-                                size="sm"
-                                loading={verify.isPending}
-                                onClick={() => verify.mutate({ id: row.id, decision: 'APPROVE' })}
-                              >
-                                Approve
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => {
-                                  setRejectingId(row.id);
-                                  setReason('');
-                                }}
-                              >
-                                Reject
-                              </Button>
-                            </div>
-                          )
-                        ) : (
-                          <span className="text-xs text-slate-500">Already reviewed</span>
-                        )}
-                      </td>
-                    ) : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <Table aria-label="Prescriptions">
+          <TableHead>
+            <TableRow>
+              <TableHeadCell>Patient / reference</TableHeadCell>
+              <TableHeadCell>Doctor</TableHeadCell>
+              <TableHeadCell>Validity</TableHeadCell>
+              <TableHeadCell>Status</TableHeadCell>
+              <TableHeadCell>Dispensed</TableHeadCell>
+              {canVerify ? <TableHeadCell>Action</TableHeadCell> : null}
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.id}>
+                <TableCell>
+                  {row.patientRef ?? '—'}
+                  <span className="block text-xs text-slate-500">
+                    {row.referenceNumber ?? row.id.slice(0, 8)}
+                  </span>
+                </TableCell>
+                <TableCell>{row.doctorName ?? '—'}</TableCell>
+                <TableCell>
+                  {formatDate(row.validFrom)} – {formatDate(row.validTo)}
+                </TableCell>
+                <TableCell>
+                  <Badge variant={STATUS_VARIANT[row.status] ?? 'neutral'}>
+                    {row.status.replace(/_/g, ' ')}
+                  </Badge>
+                </TableCell>
+                <TableCell>
+                  {row.dispensingCount} / {row.maxDispensings}
+                </TableCell>
+                {canVerify ? (
+                  <TableCell>
+                    {row.status === 'PENDING_VERIFICATION' ? (
+                      rejectingId === row.id ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Input
+                            aria-label="Rejection reason"
+                            className="h-8 w-56"
+                            maxLength={500}
+                            value={reason}
+                            onChange={(event) => setReason(event.target.value)}
+                            placeholder="Reason for rejection"
+                          />
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={reason.trim() === '' || verify.isPending}
+                            onClick={() =>
+                              verify.mutate({
+                                id: row.id,
+                                decision: 'REJECT',
+                                reason: reason.trim(),
+                              })
+                            }
+                          >
+                            Confirm
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setRejectingId(null);
+                              setReason('');
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            size="sm"
+                            loading={verify.isPending}
+                            aria-label={`Approve prescription ${row.referenceNumber ?? row.id.slice(0, 8)}`}
+                            onClick={() => verify.mutate({ id: row.id, decision: 'APPROVE' })}
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            aria-label={`Reject prescription ${row.referenceNumber ?? row.id.slice(0, 8)}`}
+                            onClick={() => {
+                              setRejectingId(row.id);
+                              setReason('');
+                            }}
+                          >
+                            Reject
+                          </Button>
+                        </div>
+                      )
+                    ) : (
+                      <span className="text-xs text-slate-500">Already reviewed</span>
+                    )}
+                  </TableCell>
+                ) : null}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
 
       <div className="flex items-center gap-3">

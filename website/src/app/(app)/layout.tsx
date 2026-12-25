@@ -49,7 +49,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   if (status !== 'authenticated' || user === null) {
     return (
-      <div className="mx-auto max-w-5xl space-y-3 px-6 py-16">
+      <div className="mx-auto max-w-6xl space-y-3 px-6 py-16">
         <div className="h-6 w-48 animate-pulse rounded bg-slate-200" />
         <div className="h-4 w-72 animate-pulse rounded bg-slate-200" />
       </div>
@@ -58,13 +58,16 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-3">
-          <div className="flex items-baseline gap-6">
-            <Link href="/dashboard" className="text-sm font-semibold tracking-wide text-brand-700">
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/85 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3">
+          <div className="flex min-w-0 items-baseline gap-6">
+            <Link
+              href="/dashboard"
+              className="shrink-0 text-base font-bold tracking-tight text-brand-700"
+            >
               MediChain
             </Link>
-            <nav className="flex gap-1 text-sm">
+            <nav className="flex min-w-0 gap-1 overflow-x-auto text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {navItems.map((item) => {
                 const active = pathname === item.href || pathname.startsWith(item.href + '/');
                 return (
@@ -84,8 +87,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-slate-500">{user.fullName}</span>
+          <div className="flex shrink-0 items-center gap-3">
+            <span className="hidden text-sm text-slate-500 sm:inline">{user.fullName}</span>
             <Button
               size="sm"
               variant="secondary"
@@ -100,7 +103,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-6 py-8">{children}</main>
+      <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
     </div>
   );
 }

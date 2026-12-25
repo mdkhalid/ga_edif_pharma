@@ -2,7 +2,24 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, createCartApi } from '@medichain/api-client';
-import { Card, CardHeader, CardTitle, CardDescription } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  PageHeader,
+  Skeleton,
+  StatTile,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+  linkButtonClasses,
+} from '@medichain/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -64,7 +81,11 @@ export function CartScreen() {
 
   if (cart.isPending) {
     return (
-      <div className="h-24 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-48" />
+        <Skeleton className="h-64 w-full rounded-[var(--radius-card)]" />
+        <Skeleton className="h-28 w-full rounded-[var(--radius-card)]" />
+      </div>
     );
   }
 
@@ -75,33 +96,21 @@ export function CartScreen() {
     // "sign in again", which is both wrong and discouraging.
     const isNoCart = cart.error instanceof ApiError && cart.error.status === 404;
     if (isNoCart) {
-      return (
-        <div className="text-center py-12">
-          <p className="text-slate-500">
-            Your cart is empty.{' '}
-            <Link href="/products" className="font-medium text-brand-700 hover:underline">
-              Browse products
-            </Link>
-          </p>
-        </div>
-      );
+      return <EmptyCart />;
     }
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load cart</CardTitle>
-          <CardDescription>Signing in again should fix it.</CardDescription>
-        </CardHeader>
+      <Card variant="elevated">
+        <p className="text-lg font-semibold text-slate-900">Could not load cart</p>
+        <p className="mt-1 text-sm text-slate-500">Signing in again should fix it.</p>
       </Card>
     );
   }
+
   if (cart.data === undefined) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load cart</CardTitle>
-          <CardDescription>Signing in again should fix it.</CardDescription>
-        </CardHeader>
+      <Card variant="elevated">
+        <p className="text-lg font-semibold text-slate-900">Could not load cart</p>
+        <p className="mt-1 text-sm text-slate-500">Signing in again should fix it.</p>
       </Card>
     );
   }
@@ -109,134 +118,158 @@ export function CartScreen() {
   const { items, total } = cart.data;
 
   if (items.length === 0) {
-    return (
-      <div className="text-center py-12">
-        <p className="text-slate-500">
-          Your cart is empty. <Link href="/products" className="font-medium text-brand-700 hover:underline">
-            Browse products
-          </Link>
-        </p>
-      </div>
-    );
+    return <EmptyCart />;
   }
+
+  const busy = updateQuantity.isPending || removeItem.isPending;
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-slate-900">My Cart</h1>
+      <PageHeader
+        title="My cart"
+        description="Quantities and prices come from the server, so this is what the order will use."
+        actions={
+          <Link href="/products" className={linkButtonClasses({ variant: 'secondary' })}>
+            Browse products
+          </Link>
+        }
+      />
 
       {(updateQuantity.isError || removeItem.isError) && (
-        <div role="alert" className="p-3 bg-red-100 rounded text-red-800 text-sm">
-          Could not update the cart. Please try again.
-        </div>
+        <Alert variant="danger">
+          <AlertDescription>Could not update the cart. Please try again.</AlertDescription>
+        </Alert>
       )}
 
-      <div className="overflow-x-auto">
-        <table className="w-full rounded border border-slate-200">
-          <thead>
-            <tr className="border-b border-slate-200">
-              <th className="p-3 text-left text-sm font-medium text-slate-600">Product</th>
-              <th className="p-3 text-left text-sm font-medium text-slate-600">Qty</th>
-              <th className="p-3 text-left text-sm font-medium text-slate-600">Price</th>
-              <th className="p-3 text-left text-sm font-medium text-slate-600">Total</th>
-              <th className="p-3 text-left text-sm font-medium text-slate-600">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => {
-              return (
-                <tr key={item.productId} className="border-b border-slate-100">
-                  <td className="p-3">
-                    <div className="flex items-center gap-3">
-                      <span className="font-medium text-slate-900">{item.productName}</span>
-                    </div>
-                  </td>
-                  <td className="p-3">
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        aria-label={`Decrease quantity of ${item.productName}`}
-                        disabled={updateQuantity.isPending || removeItem.isPending}
-                        onClick={() =>
-                          Number(item.quantity) > 1
-                            ? updateQuantity.mutate({
-                                productId: item.productId,
-                                quantity: Number(item.quantity) - 1,
-                              })
-                            : removeItem.mutate(item.productId)
-                        }
-                        className="h-7 w-7 rounded border border-slate-300 text-slate-600 hover:bg-slate-100 disabled:opacity-50"
-                      >
-                        −
-                      </button>
-                      <input
-                        type="number"
-                        min="1"
-                        aria-label={`Quantity of ${item.productName}`}
-                        value={editing?.productId === item.productId ? editing.value : Number(item.quantity)}
-                        onChange={(event) =>
-                          setEditing({ productId: item.productId, value: Number(event.target.value) })
-                        }
-                        onBlur={() => commitQuantity(item.productId, Number(item.quantity))}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter') {
-                            event.currentTarget.blur();
-                          }
-                        }}
-                        className="w-16 border rounded px-2 text-center"
-                      />
-                      <button
-                        type="button"
-                        aria-label={`Increase quantity of ${item.productName}`}
-                        disabled={updateQuantity.isPending}
-                        onClick={() =>
-                          updateQuantity.mutate({
+      <Table>
+        <TableHead>
+          <TableRow>
+            <TableHeadCell>Product</TableHeadCell>
+            <TableHeadCell>Quantity</TableHeadCell>
+            <TableHeadCell className="text-right">Unit price</TableHeadCell>
+            <TableHeadCell className="text-right">Line total</TableHeadCell>
+            <TableHeadCell>
+              <span className="sr-only">Actions</span>
+            </TableHeadCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {items.map((item) => (
+            <TableRow key={item.productId}>
+              <TableCell>
+                <span className="font-medium text-slate-900">{item.productName}</span>
+              </TableCell>
+              <TableCell>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    aria-label={`Decrease quantity of ${item.productName}`}
+                    disabled={busy}
+                    onClick={() =>
+                      Number(item.quantity) > 1
+                        ? updateQuantity.mutate({
                             productId: item.productId,
-                            quantity: Number(item.quantity) + 1,
+                            quantity: Number(item.quantity) - 1,
                           })
-                        }
-                        className="h-7 w-7 rounded border border-slate-300 text-slate-600 hover:bg-slate-100 disabled:opacity-50"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </td>
-                  <td className="p-3">
-                    <span className="font-medium text-slate-900">₹{item.unitPrice.toString()}</span>
-                  </td>
-                  <td className="p-3">
-                    <span className="font-medium text-slate-900">₹{item.lineTotal.toString()}</span>
-                  </td>
-                  <td className="p-3">
-                    <button
-                      type="button"
-                      disabled={removeItem.isPending}
-                      onClick={() => removeItem.mutate(item.productId)}
-                      className="text-sm text-red-600 hover:underline disabled:opacity-50"
-                    >
-                      Remove
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                        : removeItem.mutate(item.productId)
+                    }
+                  >
+                    −
+                  </Button>
+                  <Input
+                    type="number"
+                    min="1"
+                    aria-label={`Quantity of ${item.productName}`}
+                    value={
+                      editing?.productId === item.productId
+                        ? editing.value
+                        : Number(item.quantity)
+                    }
+                    onChange={(event) =>
+                      setEditing({ productId: item.productId, value: Number(event.target.value) })
+                    }
+                    onBlur={() => commitQuantity(item.productId, Number(item.quantity))}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.currentTarget.blur();
+                      }
+                    }}
+                    className="h-8 w-20 text-center"
+                  />
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    aria-label={`Increase quantity of ${item.productName}`}
+                    disabled={busy}
+                    onClick={() =>
+                      updateQuantity.mutate({
+                        productId: item.productId,
+                        quantity: Number(item.quantity) + 1,
+                      })
+                    }
+                  >
+                    +
+                  </Button>
+                </div>
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                ₹{item.unitPrice.toString()}
+              </TableCell>
+              <TableCell className="text-right font-medium tabular-nums text-slate-900">
+                ₹{item.lineTotal.toString()}
+              </TableCell>
+              <TableCell className="text-right">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => removeItem.mutate(item.productId)}
+                  className="text-danger-500 hover:bg-red-50"
+                >
+                  Remove
+                </Button>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
 
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <span className="text-sm text-slate-500">Subtotal</span>
-          <span className="font-medium text-slate-900">₹{total.toString()}</span>
+      <Card variant="elevated" className="flex flex-wrap items-center justify-between gap-6">
+        <div className="grid flex-1 grid-cols-2 gap-3 sm:max-w-md">
+          <StatTile label="Items" value={items.length} />
+          <StatTile label="Subtotal" value={`₹${total.toString()}`} />
         </div>
-        <Link
-          href="/checkout"
-          className="col-span-2 px-4 py-2 bg-brand-600 text-white rounded hover:bg-brand-700 text-center"
-        >
-          Checkout
+        <Link href="/checkout" className={linkButtonClasses({ size: 'lg' })}>
+          Proceed to checkout
         </Link>
-      </div>
+      </Card>
+    </div>
+  );
+}
+
+function EmptyCart() {
+  return (
+    <div className="space-y-6">
+      <PageHeader title="My cart" description="Nothing here yet." />
+      <EmptyState
+        title="Your cart is empty"
+        description="Add products from the catalogue, or find them by salt composition when you are not sure of the brand."
+        icon={
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M6 6h15l-1.5 9h-12L6 6Zm0 0-.7-3H3m6 18a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm10 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"
+            />
+          </svg>
+        }
+        action={
+          <Link href="/products" className={linkButtonClasses()}>
+            Browse products
+          </Link>
+        }
+      />
     </div>
   );
 }

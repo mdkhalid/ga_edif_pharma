@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsIn,
@@ -73,14 +74,22 @@ export class ListMySupportTicketsQuery {
   @IsIn(Object.values(SupportTicketStatus))
   status?: string;
 
+  /**
+   * Query params arrive as strings. Without `@Type(() => Number)` the value
+   * reaches `@IsInt()` as `"100"` and every request that paginates is rejected
+   * with a 400 — which is how the buyer support screen came to show "Could not
+   * load your tickets". The staff query DTO already coerces; this one did not.
+   */
   @ApiPropertyOptional({ type: Number, example: 1 })
   @IsOptional()
+  @Type(() => Number)
   @IsInt()
   @Min(1)
   page?: number;
 
   @ApiPropertyOptional({ type: Number, example: 25 })
   @IsOptional()
+  @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(100)

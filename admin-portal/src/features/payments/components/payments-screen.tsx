@@ -3,24 +3,54 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, createPaymentsApi } from '@medichain/api-client';
-import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+  type BadgeVariant,
+} from '@medichain/ui';
 import { Capability, type PaymentStatus } from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
 import { usePermission } from '@/features/auth/use-permission';
 
-const STATUS_TONE: Record<string, string> = {
-  PENDING: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-  PROCESSING: 'bg-blue-50 text-blue-700 ring-blue-600/20',
-  AUTHORIZED: 'bg-indigo-50 text-indigo-700 ring-indigo-600/20',
-  CAPTURED: 'bg-green-50 text-green-700 ring-green-600/20',
-  FAILED: 'bg-red-50 text-red-700 ring-red-600/20',
-  REFUNDED: 'bg-slate-100 text-slate-600 ring-slate-500/20',
-  PARTIALLY_REFUNDED: 'bg-slate-100 text-slate-600 ring-slate-500/20',
-  CANCELLED: 'bg-slate-100 text-slate-600 ring-slate-500/20',
+const STATUS_VARIANT: Record<string, BadgeVariant> = {
+  PENDING: 'warning',
+  PROCESSING: 'brand',
+  AUTHORIZED: 'brand',
+  CAPTURED: 'success',
+  FAILED: 'danger',
+  REFUNDED: 'neutral',
+  PARTIALLY_REFUNDED: 'neutral',
+  CANCELLED: 'danger',
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Chrome for the native `<select>` elements. The design system has no select
+ * primitive yet, so the control is styled from the same tokens as `Input`
+ * instead of being left to the browser default.
+ */
+const SELECT_CLASS =
+  'block h-10 w-full rounded-[var(--radius-control)] bg-white px-3 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700';
 
 function optionalUuid(raw: string): string | undefined {
   const value = raw.trim();
@@ -29,6 +59,47 @@ function optionalUuid(raw: string): string | undefined {
 
 function invalidUuid(raw: string): boolean {
   return raw.trim() !== '' && !UUID.test(raw.trim());
+}
+
+/** Mirrors the final table: a header strip, then one block per row. */
+function TableSkeleton({ columns, rows = 6 }: { columns: number; rows?: number }) {
+  return (
+    <Card>
+      <div className="space-y-4" aria-hidden="true">
+        <div className="flex flex-wrap gap-6">
+          {Array.from({ length: columns }, (_, index) => (
+            <Skeleton key={index} className="h-3 w-20" />
+          ))}
+        </div>
+        {Array.from({ length: rows }, (_, row) => (
+          <div key={row} className="flex flex-wrap items-center gap-6">
+            {Array.from({ length: columns }, (_, cell) => (
+              <Skeleton key={cell} className="h-4 w-24" />
+            ))}
+          </div>
+        ))}
+      </div>
+      <span className="sr-only" role="status">
+        Loading payments…
+      </span>
+    </Card>
+  );
+}
+
+/** Mirrors the detail panel's field grid. */
+function DetailSkeleton() {
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
+        {Array.from({ length: 8 }, (_, index) => (
+          <Skeleton key={index} className="h-16 w-full" />
+        ))}
+      </div>
+      <span className="sr-only" role="status">
+        Loading payment details…
+      </span>
+    </div>
+  );
 }
 
 /**
@@ -88,22 +159,34 @@ export function PaymentsScreen() {
   });
 
   if (payments.isPending) {
-    return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Payments"
+          description="Payment records persisted by the service, with the refund control finance holds."
+        />
+        <TableSkeleton columns={7} />
+      </div>
+    );
   }
 
   if (payments.isError || payments.data === undefined) {
     const forbidden = payments.error instanceof ApiError && payments.error.isForbidden;
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load payments</CardTitle>
-          <CardDescription>
+      <div className="space-y-6">
+        <PageHeader
+          title="Payments"
+          description="Payment records persisted by the service, with the refund control finance holds."
+        />
+        <Alert variant="danger">
+          <AlertTitle>Could not load payments</AlertTitle>
+          <AlertDescription>
             {forbidden
               ? 'Your role needs the payment:read capability.'
               : 'Check the filters below; signing in again may also fix it.'}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+          </AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -112,193 +195,211 @@ export function PaymentsScreen() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Payments</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {pageData.meta.total} payment record{pageData.meta.total === 1 ? '' : 's'}. Amounts are the
-          persisted order totals; refunds are initiated through the configured gateway.
-        </p>
-      </div>
+      <PageHeader
+        title="Payments"
+        description={
+          <>
+            {pageData.meta.total} payment record{pageData.meta.total === 1 ? '' : 's'}. Amounts are
+            the persisted order totals; refunds are initiated through the configured gateway.
+          </>
+        }
+      />
 
-      <form
-        className="flex flex-wrap items-end gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          setOrganisationId(String(form.get('organisationId') ?? '').trim());
-          setOrderId(String(form.get('orderId') ?? '').trim());
-          setPage(1);
-        }}
-      >
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="payment-status">
-            Status
-          </label>
-          <select
-            id="payment-status"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value as typeof status);
-              setPage(1);
-            }}
-          >
-            <option value="ALL">All</option>
-            <option value="PENDING">Pending</option>
-            <option value="PROCESSING">Processing</option>
-            <option value="AUTHORIZED">Authorized</option>
-            <option value="CAPTURED">Captured</option>
-            <option value="FAILED">Failed</option>
-            <option value="REFUNDED">Refunded</option>
-            <option value="PARTIALLY_REFUNDED">Partially refunded</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="payment-org">
-            Organisation id
-          </label>
-          <input
-            id="payment-org"
-            name="organisationId"
-            maxLength={36}
-            defaultValue={organisationId}
-            placeholder="UUID (optional)"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-          {invalidUuid(organisationId) ? (
-            <p className="text-xs text-danger-600">Enter a UUID or leave this blank.</p>
-          ) : null}
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="payment-order">
-            Order id
-          </label>
-          <input
-            id="payment-order"
-            name="orderId"
-            maxLength={36}
-            defaultValue={orderId}
-            placeholder="UUID (optional)"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-          {invalidUuid(orderId) ? (
-            <p className="text-xs text-danger-600">Enter a UUID or leave this blank.</p>
-          ) : null}
-        </div>
-        <Button size="sm" type="submit">
-          Filter
-        </Button>
-      </form>
+      <Card size="sm">
+        <form
+          className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            setOrganisationId(String(form.get('organisationId') ?? '').trim());
+            setOrderId(String(form.get('orderId') ?? '').trim());
+            setPage(1);
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="payment-status">Status</Label>
+            <select
+              id="payment-status"
+              className={SELECT_CLASS}
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value as typeof status);
+                setPage(1);
+              }}
+            >
+              <option value="ALL">All</option>
+              <option value="PENDING">Pending</option>
+              <option value="PROCESSING">Processing</option>
+              <option value="AUTHORIZED">Authorized</option>
+              <option value="CAPTURED">Captured</option>
+              <option value="FAILED">Failed</option>
+              <option value="REFUNDED">Refunded</option>
+              <option value="PARTIALLY_REFUNDED">Partially refunded</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="payment-org">Organisation id</Label>
+            <Input
+              id="payment-org"
+              name="organisationId"
+              maxLength={36}
+              defaultValue={organisationId}
+              placeholder="UUID (optional)"
+              invalid={invalidUuid(organisationId)}
+              aria-describedby={invalidUuid(organisationId) ? 'payment-org-hint' : undefined}
+            />
+            {invalidUuid(organisationId) ? (
+              <Alert variant="danger" className="px-3 py-2 text-xs" id="payment-org-hint">
+                <AlertDescription>Enter a UUID or leave this blank.</AlertDescription>
+              </Alert>
+            ) : null}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="payment-order">Order id</Label>
+            <Input
+              id="payment-order"
+              name="orderId"
+              maxLength={36}
+              defaultValue={orderId}
+              placeholder="UUID (optional)"
+              invalid={invalidUuid(orderId)}
+              aria-describedby={invalidUuid(orderId) ? 'payment-order-hint' : undefined}
+            />
+            {invalidUuid(orderId) ? (
+              <Alert variant="danger" className="px-3 py-2 text-xs" id="payment-order-hint">
+                <AlertDescription>Enter a UUID or leave this blank.</AlertDescription>
+              </Alert>
+            ) : null}
+          </div>
+          <Button type="submit">Filter</Button>
+        </form>
+      </Card>
 
-      {actionError !== null && <p className="text-sm text-danger-600">{actionError}</p>}
+      {actionError !== null && (
+        <Alert variant="danger">
+          <AlertTitle>Refund failed</AlertTitle>
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
+      )}
 
       {rows.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>No payments match</CardTitle>
-            <CardDescription>Try another status or clear the id filters.</CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          title="No payments match"
+          description="Try another status or clear the id filters."
+          icon={
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="2" y="5" width="20" height="14" rx="2" />
+              <path d="M2 10h20" />
+              <path d="M6 15h4" />
+            </svg>
+          }
+        />
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full rounded border border-slate-200 text-sm">
-              <thead>
-                <tr className="bg-slate-50 text-left">
-                  <th className="p-3">Payment</th>
-                  <th className="p-3">Order</th>
-                  <th className="p-3">Provider</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3 text-right">Amount</th>
-                  <th className="p-3">Created</th>
-                  <th className="p-3">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((payment) => (
-                  <tr key={payment.id} className="border-t border-slate-200">
-                    <td className="p-3 font-mono text-xs text-slate-700">{payment.id.slice(0, 8)}</td>
-                    <td className="p-3 font-mono text-xs text-slate-500">
-                      {payment.orderId.slice(0, 8)}
-                    </td>
-                    <td className="p-3">{payment.provider}</td>
-                    <td className="p-3">
-                      <span
-                        className={`rounded-full px-2 py-1 text-xs ring-1 ${STATUS_TONE[payment.status] ?? ''}`}
-                      >
-                        {payment.status.replace(/_/g, ' ').toLowerCase()}
-                      </span>
-                    </td>
-                    <td className="p-3 text-right font-medium text-slate-900">
-                      ₹{payment.amount} {payment.currency}
-                    </td>
-                    <td className="p-3 text-slate-500">
-                      {new Date(payment.createdAt).toLocaleString()}
-                    </td>
-                    <td className="p-3">
-                      <div className="flex flex-wrap items-center gap-2">
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableHeadCell>Payment</TableHeadCell>
+              <TableHeadCell>Order</TableHeadCell>
+              <TableHeadCell>Provider</TableHeadCell>
+              <TableHeadCell>Status</TableHeadCell>
+              <TableHeadCell className="text-right">Amount</TableHeadCell>
+              <TableHeadCell>Created</TableHeadCell>
+              <TableHeadCell>Action</TableHeadCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.map((payment) => (
+              <TableRow key={payment.id}>
+                <TableCell className="font-mono text-xs text-slate-700">
+                  {payment.id.slice(0, 8)}
+                </TableCell>
+                <TableCell className="font-mono text-xs text-slate-500">
+                  {payment.orderId.slice(0, 8)}
+                </TableCell>
+                <TableCell>{payment.provider}</TableCell>
+                <TableCell>
+                  <Badge variant={STATUS_VARIANT[payment.status] ?? 'neutral'}>
+                    {payment.status.replace(/_/g, ' ').toLowerCase()}
+                  </Badge>
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-right font-medium tabular-nums text-slate-900">
+                  ₹{payment.amount} {payment.currency}
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-slate-500">
+                  {new Date(payment.createdAt).toLocaleString()}
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      aria-expanded={openId === payment.id}
+                      onClick={() => setOpenId(openId === payment.id ? null : payment.id)}
+                    >
+                      {openId === payment.id ? 'Hide' : 'Details'}
+                    </Button>
+                    {canRefund && payment.status === 'CAPTURED' ? (
+                      refundingId === payment.id ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Input
+                            aria-label="Refund reason"
+                            className="h-9 w-48 sm:w-56"
+                            maxLength={200}
+                            value={reason}
+                            onChange={(event) => setReason(event.target.value)}
+                            placeholder="Reason for refund"
+                          />
+                          <Button
+                            size="sm"
+                            loading={refund.isPending}
+                            disabled={reason.trim() === ''}
+                            onClick={() =>
+                              refund.mutate({ id: payment.id, reason: reason.trim() })
+                            }
+                          >
+                            Confirm
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setRefundingId(null);
+                              setReason('');
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : (
                         <Button
                           size="sm"
                           variant="secondary"
-                          onClick={() => setOpenId(openId === payment.id ? null : payment.id)}
+                          onClick={() => {
+                            setRefundingId(payment.id);
+                            setReason('');
+                            setActionError(null);
+                          }}
                         >
-                          {openId === payment.id ? 'Hide' : 'Details'}
+                          Refund
                         </Button>
-                        {canRefund && payment.status === 'CAPTURED' ? (
-                          refundingId === payment.id ? (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <input
-                                aria-label="Refund reason"
-                                className="h-9 rounded-[var(--radius-control)] border border-slate-300 px-2 text-sm"
-                                maxLength={200}
-                                value={reason}
-                                onChange={(event) => setReason(event.target.value)}
-                                placeholder="Reason for refund"
-                              />
-                              <Button
-                                size="sm"
-                                loading={refund.isPending}
-                                disabled={reason.trim() === ''}
-                                onClick={() =>
-                                  refund.mutate({ id: payment.id, reason: reason.trim() })
-                                }
-                              >
-                                Confirm
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => {
-                                  setRefundingId(null);
-                                  setReason('');
-                                }}
-                              >
-                                Cancel
-                              </Button>
-                            </div>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => {
-                                setRefundingId(payment.id);
-                                setReason('');
-                                setActionError(null);
-                              }}
-                            >
-                              Refund
-                            </Button>
-                          )
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+                      )
+                    ) : null}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
 
       {openId !== null && (
@@ -311,59 +412,81 @@ export function PaymentsScreen() {
             </CardDescription>
           </CardHeader>
           {detail.isPending ? (
-            <p className="px-6 pb-6 text-sm text-slate-500">Loading details…</p>
+            <DetailSkeleton />
           ) : detail.isError || detail.data === undefined ? (
-            <p className="px-6 pb-6 text-sm text-danger-600">Could not load this payment.</p>
+            <Alert variant="danger">
+              <AlertDescription>Could not load this payment.</AlertDescription>
+            </Alert>
           ) : (
-            <div className="grid gap-3 px-6 pb-6 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <p className="text-xs text-slate-500">Payment id</p>
-                <p className="break-all font-mono text-xs text-slate-900">{detail.data.id}</p>
+            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-[var(--radius-control)] bg-slate-50 p-3 ring-1 ring-slate-100">
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Payment id
+                </dt>
+                <dd className="mt-1 break-all font-mono text-xs text-slate-900">
+                  {detail.data.id}
+                </dd>
               </div>
-              <div>
-                <p className="text-xs text-slate-500">Organisation</p>
-                <p className="break-all font-mono text-xs text-slate-900">
+              <div className="rounded-[var(--radius-control)] bg-slate-50 p-3 ring-1 ring-slate-100">
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Organisation
+                </dt>
+                <dd className="mt-1 break-all font-mono text-xs text-slate-900">
                   {detail.data.organisationId}
-                </p>
+                </dd>
               </div>
-              <div>
-                <p className="text-xs text-slate-500">Order id</p>
-                <p className="break-all font-mono text-xs text-slate-900">{detail.data.orderId}</p>
+              <div className="rounded-[var(--radius-control)] bg-slate-50 p-3 ring-1 ring-slate-100">
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Order id
+                </dt>
+                <dd className="mt-1 break-all font-mono text-xs text-slate-900">
+                  {detail.data.orderId}
+                </dd>
               </div>
-              <div>
-                <p className="text-xs text-slate-500">Gateway reference</p>
-                <p className="break-all text-sm text-slate-900">
+              <div className="rounded-[var(--radius-control)] bg-slate-50 p-3 ring-1 ring-slate-100">
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Gateway reference
+                </dt>
+                <dd className="mt-1 break-all text-sm text-slate-900">
                   {detail.data.gatewayReference ?? '—'}
-                </p>
+                </dd>
               </div>
-              <div>
-                <p className="text-xs text-slate-500">Idempotency key</p>
-                <p className="break-all font-mono text-xs text-slate-900">
+              <div className="rounded-[var(--radius-control)] bg-slate-50 p-3 ring-1 ring-slate-100">
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Idempotency key
+                </dt>
+                <dd className="mt-1 break-all font-mono text-xs text-slate-900">
                   {detail.data.idempotencyKey}
-                </p>
+                </dd>
               </div>
-              <div>
-                <p className="text-xs text-slate-500">Status</p>
-                <p className="text-sm text-slate-900">{detail.data.status}</p>
+              <div className="rounded-[var(--radius-control)] bg-slate-50 p-3 ring-1 ring-slate-100">
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Status
+                </dt>
+                <dd className="mt-1 text-sm text-slate-900">{detail.data.status}</dd>
               </div>
-              <div>
-                <p className="text-xs text-slate-500">Created</p>
-                <p className="text-sm text-slate-900">
+              <div className="rounded-[var(--radius-control)] bg-slate-50 p-3 ring-1 ring-slate-100">
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Created
+                </dt>
+                <dd className="mt-1 text-sm text-slate-900">
                   {new Date(detail.data.createdAt).toLocaleString()}
-                </p>
+                </dd>
               </div>
-              <div>
-                <p className="text-xs text-slate-500">Last updated</p>
-                <p className="text-sm text-slate-900">
+              <div className="rounded-[var(--radius-control)] bg-slate-50 p-3 ring-1 ring-slate-100">
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Last updated
+                </dt>
+                <dd className="mt-1 text-sm text-slate-900">
                   {new Date(detail.data.updatedAt).toLocaleString()}
-                </p>
+                </dd>
               </div>
-            </div>
+            </dl>
           )}
         </Card>
       )}
 
-      <div className="flex items-center justify-between text-sm text-slate-500">
+      <div className="flex flex-col gap-3 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
         <span>
           Page {pageData.meta.page} of {pageData.meta.totalPages}
         </span>

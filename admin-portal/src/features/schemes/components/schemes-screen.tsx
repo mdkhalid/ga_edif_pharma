@@ -2,7 +2,27 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, CardHeader, CardTitle, CardDescription } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Label,
+  PageHeader,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+  type BadgeVariant,
+} from '@medichain/ui';
 import { createSchemesApi } from '@medichain/api-client';
 import { Capability } from '@medichain/shared-types';
 
@@ -15,10 +35,15 @@ const STATUS_LABELS: Record<string, string> = {
   INACTIVE: 'Inactive',
 };
 
-const STATUS_TONE: Record<string, string> = {
-  ACTIVE: 'bg-green-50 text-green-700 ring-green-600/20',
-  INACTIVE: 'bg-slate-100 text-slate-600 ring-slate-500/20',
+/** Status colour — derived from the status, so every list agrees on it. */
+const STATUS_VARIANTS: Record<string, BadgeVariant> = {
+  ACTIVE: 'success',
+  INACTIVE: 'neutral',
 };
+
+/** Selects have no shared primitive, so they borrow the Input ring and focus treatment. */
+const SELECT_CLASS =
+  'h-10 w-full rounded-[var(--radius-control)] bg-white px-3 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700';
 
 function formatWindow(from: string, to: string): string {
   const start = new Date(from).toLocaleDateString();
@@ -65,17 +90,21 @@ export function SchemesScreen() {
   });
 
   if (schemes.isPending) {
-    return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return <SchemesSkeleton />;
   }
 
   if (schemes.isError || schemes.data === undefined) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load schemes</CardTitle>
-          <CardDescription>Signing in again should fix it.</CardDescription>
-        </CardHeader>
-      </Card>
+      <div className="space-y-6">
+        <PageHeader
+          title="Schemes"
+          description="The offers the pricing engine applies to orders."
+        />
+        <Alert variant="danger" icon={<WarningIcon />}>
+          <AlertTitle>Could not load schemes</AlertTitle>
+          <AlertDescription>Signing in again should fix it.</AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -85,22 +114,24 @@ export function SchemesScreen() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Schemes</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {pageData.meta.total} scheme{pageData.meta.total === 1 ? '' : 's'} configured. These
-            are the offers the pricing engine applies to orders.
-          </p>
-        </div>
-        {canWrite && !showCreate && editing === undefined && (
-          <Button size="sm" onClick={() => setShowCreate(true)}>
-            New scheme
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Schemes"
+        description={`${pageData.meta.total} scheme${pageData.meta.total === 1 ? '' : 's'} configured. These are the offers the pricing engine applies to orders.`}
+        actions={
+          canWrite && !showCreate && editing === undefined ? (
+            <Button size="sm" leadingIcon={<PlusIcon />} onClick={() => setShowCreate(true)}>
+              New scheme
+            </Button>
+          ) : undefined
+        }
+      />
 
-      {actionError !== null && <p className="text-sm text-danger-600">{actionError}</p>}
+      {actionError !== null && (
+        <Alert variant="danger">
+          <AlertTitle>That scheme change did not go through</AlertTitle>
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
+      )}
 
       {canWrite && showCreate && (
         <SchemeForm
@@ -121,138 +152,127 @@ export function SchemesScreen() {
         />
       )}
 
-      <div className="flex flex-wrap gap-4">
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="scheme-status-filter">
-            Status
-          </label>
-          <select
-            id="scheme-status-filter"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value as typeof status);
-              setPage(1);
-            }}
-          >
-            <option value="ALL">All</option>
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
-          </select>
+      <Card variant="outlined" size="sm">
+        <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="scheme-status-filter">Status</Label>
+            <select
+              id="scheme-status-filter"
+              className={SELECT_CLASS}
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value as typeof status);
+                setPage(1);
+              }}
+            >
+              <option value="ALL">All</option>
+              <option value="ACTIVE">Active</option>
+              <option value="INACTIVE">Inactive</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="scheme-kind-filter">Kind</Label>
+            <select
+              id="scheme-kind-filter"
+              className={SELECT_CLASS}
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="ALL">All</option>
+              <option value="PERCENTAGE">Percentage</option>
+              <option value="FLAT">Flat</option>
+              <option value="FREE_GOODS">Free goods</option>
+              <option value="COMBO">Combo</option>
+            </select>
+          </div>
         </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="scheme-kind-filter">
-            Kind
-          </label>
-          <select
-            id="scheme-kind-filter"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-            value={kind}
-            onChange={(e) => {
-              setKind(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="ALL">All</option>
-            <option value="PERCENTAGE">Percentage</option>
-            <option value="FLAT">Flat</option>
-            <option value="FREE_GOODS">Free goods</option>
-            <option value="COMBO">Combo</option>
-          </select>
-        </div>
-      </div>
+      </Card>
 
       {rows.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>No schemes match</CardTitle>
-            <CardDescription>Try another status or kind, or create one.</CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          icon={<TicketIcon />}
+          title="No schemes match"
+          description="Try another status or kind, or create one."
+        />
       ) : (
         <Card>
           <CardHeader>
             <CardTitle>Configured schemes</CardTitle>
           </CardHeader>
-          <div className="overflow-x-auto">
-            <table className="w-full rounded border border-slate-200">
-              <thead>
-                <tr className="border-b border-slate-200">
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Name</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Kind</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Value</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Window</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Priority</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Status</th>
+          <Table className="shadow-none ring-0">
+            <TableHead>
+              <TableRow>
+                <TableHeadCell>Name</TableHeadCell>
+                <TableHeadCell>Kind</TableHeadCell>
+                <TableHeadCell>Value</TableHeadCell>
+                <TableHeadCell>Window</TableHeadCell>
+                <TableHeadCell className="text-right">Priority</TableHeadCell>
+                <TableHeadCell>Status</TableHeadCell>
+                {canWrite && <TableHeadCell>Actions</TableHeadCell>}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((scheme) => (
+                <TableRow key={scheme.id}>
+                  <TableCell className="font-medium text-slate-900">{scheme.name}</TableCell>
+                  <TableCell className="text-slate-500">{scheme.kind.replace('_', ' ')}</TableCell>
+                  <TableCell className="text-slate-500">
+                    {scheme.kind === 'PERCENTAGE' && scheme.percentOff !== null
+                      ? `${scheme.percentOff}%`
+                      : scheme.kind === 'FLAT' && scheme.flatOff !== null
+                        ? `₹${scheme.flatOff}`
+                        : scheme.kind === 'FREE_GOODS'
+                          ? `${scheme.buyQty ?? '–'} + ${scheme.freeQty ?? '–'}`
+                          : scheme.comboProductIds.length > 0
+                            ? `${scheme.comboProductIds.length} products`
+                            : '–'}
+                  </TableCell>
+                  <TableCell className="text-slate-500">
+                    {formatWindow(scheme.validFrom, scheme.validTo)}
+                  </TableCell>
+                  <TableCell className="text-right text-slate-500">{scheme.priority}</TableCell>
+                  <TableCell>
+                    <Badge variant={STATUS_VARIANTS[scheme.status] ?? 'neutral'}>
+                      {STATUS_LABELS[scheme.status] ?? scheme.status}
+                    </Badge>
+                  </TableCell>
                   {canWrite && (
-                    <th className="p-3 text-left text-sm font-medium text-slate-600">Actions</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((scheme) => (
-                  <tr key={scheme.id} className="border-b border-slate-100">
-                    <td className="p-3 text-sm font-medium text-slate-900">{scheme.name}</td>
-                    <td className="p-3 text-sm text-slate-500">{scheme.kind.replace('_', ' ')}</td>
-                    <td className="p-3 text-sm text-slate-500">
-                      {scheme.kind === 'PERCENTAGE' && scheme.percentOff !== null
-                        ? `${scheme.percentOff}%`
-                        : scheme.kind === 'FLAT' && scheme.flatOff !== null
-                          ? `₹${scheme.flatOff}`
-                          : scheme.kind === 'FREE_GOODS'
-                            ? `${scheme.buyQty ?? '–'} + ${scheme.freeQty ?? '–'}`
-                            : scheme.comboProductIds.length > 0
-                              ? `${scheme.comboProductIds.length} products`
-                              : '–'}
-                    </td>
-                    <td className="p-3 text-sm text-slate-500">
-                      {formatWindow(scheme.validFrom, scheme.validTo)}
-                    </td>
-                    <td className="p-3 text-sm text-slate-500">{scheme.priority}</td>
-                    <td className="p-3">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-                          STATUS_TONE[scheme.status] ?? 'bg-slate-100 text-slate-600 ring-slate-500/20'
-                        }`}
-                      >
-                        {STATUS_LABELS[scheme.status] ?? scheme.status}
-                      </span>
-                    </td>
-                    {canWrite && (
-                      <td className="p-3">
-                        <div className="flex gap-2">
+                    <TableCell>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setEditingId(scheme.id);
+                            setShowCreate(false);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        {scheme.status === 'ACTIVE' && (
                           <Button
                             size="sm"
-                            variant="secondary"
+                            variant="danger"
+                            disabled={archive.isPending}
                             onClick={() => {
-                              setEditingId(scheme.id);
-                              setShowCreate(false);
+                              if (window.confirm(`Archive “${scheme.name}”?`)) {
+                                archive.mutate(scheme.id);
+                              }
                             }}
                           >
-                            Edit
+                            Archive
                           </Button>
-                          {scheme.status === 'ACTIVE' && (
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              disabled={archive.isPending}
-                              onClick={() => {
-                                if (window.confirm(`Archive “${scheme.name}”?`)) {
-                                  archive.mutate(scheme.id);
-                                }
-                              }}
-                            >
-                              Archive
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                        )}
+                      </div>
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </Card>
       )}
 
@@ -266,6 +286,7 @@ export function SchemesScreen() {
             variant="secondary"
             disabled={!pageData.meta.hasPrev}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
+            aria-label="Previous page"
           >
             Previous
           </Button>
@@ -274,11 +295,96 @@ export function SchemesScreen() {
             variant="secondary"
             disabled={!pageData.meta.hasNext}
             onClick={() => setPage((p) => p + 1)}
+            aria-label="Next page"
           >
             Next
           </Button>
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * A placeholder that mirrors the loaded screen — heading, filters and table rows —
+ * so the page does not jump when the schemes arrive.
+ */
+function SchemesSkeleton() {
+  return (
+    <div className="space-y-6">
+      <span className="sr-only" role="status">
+        Loading schemes…
+      </span>
+      <div className="space-y-6" aria-hidden="true">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-40" />
+          <Skeleton className="h-4 w-96" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-10" />
+          <Skeleton className="h-10" />
+          <Skeleton className="h-10" />
+        </div>
+        <div className="overflow-hidden rounded-[var(--radius-card)] bg-white ring-1 ring-slate-200">
+          <Skeleton className="h-10 w-full rounded-none" />
+          {[0, 1, 2, 3, 4, 5].map((row) => (
+            <Skeleton key={row} className="h-14 w-full rounded-none" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+    </svg>
+  );
+}
+
+function TicketIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 0 1 0 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 0 1 0-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375Z"
+      />
+    </svg>
+  );
+}
+
+function WarningIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"
+      />
+    </svg>
   );
 }

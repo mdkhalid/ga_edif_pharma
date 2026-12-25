@@ -1,4 +1,15 @@
 import type { ProductStatus, ScheduleClass } from '@medichain/shared-types';
+import {
+  Badge,
+  Button,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+} from '@medichain/ui';
 
 import { formatMoney } from '@/lib/format';
 
@@ -38,71 +49,58 @@ export function ProductTable({
   pendingProductId?: string | null;
 }) {
   return (
-    <div className="overflow-hidden rounded-[var(--radius-card)] bg-white ring-1 ring-slate-200">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-slate-50 text-slate-500">
-          <tr>
-            <th scope="col" className="px-4 py-3 font-medium">
-              Product
-            </th>
-            <th scope="col" className="px-4 py-3 font-medium">
-              Schedule
-            </th>
-            <th scope="col" className="px-4 py-3 text-right font-medium">
-              Price
-            </th>
-            {onAddToCart === undefined ? null : (
-              <th scope="col" className="px-4 py-3 font-medium">
-                <span className="sr-only">Actions</span>
-              </th>
-            )}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <td className="px-4 py-3">
-                <span className="font-medium text-slate-900">{row.name}</span>
-                {row.exact === true ? <Badge tone="success">Exact match</Badge> : null}
-                {row.status === undefined || row.status === 'ACTIVE' ? null : (
-                  <Badge tone="muted">{row.status}</Badge>
-                )}
-              </td>
-              <td className="px-4 py-3 text-slate-600">{row.schedule}</td>
-              <td className="px-4 py-3 text-right tabular-nums text-slate-900">
-                {formatMoney(row.price)}
-              </td>
-              {onAddToCart === undefined ? null : (
-                <td className="px-4 py-3 text-right">
-                  <button
-                    type="button"
-                    onClick={() => onAddToCart(row)}
-                    disabled={pendingProductId === row.id}
-                    className="rounded bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
-                  >
-                    {pendingProductId === row.id ? 'Adding…' : 'Add to cart'}
-                  </button>
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+    <Table>
+      <TableHead>
+        <TableRow>
+          <TableHeadCell>Product</TableHeadCell>
+          <TableHeadCell>Schedule</TableHeadCell>
+          <TableHeadCell className="text-right">Price</TableHeadCell>
+          {onAddToCart === undefined ? null : (
+            <TableHeadCell className="text-right">
+              <span className="sr-only">Actions</span>
+            </TableHeadCell>
+          )}
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {rows.map((row) => {
+          const isAdding = pendingProductId === row.id;
 
-function Badge({ tone, children }: { tone: 'success' | 'muted'; children: string }) {
-  return (
-    <span
-      className={
-        tone === 'success'
-          ? 'ml-2 rounded px-1.5 py-0.5 text-xs font-medium text-success-500 ring-1 ring-success-500'
-          : 'ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-500'
-      }
-    >
-      {children}
-    </span>
+          return (
+            <TableRow key={row.id}>
+              <TableCell>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-slate-900">{row.name}</span>
+                  {row.exact === true ? <Badge variant="success">Exact match</Badge> : null}
+                  {row.status === undefined || row.status === 'ACTIVE' ? null : (
+                    <Badge variant={row.status === 'ARCHIVED' ? 'neutral' : 'warning'}>
+                      {row.status}
+                    </Badge>
+                  )}
+                </div>
+              </TableCell>
+              <TableCell className="text-slate-600">{row.schedule}</TableCell>
+              <TableCell className="text-right font-medium tabular-nums text-slate-900">
+                {formatMoney(row.price)}
+              </TableCell>
+              {onAddToCart === undefined ? null : (
+                <TableCell className="text-right">
+                  <Button
+                    size="sm"
+                    loading={isAdding}
+                    aria-label={isAdding ? `Adding ${row.name} to cart` : `Add ${row.name} to cart`}
+                    leadingIcon={<PlusIcon />}
+                    onClick={() => onAddToCart(row)}
+                  >
+                    {isAdding ? 'Adding…' : 'Add to cart'}
+                  </Button>
+                </TableCell>
+              )}
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
   );
 }
 
@@ -110,20 +108,79 @@ function Badge({ tone, children }: { tone: 'success' | 'muted'; children: string
  * The table's own loading state.
  *
  * A skeleton in the table's shape rather than a spinner, so the page does not jump
- * when the rows arrive.
+ * when the rows arrive: the header block and the rows mirror the real table, and
+ * the action column is only drawn when the table has one.
  */
-export function ProductTableSkeleton({ rows = 5 }: { rows?: number }) {
+export function ProductTableSkeleton({
+  rows = 5,
+  withActions = false,
+}: {
+  rows?: number;
+  withActions?: boolean;
+}) {
   return (
-    <div className="overflow-hidden rounded-[var(--radius-card)] bg-white ring-1 ring-slate-200">
-      <div className="divide-y divide-slate-100">
-        {Array.from({ length: rows }, (_unused, index) => (
-          <div key={index} className="flex items-center gap-4 px-4 py-4">
-            <div className="h-4 w-1/2 animate-pulse rounded bg-slate-200" />
-            <div className="h-4 w-12 animate-pulse rounded bg-slate-200" />
-            <div className="ml-auto h-4 w-20 animate-pulse rounded bg-slate-200" />
-          </div>
-        ))}
+    <div>
+      <span className="sr-only" role="status">
+        Loading products…
+      </span>
+      <div aria-hidden="true">
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableHeadCell>
+                <Skeleton className="h-3 w-20" />
+              </TableHeadCell>
+              <TableHeadCell>
+                <Skeleton className="h-3 w-16" />
+              </TableHeadCell>
+              <TableHeadCell className="text-right">
+                <Skeleton className="h-3 w-12" />
+              </TableHeadCell>
+              {withActions ? (
+                <TableHeadCell className="text-right">
+                  <Skeleton className="h-3 w-20" />
+                </TableHeadCell>
+              ) : null}
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {Array.from({ length: rows }, (_unused, index) => (
+              <TableRow key={index}>
+                <TableCell>
+                  <Skeleton className="h-4 w-2/3" />
+                </TableCell>
+                <TableCell>
+                  <Skeleton className="h-4 w-12" />
+                </TableCell>
+                <TableCell className="text-right">
+                  <Skeleton className="h-4 w-16" />
+                </TableCell>
+                {withActions ? (
+                  <TableCell className="text-right">
+                    <Skeleton className="h-8 w-24" />
+                  </TableCell>
+                ) : null}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
     </div>
+  );
+}
+
+/** The glyph on the row action — a plus, for "add another one of this". */
+function PlusIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+    </svg>
   );
 }

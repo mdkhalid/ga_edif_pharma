@@ -2,18 +2,72 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+  type BadgeVariant,
+} from '@medichain/ui';
 import { ApiError, createCreditApi } from '@medichain/api-client';
 import { OrganisationStatus, type OrganisationStatus as Status } from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
 
-const STATUS_TONE: Record<string, string> = {
-  ACTIVE: 'bg-green-50 text-green-700 ring-green-600/20',
-  PENDING: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-  SUSPENDED: 'bg-orange-50 text-orange-700 ring-orange-600/20',
-  BLOCKED: 'bg-red-50 text-red-700 ring-red-600/20',
+const STATUS_VARIANT: Record<string, BadgeVariant> = {
+  ACTIVE: 'success',
+  PENDING: 'warning',
+  SUSPENDED: 'warning',
+  BLOCKED: 'danger',
 };
+
+/**
+ * Chrome for the native `<select>` elements. The design system has no select
+ * primitive yet, so the control is styled from the same tokens as `Input`
+ * instead of being left to the browser default.
+ */
+const SELECT_CLASS =
+  'block h-10 w-full rounded-[var(--radius-control)] bg-white px-3 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700';
+
+/** Mirrors the final table: a header strip, then one block per row. */
+function TableSkeleton({ columns, rows = 6 }: { columns: number; rows?: number }) {
+  return (
+    <Card>
+      <div className="space-y-4" aria-hidden="true">
+        <div className="flex flex-wrap gap-6">
+          {Array.from({ length: columns }, (_, index) => (
+            <Skeleton key={index} className="h-3 w-20" />
+          ))}
+        </div>
+        {Array.from({ length: rows }, (_, row) => (
+          <div key={row} className="flex flex-wrap items-center gap-6">
+            {Array.from({ length: columns }, (_, cell) => (
+              <Skeleton key={cell} className="h-4 w-24" />
+            ))}
+          </div>
+        ))}
+      </div>
+      <span className="sr-only" role="status">
+        Loading credit summaries…
+      </span>
+    </Card>
+  );
+}
 
 /**
  * Credit-exposure viewer.
@@ -42,22 +96,34 @@ export function CreditScreen() {
   });
 
   if (credit.isPending) {
-    return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Credit"
+          description="Credit limit, exposure and the balance order placement enforces."
+        />
+        <TableSkeleton columns={5} />
+      </div>
+    );
   }
 
   if (credit.isError || credit.data === undefined) {
     const forbidden = credit.error instanceof ApiError && credit.error.isForbidden;
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load credit summaries</CardTitle>
-          <CardDescription>
+      <div className="space-y-6">
+        <PageHeader
+          title="Credit"
+          description="Credit limit, exposure and the balance order placement enforces."
+        />
+        <Alert variant="danger">
+          <AlertTitle>Could not load credit summaries</AlertTitle>
+          <AlertDescription>
             {forbidden
               ? 'Your role needs the credit:read capability.'
               : 'Signing in again should fix it.'}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+          </AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -66,125 +132,134 @@ export function CreditScreen() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Credit</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {pageData.meta.total} organisations. Available credit is the limit minus current
-          exposure; order placement checks this same balance inside its transaction.
-        </p>
-      </div>
+      <PageHeader
+        title="Credit"
+        description={
+          <>
+            {pageData.meta.total} organisations. Available credit is the limit minus current
+            exposure; order placement checks this same balance inside its transaction.
+          </>
+        }
+      />
 
-      <form
-        className="flex flex-wrap items-end gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setQuery(String(new FormData(event.currentTarget).get('search') ?? '').trim());
-          setPage(1);
-        }}
-      >
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="credit-search">
-            Organisation name
-          </label>
-          <input
-            id="credit-search"
-            name="search"
-            type="search"
-            maxLength={200}
-            defaultValue={query}
-            placeholder="Legal or trade name"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="credit-status">
-            Status
-          </label>
-          <select
-            id="credit-status"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value as typeof status);
-              setPage(1);
-            }}
-          >
-            <option value="ALL">All</option>
-            {Object.values(OrganisationStatus).map((value) => (
-              <option key={value} value={value}>
-                {value.charAt(0) + value.slice(1).toLowerCase()}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Button size="sm" type="submit">
-          Search
-        </Button>
-      </form>
+      <Card size="sm">
+        <form
+          className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setQuery(String(new FormData(event.currentTarget).get('search') ?? '').trim());
+            setPage(1);
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="credit-search">Organisation name</Label>
+            <Input
+              id="credit-search"
+              name="search"
+              type="search"
+              maxLength={200}
+              defaultValue={query}
+              placeholder="Legal or trade name"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="credit-status">Status</Label>
+            <select
+              id="credit-status"
+              className={SELECT_CLASS}
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value as typeof status);
+                setPage(1);
+              }}
+            >
+              <option value="ALL">All</option>
+              {Object.values(OrganisationStatus).map((value) => (
+                <option key={value} value={value}>
+                  {value.charAt(0) + value.slice(1).toLowerCase()}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button type="submit">Search</Button>
+        </form>
+      </Card>
 
       {rows.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>No organisations match</CardTitle>
-            <CardDescription>Try another name or status.</CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          title="No organisations match"
+          description="Try another name or status."
+          icon={
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 21h18" />
+              <path d="M5 21V7l7-4 7 4v14" />
+              <path d="M9 21v-5h6v5" />
+            </svg>
+          }
+        />
       ) : (
         <Card>
           <CardHeader>
             <CardTitle>Credit exposure</CardTitle>
           </CardHeader>
-          <div className="overflow-x-auto">
-            <table className="w-full rounded border border-slate-200">
-              <thead>
-                <tr className="border-b border-slate-200">
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Organisation</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Status</th>
-                  <th className="p-3 text-right text-sm font-medium text-slate-600">Limit</th>
-                  <th className="p-3 text-right text-sm font-medium text-slate-600">Exposure</th>
-                  <th className="p-3 text-right text-sm font-medium text-slate-600">Available</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.organisationId} className="border-b border-slate-100">
-                    <td className="p-3 text-sm font-medium text-slate-900">
-                      {row.legalName}
-                      {row.tradeName !== null && (
-                        <span className="block text-xs font-normal text-slate-500">
-                          {row.tradeName}
-                        </span>
-                      )}
-                    </td>
-                    <td className="p-3">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-                          STATUS_TONE[row.status] ?? 'bg-slate-100 text-slate-600 ring-slate-500/20'
-                        }`}
-                      >
-                        {row.status.toLowerCase()}
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeadCell>Organisation</TableHeadCell>
+                <TableHeadCell>Status</TableHeadCell>
+                <TableHeadCell className="text-right">Limit</TableHeadCell>
+                <TableHeadCell className="text-right">Exposure</TableHeadCell>
+                <TableHeadCell className="text-right">Available</TableHeadCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.organisationId}>
+                  <TableCell className="font-medium text-slate-900">
+                    {row.legalName}
+                    {row.tradeName !== null && (
+                      <span className="block text-xs font-normal text-slate-500">
+                        {row.tradeName}
                       </span>
-                    </td>
-                    <td className="p-3 text-right text-sm text-slate-500">{row.creditLimit}</td>
-                    <td className="p-3 text-right text-sm text-slate-500">{row.currentExposure}</td>
-                    <td
-                      className={`p-3 text-right text-sm font-medium ${
-                        row.availableCredit === '0' || row.availableCredit === '0.0000'
-                          ? 'text-danger-600'
-                          : 'text-slate-900'
-                      }`}
-                    >
-                      {row.availableCredit}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={STATUS_VARIANT[row.status] ?? 'neutral'}>
+                      {row.status.toLowerCase()}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums text-slate-500">
+                    {row.creditLimit}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums text-slate-500">
+                    {row.currentExposure}
+                  </TableCell>
+                  <TableCell
+                    className={`text-right font-medium tabular-nums ${
+                      row.availableCredit === '0' || row.availableCredit === '0.0000'
+                        ? 'text-danger-500'
+                        : 'text-slate-900'
+                    }`}
+                  >
+                    {row.availableCredit}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </Card>
       )}
 
-      <div className="flex items-center justify-between text-sm text-slate-500">
+      <div className="flex flex-col gap-3 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
         <span>
           Page {pageData.meta.page} of {pageData.meta.totalPages}
         </span>

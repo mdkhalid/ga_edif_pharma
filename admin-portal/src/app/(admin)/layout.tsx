@@ -247,7 +247,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           {/* Logo */}
           <div className="px-6 py-5 border-b border-slate-700/50">
             <Link href="/" className="flex items-center gap-2.5 group">
-              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center shadow-lg shadow-cyan-500/25 group-hover:shadow-cyan-500/40 transition-all">
+              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center shadow-lg shadow-brand-500/25 group-hover:shadow-brand-500/40 transition-all">
                 <span className="text-white font-bold">M</span>
               </div>
               <div>
@@ -272,16 +272,16 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                     aria-current={active ? 'page' : undefined}
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
                       active
-                        ? 'bg-cyan-500/20 text-cyan-400 shadow-lg shadow-cyan-500/10'
+                        ? 'bg-brand-500/20 text-brand-300 shadow-lg shadow-brand-500/10'
                         : 'text-slate-400 hover:bg-slate-700/50 hover:text-white'
                     }`}
                   >
-                    <span className={active ? 'text-cyan-400' : 'text-slate-500'}>
+                    <span className={active ? 'text-brand-300' : 'text-slate-500'}>
                       <NavIcon d={item.iconPath} />
                     </span>
                     {item.label}
                     {active && (
-                      <span className="ml-auto w-1.5 h-1.5 rounded-full bg-cyan-400" />
+                      <span className="ml-auto h-1.5 w-1.5 rounded-full bg-brand-400" />
                     )}
                   </Link>
                 );
@@ -292,7 +292,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           {/* User info */}
           <div className="px-4 py-4 border-t border-slate-700/50">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center text-white font-semibold text-sm">
+              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center text-white font-semibold text-sm">
                 {user.fullName?.charAt(0) || 'U'}
               </div>
               <div className="flex-1 min-w-0">
@@ -325,7 +325,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             {/* Mobile menu button */}
             <button
               onClick={() => setSidebarOpen(true)}
-              className="md:hidden p-2 text-slate-600 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-all"
+              className="md:hidden p-2 text-slate-600 hover:text-brand-700 hover:bg-brand-50 rounded-lg transition-all"
             >
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
@@ -355,11 +355,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                 </svg>
-                <span className="absolute top-1 right-1 w-2 h-2 bg-cyan-500 rounded-full" />
+                <span className="absolute top-1 right-1 w-2 h-2 bg-brand-500 rounded-full" />
               </button>
 
               {/* User avatar */}
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center text-white font-semibold text-sm cursor-pointer hover:shadow-lg hover:shadow-cyan-500/25 transition-all">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center text-white font-semibold text-sm cursor-pointer hover:shadow-lg hover:shadow-brand-500/25 transition-all">
                 {user.fullName?.charAt(0) || 'U'}
               </div>
             </div>

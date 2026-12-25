@@ -3,7 +3,29 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, createInvoicesApi, createLogisticsApi } from '@medichain/api-client';
-import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+  type BadgeVariant,
+} from '@medichain/ui';
 import {
   Capability,
   SHIPMENT_TRANSITIONS,
@@ -15,14 +37,14 @@ import {
 import { callAuthed } from '@/features/auth/api';
 import { usePermission } from '@/features/auth/use-permission';
 
-const STATUS_TONE: Record<string, string> = {
-  CREATED: 'bg-slate-100 text-slate-600 ring-slate-400/20',
-  DISPATCHED: 'bg-blue-50 text-blue-700 ring-blue-600/20',
-  IN_TRANSIT: 'bg-indigo-50 text-indigo-700 ring-indigo-600/20',
-  OUT_FOR_DELIVERY: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-  DELIVERED: 'bg-green-50 text-green-700 ring-green-600/20',
-  DELIVERY_FAILED: 'bg-red-50 text-red-700 ring-red-600/20',
-  CANCELLED: 'bg-slate-100 text-slate-600 ring-slate-400/20',
+const STATUS_VARIANT: Record<string, BadgeVariant> = {
+  CREATED: 'neutral',
+  DISPATCHED: 'brand',
+  IN_TRANSIT: 'brand',
+  OUT_FOR_DELIVERY: 'warning',
+  DELIVERED: 'success',
+  DELIVERY_FAILED: 'danger',
+  CANCELLED: 'neutral',
 };
 
 const STATUSES: readonly ShipmentStatus[] = [
@@ -34,6 +56,9 @@ const STATUSES: readonly ShipmentStatus[] = [
   'DELIVERY_FAILED',
   'CANCELLED',
 ];
+
+const SELECT_CLASS =
+  'h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm text-slate-900';
 
 function formatDate(value: string | null): string {
   return value === null ? '—' : new Date(value).toLocaleString();
@@ -203,22 +228,58 @@ export function LogisticsScreen() {
   });
 
   if (shipments.isPending) {
-    return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return (
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-48" />
+          <Skeleton className="h-4 w-full max-w-2xl" />
+        </div>
+        <Card>
+          <div className="space-y-2">
+            <Skeleton className="h-5 w-56" />
+            <Skeleton className="h-4 w-80" />
+          </div>
+          <div className="mt-4 flex flex-wrap items-end gap-4">
+            {Array.from({ length: 5 }, (_, index) => (
+              <Skeleton key={index} className="h-16 w-44" />
+            ))}
+          </div>
+        </Card>
+        <Card>
+          <div className="flex flex-wrap items-end gap-4">
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} className="h-16 w-48" />
+            ))}
+          </div>
+        </Card>
+        <Card>
+          <div className="space-y-3">
+            {Array.from({ length: 6 }, (_, index) => (
+              <Skeleton key={index} className="h-12 w-full" />
+            ))}
+          </div>
+        </Card>
+      </div>
+    );
   }
 
   if (shipments.isError || shipments.data === undefined) {
     const forbidden = shipments.error instanceof ApiError && shipments.error.isForbidden;
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load shipments</CardTitle>
-          <CardDescription>
+      <div className="space-y-6">
+        <PageHeader
+          title="Logistics"
+          description="Dispatch, delivery, e-way bills and POD are audited; dispatch also moves stock and the order status on the server."
+        />
+        <Alert variant="danger">
+          <AlertTitle>Could not load shipments</AlertTitle>
+          <AlertDescription>
             {forbidden
               ? 'Your role needs the logistics:read capability.'
               : 'Check the filters below; signing in again may also fix it.'}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+          </AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -226,31 +287,25 @@ export function LogisticsScreen() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Logistics</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {pageData.meta.total} shipment{pageData.meta.total === 1 ? '' : 's'} in this tenant.
-          Dispatch, delivery, e-way bills and POD are audited; dispatch also
-          moves stock and the order status on the server.
-        </p>
-      </div>
+      <PageHeader
+        title="Logistics"
+        description={`${pageData.meta.total} shipment${
+          pageData.meta.total === 1 ? '' : 's'
+        } in this tenant. Dispatch, delivery, e-way bills and POD are audited; dispatch also moves stock and the order status on the server.`}
+      />
 
       {actionError !== null ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Action failed</CardTitle>
-            <CardDescription>{actionError}</CardDescription>
-          </CardHeader>
-        </Card>
+        <Alert variant="danger">
+          <AlertTitle>Action failed</AlertTitle>
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
       ) : null}
 
       {notice !== null ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Done</CardTitle>
-            <CardDescription>{notice}</CardDescription>
-          </CardHeader>
-        </Card>
+        <Alert variant="success">
+          <AlertTitle>Done</AlertTitle>
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
       ) : null}
 
       {canWrite ? (
@@ -262,7 +317,7 @@ export function LogisticsScreen() {
             </CardDescription>
           </CardHeader>
           <form
-            className="mt-4 flex flex-wrap items-end gap-4"
+            className="flex flex-wrap items-end gap-4"
             onSubmit={(event) => {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
@@ -284,63 +339,43 @@ export function LogisticsScreen() {
             }}
           >
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="ship-order">
-                Order id
-              </label>
-              <input
+              <Label htmlFor="ship-order">Order id</Label>
+              <Input
                 id="ship-order"
                 name="orderId"
                 required
                 maxLength={36}
                 placeholder="UUID"
-                className="h-10 w-64 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+                className="w-64"
               />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="ship-transporter">
-                Transporter
-              </label>
-              <input
+              <Label htmlFor="ship-transporter">Transporter</Label>
+              <Input
                 id="ship-transporter"
                 name="transporterName"
                 maxLength={200}
                 placeholder="e.g. BlueDart"
-                className="h-10 w-44 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+                className="w-44"
               />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="ship-tracking">
-                Tracking number
-              </label>
-              <input
+              <Label htmlFor="ship-tracking">Tracking number</Label>
+              <Input
                 id="ship-tracking"
                 name="trackingNumber"
                 maxLength={120}
                 placeholder="e.g. AWB123456"
-                className="h-10 w-44 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
+                className="w-44"
               />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="ship-expected">
-                Expected delivery
-              </label>
-              <input
-                id="ship-expected"
-                name="expectedDeliveryAt"
-                type="datetime-local"
-                className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-              />
+              <Label htmlFor="ship-expected">Expected delivery</Label>
+              <Input id="ship-expected" name="expectedDeliveryAt" type="datetime-local" />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="ship-notes">
-                Notes
-              </label>
-              <input
-                id="ship-notes"
-                name="notes"
-                maxLength={2000}
-                className="h-10 w-56 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-              />
+              <Label htmlFor="ship-notes">Notes</Label>
+              <Input id="ship-notes" name="notes" maxLength={2000} className="w-56" />
             </div>
             <Button size="sm" type="submit" disabled={busy === 'create'}>
               Create
@@ -349,201 +384,205 @@ export function LogisticsScreen() {
         </Card>
       ) : null}
 
-      <form
-        className="flex flex-wrap items-end gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          setOrganisationId(String(form.get('organisationId') ?? '').trim());
-          setOrderId(String(form.get('orderId') ?? '').trim());
-          setTrackingNumber(String(form.get('trackingNumber') ?? '').trim());
-          setPage(1);
-        }}
-      >
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="shipments-status">
-            Status
-          </label>
-          <select
-            id="shipments-status"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value as typeof status);
-              setPage(1);
-            }}
-          >
-            <option value="ALL">All</option>
-            {STATUSES.map((value) => (
-              <option key={value} value={value}>
-                {value.toLowerCase()}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="shipments-org">
-            Organisation id
-          </label>
-          <input
-            id="shipments-org"
-            name="organisationId"
-            maxLength={36}
-            defaultValue={organisationId}
-            placeholder="UUID"
-            className="h-10 w-72 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="shipments-order">
-            Order id
-          </label>
-          <input
-            id="shipments-order"
-            name="orderId"
-            maxLength={36}
-            defaultValue={orderId}
-            placeholder="UUID"
-            className="h-10 w-72 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="shipments-tracking">
-            Tracking number
-          </label>
-          <input
-            id="shipments-tracking"
-            name="trackingNumber"
-            maxLength={120}
-            defaultValue={trackingNumber}
-            placeholder="e.g. AWB123456"
-            className="h-10 w-56 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        <Button size="sm" type="submit">
-          Filter
-        </Button>
-      </form>
+      <Card>
+        <form
+          className="flex flex-wrap items-end gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            setOrganisationId(String(form.get('organisationId') ?? '').trim());
+            setOrderId(String(form.get('orderId') ?? '').trim());
+            setTrackingNumber(String(form.get('trackingNumber') ?? '').trim());
+            setPage(1);
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="shipments-status">Status</Label>
+            <select
+              id="shipments-status"
+              className={SELECT_CLASS}
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value as typeof status);
+                setPage(1);
+              }}
+            >
+              <option value="ALL">All</option>
+              {STATUSES.map((value) => (
+                <option key={value} value={value}>
+                  {value.toLowerCase()}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="shipments-org">Organisation id</Label>
+            <Input
+              id="shipments-org"
+              name="organisationId"
+              maxLength={36}
+              defaultValue={organisationId}
+              placeholder="UUID"
+              className="w-72"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="shipments-order">Order id</Label>
+            <Input
+              id="shipments-order"
+              name="orderId"
+              maxLength={36}
+              defaultValue={orderId}
+              placeholder="UUID"
+              className="w-72"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="shipments-tracking">Tracking number</Label>
+            <Input
+              id="shipments-tracking"
+              name="trackingNumber"
+              maxLength={120}
+              defaultValue={trackingNumber}
+              placeholder="e.g. AWB123456"
+              className="w-56"
+            />
+          </div>
+          <Button size="sm" type="submit">
+            Filter
+          </Button>
+        </form>
+      </Card>
 
       {pageData.data.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>No shipments match</CardTitle>
-            <CardDescription>Try a broader filter or clear it.</CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          icon={
+            <svg
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M9 17a2 2 0 11-4 0 2 2 0 014 0zm10 0a2 2 0 11-4 0 2 2 0 014 0zM13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1"
+              />
+            </svg>
+          }
+          title="No shipments match"
+          description="Try a broader filter or clear it."
+        />
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full rounded border border-slate-200 text-sm">
-              <thead>
-                <tr className="bg-slate-50 text-left">
-                  <th className="p-3">Created</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Shipment</th>
-                  <th className="p-3">Transporter / tracking</th>
-                  <th className="p-3">Organisation / order</th>
-                  <th className="p-3">Delivery</th>
-                  <th className="p-3">Workflow</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pageData.data.map((item) => (
-                  <tr key={item.id} className="border-t border-slate-200">
-                    <td className="p-3 text-slate-500">{formatDate(item.createdAt)}</td>
-                    <td className="p-3">
-                      <span
-                        className={`rounded-full px-2 py-1 text-xs ring-1 ${
-                          STATUS_TONE[item.status] ?? 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {item.status.toLowerCase()}
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableHeadCell>Created</TableHeadCell>
+              <TableHeadCell>Status</TableHeadCell>
+              <TableHeadCell>Shipment</TableHeadCell>
+              <TableHeadCell>Transporter / tracking</TableHeadCell>
+              <TableHeadCell>Organisation / order</TableHeadCell>
+              <TableHeadCell>Delivery</TableHeadCell>
+              <TableHeadCell>Workflow</TableHeadCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {pageData.data.map((item) => (
+              <TableRow key={item.id}>
+                <TableCell className="text-slate-500">{formatDate(item.createdAt)}</TableCell>
+                <TableCell>
+                  <Badge variant={STATUS_VARIANT[item.status] ?? 'neutral'}>
+                    {item.status.toLowerCase()}
+                  </Badge>
+                  {item.failureReason !== null ? (
+                    <span className="mt-1 block text-xs text-danger-500">
+                      {item.failureReason}
+                    </span>
+                  ) : null}
+                </TableCell>
+                <TableCell className="font-mono text-xs text-slate-900">
+                  {item.shipmentNo}
+                </TableCell>
+                <TableCell className="text-slate-500">
+                  {item.transporterName ?? '—'}
+                  {item.trackingNumber !== null ? (
+                    <span className="block font-mono text-xs">{item.trackingNumber}</span>
+                  ) : null}
+                  {item.ewbNumber !== null ? (
+                    <span className="block font-mono text-xs text-brand-700">
+                      EWB {item.ewbNumber}
+                      <span className="block text-slate-400">
+                        valid to {formatDate(item.ewbValidUntil)}
                       </span>
-                      {item.failureReason !== null ? (
-                        <span className="block text-xs text-red-600">{item.failureReason}</span>
-                      ) : null}
-                    </td>
-                    <td className="p-3 font-mono text-xs text-slate-900">{item.shipmentNo}</td>
-                    <td className="p-3 text-slate-500">
-                      {item.transporterName ?? '—'}
-                      {item.trackingNumber !== null ? (
-                        <span className="block font-mono text-xs">{item.trackingNumber}</span>
-                      ) : null}
-                      {item.ewbNumber !== null ? (
-                        <span className="block font-mono text-xs text-blue-700">
-                          EWB {item.ewbNumber}
-                          <span className="block text-slate-400">
-                            valid to {formatDate(item.ewbValidUntil)}
-                          </span>
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="p-3 font-mono text-xs text-slate-500">
-                      {item.organisationId.slice(0, 8)}
-                      {item.orderId !== null ? (
-                        <span className="block">ord {item.orderId.slice(0, 8)}</span>
-                      ) : null}
-                    </td>
-                    <td className="p-3 text-slate-500">
-                      {item.deliveredAt !== null ? (
-                        <span className="block">delivered {formatDate(item.deliveredAt)}</span>
-                      ) : (
-                        <span className="block">expected {formatDate(item.expectedDeliveryAt)}</span>
-                      )}
-                      {item.dispatchedAt !== null ? (
-                        <span className="block text-xs">
-                          dispatched {formatDate(item.dispatchedAt)}
-                        </span>
-                      ) : null}
-                      {item.podReceivedBy !== null ? (
-                        <span className="block text-xs text-green-700">
-                          POD {item.podReceivedBy}
-                          <span className="block text-slate-400">
-                            signed {formatDate(item.podSignedAt)}
-                          </span>
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="p-3">
-                      {canWrite ? (
-                        <ShipmentWorkflow
-                          key={`${item.id}:${item.status}`}
-                          shipment={item}
-                          busy={busy === item.id}
-                          onDispatch={(warehouseId) =>
-                            dispatch.mutate({ id: item.id, warehouseId })
-                          }
-                          onInvoice={
-                            item.orderId === null || item.lines.length === 0
-                              ? undefined
-                              : () =>
-                                  invoice.mutate({
-                                    orderId: item.orderId as string,
-                                    shipmentId: item.id,
-                                    lines: item.lines.map((line) => ({
-                                      productId: line.productId,
-                                      quantity: line.quantity,
-                                    })),
-                                  })
-                          }
-                          onMove={(nextStatus, failureReason) =>
-                            move.mutate({ id: item.id, status: nextStatus, failureReason })
-                          }
-                          onEwayBill={
-                            item.ewbNumber === null ? () => ewayBill.mutate(item.id) : undefined
-                          }
-                          onPod={(receivedBy) => pod.mutate({ id: item.id, receivedBy })}
-                        />
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+                    </span>
+                  ) : null}
+                </TableCell>
+                <TableCell className="font-mono text-xs text-slate-500">
+                  {item.organisationId.slice(0, 8)}
+                  {item.orderId !== null ? (
+                    <span className="block">ord {item.orderId.slice(0, 8)}</span>
+                  ) : null}
+                </TableCell>
+                <TableCell className="text-slate-500">
+                  {item.deliveredAt !== null ? (
+                    <span className="block">delivered {formatDate(item.deliveredAt)}</span>
+                  ) : (
+                    <span className="block">expected {formatDate(item.expectedDeliveryAt)}</span>
+                  )}
+                  {item.dispatchedAt !== null ? (
+                    <span className="block text-xs">
+                      dispatched {formatDate(item.dispatchedAt)}
+                    </span>
+                  ) : null}
+                  {item.podReceivedBy !== null ? (
+                    <span className="block text-xs text-success-500">
+                      POD {item.podReceivedBy}
+                      <span className="block text-slate-400">
+                        signed {formatDate(item.podSignedAt)}
+                      </span>
+                    </span>
+                  ) : null}
+                </TableCell>
+                <TableCell>
+                  {canWrite ? (
+                    <ShipmentWorkflow
+                      key={`${item.id}:${item.status}`}
+                      shipment={item}
+                      busy={busy === item.id}
+                      onDispatch={(warehouseId) =>
+                        dispatch.mutate({ id: item.id, warehouseId })
+                      }
+                      onInvoice={
+                        item.orderId === null || item.lines.length === 0
+                          ? undefined
+                          : () =>
+                              invoice.mutate({
+                                orderId: item.orderId as string,
+                                shipmentId: item.id,
+                                lines: item.lines.map((line) => ({
+                                  productId: line.productId,
+                                  quantity: line.quantity,
+                                })),
+                              })
+                      }
+                      onMove={(nextStatus, failureReason) =>
+                        move.mutate({ id: item.id, status: nextStatus, failureReason })
+                      }
+                      onEwayBill={
+                        item.ewbNumber === null ? () => ewayBill.mutate(item.id) : undefined
+                      }
+                      onPod={(receivedBy) => pod.mutate({ id: item.id, receivedBy })}
+                    />
+                  ) : (
+                    <span className="text-slate-400">—</span>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
 
       <div className="flex items-center justify-between text-sm text-slate-500">
@@ -620,13 +659,13 @@ function ShipmentWorkflow({
   const podForm =
     shipment.status === 'DELIVERED' && shipment.podSignedAt === null ? (
       <div className="flex items-center gap-1">
-        <input
+        <Input
           aria-label={`POD receiver for ${shipment.shipmentNo}`}
           value={podReceiver}
           onChange={(event) => setPodReceiver(event.target.value)}
           maxLength={200}
           placeholder="signed by"
-          className="h-8 w-32 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-xs"
+          className="h-8 w-32 px-2 text-xs"
         />
         <Button
           size="sm"
@@ -663,13 +702,13 @@ function ShipmentWorkflow({
     return (
       <div className="flex flex-wrap items-center gap-1">
         {shipment.lines.length > 0 ? (
-          <input
+          <Input
             aria-label={`Dispatch warehouse for ${shipment.shipmentNo}`}
             value={warehouseId}
             onChange={(event) => setWarehouseId(event.target.value)}
             maxLength={100}
             placeholder="warehouse"
-            className="h-8 w-28 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-xs"
+            className="h-8 w-28 px-2 text-xs"
           />
         ) : null}
         <Button
@@ -712,7 +751,7 @@ function ShipmentWorkflow({
         aria-label={`Next status for ${shipment.shipmentNo}`}
         value={nextStatus}
         onChange={(event) => setNextStatus(event.target.value as ShipmentStatus)}
-        className="h-8 w-40 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-xs"
+        className="h-8 w-40 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-xs text-slate-900"
       >
         {next.map((value) => (
           <option key={value} value={value}>
@@ -721,13 +760,13 @@ function ShipmentWorkflow({
         ))}
       </select>
       {nextStatus === 'DELIVERY_FAILED' ? (
-        <input
+        <Input
           aria-label={`Failure reason for ${shipment.shipmentNo}`}
           value={failureReason}
           onChange={(event) => setFailureReason(event.target.value)}
           maxLength={500}
           placeholder="failure reason"
-          className="h-8 w-40 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-xs"
+          className="h-8 w-40 px-2 text-xs"
         />
       ) : null}
       <Button

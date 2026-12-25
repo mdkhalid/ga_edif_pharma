@@ -3,7 +3,29 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError, createReportsApi } from '@medichain/api-client';
-import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+  StatTile,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+} from '@medichain/ui';
 import {
   Capability,
   type Gstr1Report,
@@ -36,6 +58,61 @@ function formatMoney(value: string): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 4,
   }).format(Number(value));
+}
+
+/** Mirrors a report panel: the summary strip, then the table rows. */
+function PanelSkeleton({ columns, rows = 3 }: { columns: number; rows?: number }) {
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3" aria-hidden="true">
+        <Skeleton className="h-5 w-28" />
+        <Skeleton className="h-4 w-48" />
+        <Skeleton className="h-4 w-56" />
+      </div>
+      <div className="space-y-3" aria-hidden="true">
+        <div className="flex flex-wrap gap-6">
+          {Array.from({ length: columns }, (_, index) => (
+            <Skeleton key={index} className="h-3 w-20" />
+          ))}
+        </div>
+        {Array.from({ length: rows }, (_, row) => (
+          <Skeleton key={row} className="h-9 w-full" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Mirrors the summary block: the count tiles, the money tiles, the status card. */
+function SummarySkeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-24 w-full" />
+        ))}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+        {Array.from({ length: 3 }, (_, index) => (
+          <Skeleton key={index} className="h-24 w-full" />
+        ))}
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Orders by status</CardTitle>
+          <CardDescription>Counts are grouped in the database, not in the browser</CardDescription>
+        </CardHeader>
+        <div className="flex flex-wrap gap-2" aria-hidden="true">
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton key={index} className="h-6 w-24" />
+          ))}
+        </div>
+      </Card>
+      <span className="sr-only" role="status">
+        Loading the report…
+      </span>
+    </div>
+  );
 }
 
 /**
@@ -128,92 +205,116 @@ export function ReportsScreen() {
   });
 
   if (report.isPending) {
-    return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Reports"
+          description="Aggregates from this tenant's persisted orders, payments, invoices and prescriptions."
+        />
+        <SummarySkeleton />
+        <Card>
+          <CardHeader>
+            <CardTitle>GSTR-1 (B2B section 4A)</CardTitle>
+          </CardHeader>
+          <PanelSkeleton columns={4} />
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Payment reconciliation</CardTitle>
+          </CardHeader>
+          <PanelSkeleton columns={5} />
+        </Card>
+      </div>
+    );
   }
 
   if (report.isError || report.data === undefined) {
     const forbidden = report.error instanceof ApiError && report.error.isForbidden;
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load the report</CardTitle>
-          <CardDescription>
+      <div className="space-y-6">
+        <PageHeader
+          title="Reports"
+          description="Aggregates from this tenant's persisted orders, payments, invoices and prescriptions."
+        />
+        <Alert variant="danger">
+          <AlertTitle>Could not load the report</AlertTitle>
+          <AlertDescription>
             {forbidden
               ? 'Your role needs the report:read capability.'
               : 'Check the date window below; signing in again may also fix it.'}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+          </AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Reports</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Aggregates from this tenant&apos;s persisted orders, payments, invoices and
-          prescriptions. Money is stored as exact decimals; the formatting below is for
-          display only.
-        </p>
-      </div>
+      <PageHeader
+        title="Reports"
+        description={
+          <>
+            Aggregates from this tenant&apos;s persisted orders, payments, invoices and
+            prescriptions. Money is stored as exact decimals; the formatting below is for display
+            only.
+          </>
+        }
+        actions={
+          canExport ? (
+            <Button
+              variant="secondary"
+              loading={exportCsv.isPending}
+              leadingIcon={
+                <svg
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.75}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 3v12" />
+                  <path d="m7 10 5 5 5-5" />
+                  <path d="M5 21h14" />
+                </svg>
+              }
+              onClick={() => exportCsv.mutate()}
+            >
+              Export CSV
+            </Button>
+          ) : null
+        }
+      />
 
-      <form
-        className="flex flex-wrap items-end gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          setFrom(String(form.get('from') ?? ''));
-          setTo(String(form.get('to') ?? ''));
-        }}
-      >
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="report-from">
-            From
-          </label>
-          <input
-            id="report-from"
-            name="from"
-            type="date"
-            defaultValue={from}
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="report-to">
-            To
-          </label>
-          <input
-            id="report-to"
-            name="to"
-            type="date"
-            defaultValue={to}
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        <Button size="sm" type="submit">
-          Apply
-        </Button>
-        {canExport ? (
-          <Button
-            size="sm"
-            variant="secondary"
-            type="button"
-            disabled={exportCsv.isPending}
-            onClick={() => exportCsv.mutate()}
-          >
-            {exportCsv.isPending ? 'Exporting…' : 'Export CSV'}
-          </Button>
-        ) : null}
-      </form>
+      <Card size="sm">
+        <form
+          className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            setFrom(String(form.get('from') ?? ''));
+            setTo(String(form.get('to') ?? ''));
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="report-from">From</Label>
+            <Input id="report-from" name="from" type="date" defaultValue={from} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="report-to">To</Label>
+            <Input id="report-to" name="to" type="date" defaultValue={to} />
+          </div>
+          <Button type="submit">Apply</Button>
+        </form>
+      </Card>
 
       {exportError !== null ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Export failed</CardTitle>
-            <CardDescription>{exportError}</CardDescription>
-          </CardHeader>
-        </Card>
+        <Alert variant="danger">
+          <AlertTitle>Export failed</AlertTitle>
+          <AlertDescription>{exportError}</AlertDescription>
+        </Alert>
       ) : null}
 
       <Summary data={report.data} />
@@ -266,80 +367,74 @@ function ReconciliationPanel({
       <CardHeader>
         <CardTitle>Payment reconciliation</CardTitle>
         <CardDescription>
-          Captured money from the payment ledger against issued invoices less
-          credit notes, grouped by order. Differences are reported to the paisa;
-          nothing is posted.
+          Captured money from the payment ledger against issued invoices less credit notes, grouped
+          by order. Differences are reported to the paisa; nothing is posted.
         </CardDescription>
       </CardHeader>
 
-      <div className="space-y-3 px-6 pb-6">
+      <div className="space-y-4">
         {pending ? (
-          <div className="h-12 animate-pulse rounded bg-slate-200" />
+          <PanelSkeleton columns={5} />
         ) : failed || report === undefined ? (
-          <p className="text-sm text-slate-500">Could not build the reconciliation report.</p>
+          <Alert variant="danger">
+            <AlertTitle>Could not build the reconciliation report.</AlertTitle>
+          </Alert>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-3 text-sm">
-              <span
-                className={`rounded-full px-2 py-1 text-xs ring-1 ${
-                  report.summary.balanced
-                    ? 'bg-green-50 text-green-700 ring-green-600/20'
-                    : 'bg-amber-50 text-amber-700 ring-amber-600/20'
-                }`}
-              >
+              <Badge variant={report.summary.balanced ? 'success' : 'warning'}>
                 {report.summary.balanced ? 'all explained' : 'needs attention'}
-              </span>
+              </Badge>
               <span className="text-slate-600">
                 {report.summary.orderCount} order{report.summary.orderCount === 1 ? '' : 's'} ·{' '}
-                {report.summary.matchedOrderCount} matched ·{' '}
-                {report.summary.differenceCount} unexplained
+                {report.summary.matchedOrderCount} matched · {report.summary.differenceCount}{' '}
+                unexplained
               </span>
               <span className="text-slate-600">
-                captured ₹{report.summary.capturedTotal} · billed ₹
-                {report.summary.invoicedTotal} · net ₹{report.summary.netDifference}
+                captured ₹{report.summary.capturedTotal} · billed ₹{report.summary.invoicedTotal} ·
+                net ₹{report.summary.netDifference}
               </span>
             </div>
 
-            <table className="w-full border border-slate-200 text-sm">
-              <thead>
-                <tr className="bg-slate-50 text-left">
-                  <th className="p-2">Order</th>
-                  <th className="p-2">Difference</th>
-                  <th className="p-2">Paid</th>
-                  <th className="p-2">Invoiced</th>
-                  <th className="p-2">Δ (paid − invoiced)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.rows.length === 0 ? (
-                  <tr>
-                    <td className="p-2 text-slate-500" colSpan={5}>
-                      No unexplained orders in this window.
-                    </td>
-                  </tr>
-                ) : (
-                  report.rows.map((row) => (
-                    <tr key={row.orderId} className="border-t border-slate-200">
-                      <td className="p-2 font-mono text-xs">{row.orderId.slice(0, 8)}</td>
-                      <td className="p-2 text-amber-700">{row.type.toLowerCase().replaceAll('_', ' ')}</td>
-                      <td className="p-2">₹{row.paid}</td>
-                      <td className="p-2">₹{row.invoiced}</td>
-                      <td className="p-2 text-red-700">₹{row.difference}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+            {report.rows.length === 0 ? (
+              <EmptyState
+                title="No unexplained orders in this window"
+                description="Every order's captured money is explained by its invoices."
+              />
+            ) : (
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableHeadCell>Order</TableHeadCell>
+                    <TableHeadCell>Difference</TableHeadCell>
+                    <TableHeadCell className="text-right">Paid</TableHeadCell>
+                    <TableHeadCell className="text-right">Invoiced</TableHeadCell>
+                    <TableHeadCell className="text-right">Δ (paid − invoiced)</TableHeadCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {report.rows.map((row) => (
+                    <TableRow key={row.orderId}>
+                      <TableCell className="font-mono text-xs">{row.orderId.slice(0, 8)}</TableCell>
+                      <TableCell>
+                        <Badge variant="warning">
+                          {row.type.toLowerCase().replaceAll('_', ' ')}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">₹{row.paid}</TableCell>
+                      <TableCell className="text-right tabular-nums">₹{row.invoiced}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        <Badge variant="danger">₹{row.difference}</Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
 
             {canExport ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                type="button"
-                disabled={exporting}
-                onClick={onExport}
-              >
-                {exporting ? 'Exporting…' : 'Export reconciliation CSV'}
+              <Button variant="secondary" loading={exporting} onClick={onExport}>
+                Export reconciliation CSV
               </Button>
             ) : null}
           </>
@@ -377,53 +472,51 @@ function Gstr1Panel({
       <CardHeader>
         <CardTitle>GSTR-1 (B2B section 4A)</CardTitle>
         <CardDescription>
-          Rate-wise outward supplies from this tenant&apos;s issued invoices, reconciled
-          against the invoice register. Round-off is included in the invoice value.
+          Rate-wise outward supplies from this tenant&apos;s issued invoices, reconciled against the
+          invoice register. Round-off is included in the invoice value.
         </CardDescription>
       </CardHeader>
 
-      <div className="space-y-3 px-6 pb-6">
+      <div className="space-y-4">
         {pending ? (
-          <div className="h-12 animate-pulse rounded bg-slate-200" />
+          <PanelSkeleton columns={4} />
         ) : failed || report === undefined ? (
-          <p className="text-sm text-slate-500">Could not build the GSTR-1 report.</p>
+          <Alert variant="danger">
+            <AlertTitle>Could not build the GSTR-1 report.</AlertTitle>
+          </Alert>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-3 text-sm">
-              <span
-                className={`rounded-full px-2 py-1 text-xs ring-1 ${
-                  report.reconciliation.balanced
-                    ? 'bg-green-50 text-green-700 ring-green-600/20'
-                    : 'bg-amber-50 text-amber-700 ring-amber-600/20'
-                }`}
-              >
+              <Badge variant={report.reconciliation.balanced ? 'success' : 'warning'}>
                 {report.reconciliation.balanced ? 'reconciled' : 'needs attention'}
-              </span>
+              </Badge>
               <span className="text-slate-600">
                 {report.reconciliation.invoiceCount} invoice
                 {report.reconciliation.invoiceCount === 1 ? '' : 's'} ·{' '}
                 {report.reconciliation.rowCount} row
                 {report.reconciliation.rowCount === 1 ? '' : 's'}
               </span>
-              {report.reconciliation.missingGstinCount > 0 ? (
-                <span className="text-amber-700">
-                  {report.reconciliation.missingGstinCount} invoice
-                  {report.reconciliation.missingGstinCount === 1 ? '' : 's'} without a buyer
-                  GSTIN
-                </span>
-              ) : null}
             </div>
 
-            <table className="w-full border border-slate-200 text-sm">
-              <thead>
-                <tr className="bg-slate-50 text-left">
-                  <th className="p-2">Figure</th>
-                  <th className="p-2">GSTR-1 rows</th>
-                  <th className="p-2">Invoice register</th>
-                  <th className="p-2">Difference</th>
-                </tr>
-              </thead>
-              <tbody>
+            {report.reconciliation.missingGstinCount > 0 ? (
+              <Alert variant="warning">
+                <AlertDescription>
+                  {report.reconciliation.missingGstinCount} invoice
+                  {report.reconciliation.missingGstinCount === 1 ? '' : 's'} without a buyer GSTIN
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeadCell>Figure</TableHeadCell>
+                  <TableHeadCell className="text-right">GSTR-1 rows</TableHeadCell>
+                  <TableHeadCell className="text-right">Invoice register</TableHeadCell>
+                  <TableHeadCell className="text-right">Difference</TableHeadCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
                 {[
                   ['Taxable value', report.reconciliation.taxable],
                   ['Total tax', report.reconciliation.totalTax],
@@ -431,28 +524,28 @@ function Gstr1Panel({
                 ].map(([label, comparison]) => {
                   const row = comparison as Gstr1Report['reconciliation']['taxable'];
                   return (
-                    <tr key={label as string} className="border-t border-slate-200">
-                      <td className="p-2 text-slate-700">{label as string}</td>
-                      <td className="p-2 text-slate-900">₹{row.gstr1}</td>
-                      <td className="p-2 text-slate-900">₹{row.register}</td>
-                      <td className={`p-2 ${row.matches ? 'text-green-700' : 'text-red-700'}`}>
-                        ₹{row.difference}
-                      </td>
-                    </tr>
+                    <TableRow key={label as string}>
+                      <TableCell className="text-slate-700">{label as string}</TableCell>
+                      <TableCell className="text-right tabular-nums text-slate-900">
+                        ₹{row.gstr1}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums text-slate-900">
+                        ₹{row.register}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        <Badge variant={row.matches ? 'success' : 'danger'}>
+                          ₹{row.difference}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
 
             {canExport ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                type="button"
-                disabled={exporting}
-                onClick={onExport}
-              >
-                {exporting ? 'Exporting…' : 'Export GSTR-1 CSV'}
+              <Button variant="secondary" loading={exporting} onClick={onExport}>
+                Export GSTR-1 CSV
               </Button>
             ) : null}
           </>
@@ -466,43 +559,106 @@ function Summary({ data }: { data: ReportSummary }) {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric label="Orders" value={String(data.orders.total)} />
-        <Metric label="Captured payments" value={String(data.payments.capturedCount)} />
-        <Metric label="Issued invoices" value={String(data.invoices.issuedCount)} />
-        <Metric label="Pending prescriptions" value={String(data.prescriptions.pendingCount)} />
+        <StatTile
+          label="Orders"
+          value={data.orders.total}
+          icon={
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+              <path d="M3 6h18" />
+              <path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
+          }
+        />
+        <StatTile
+          label="Captured payments"
+          value={data.payments.capturedCount}
+          icon={
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="2" y="5" width="20" height="14" rx="2" />
+              <path d="M2 10h20" />
+            </svg>
+          }
+        />
+        <StatTile
+          label="Issued invoices"
+          value={data.invoices.issuedCount}
+          icon={
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <path d="M14 2v6h6" />
+            </svg>
+          }
+        />
+        <StatTile
+          label="Pending prescriptions"
+          value={data.prescriptions.pendingCount}
+          icon={
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 3h6v4H9z" />
+              <path d="M6 5h3v3a3 3 0 0 0 3 3 3 3 0 0 0 3-3V5h3v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z" />
+            </svg>
+          }
+        />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle>Order value</CardTitle>
-            <CardDescription>Total across all orders in the window</CardDescription>
-          </CardHeader>
-          <p className="px-6 pb-6 text-xl font-semibold text-slate-900">
-            {formatMoney(data.orders.totalValue)}
-          </p>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Captured</CardTitle>
-            <CardDescription>Payments captured, less refunds</CardDescription>
-          </CardHeader>
-          <p className="px-6 pb-6 text-xl font-semibold text-slate-900">
-            {formatMoney(data.payments.capturedTotal)}
-          </p>
-          <p className="px-6 pb-6 text-sm text-slate-500">
-            Refunded: {formatMoney(data.payments.refundedTotal)}
-          </p>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Invoiced</CardTitle>
-            <CardDescription>Total of issued tax invoices</CardDescription>
-          </CardHeader>
-          <p className="px-6 pb-6 text-xl font-semibold text-slate-900">
-            {formatMoney(data.invoices.issuedTotal)}
-          </p>
-        </Card>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <StatTile
+          label="Order value"
+          value={formatMoney(data.orders.totalValue)}
+          hint="Total across all orders in the window"
+        />
+        <StatTile
+          label="Captured"
+          value={formatMoney(data.payments.capturedTotal)}
+          hint={
+            <>
+              Payments captured, less refunds · Refunded:{' '}
+              {formatMoney(data.payments.refundedTotal)}
+            </>
+          }
+        />
+        <StatTile
+          label="Invoiced"
+          value={formatMoney(data.invoices.issuedTotal)}
+          hint="Total of issued tax invoices"
+        />
       </div>
 
       <Card>
@@ -510,32 +666,21 @@ function Summary({ data }: { data: ReportSummary }) {
           <CardTitle>Orders by status</CardTitle>
           <CardDescription>Counts are grouped in the database, not in the browser</CardDescription>
         </CardHeader>
-        <div className="flex flex-wrap gap-2 px-6 pb-6">
-          {Object.entries(data.orders.byStatus).length === 0 ? (
-            <p className="text-sm text-slate-500">No orders in this window.</p>
-          ) : (
-            Object.entries(data.orders.byStatus).map(([status, count]) => (
-              <span
-                key={status}
-                className="rounded bg-slate-100 px-2 py-1 font-mono text-xs text-slate-700"
-              >
+        {Object.entries(data.orders.byStatus).length === 0 ? (
+          <EmptyState
+            title="No orders in this window"
+            description="Widen the date range to see orders grouped by status."
+          />
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {Object.entries(data.orders.byStatus).map(([status, count]) => (
+              <Badge key={status} variant="neutral" className="font-mono">
                 {status}: {count}
-              </span>
-            ))
-          )}
-        </div>
+              </Badge>
+            ))}
+          </div>
+        )}
       </Card>
     </div>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardDescription>{label}</CardDescription>
-      </CardHeader>
-      <p className="px-6 pb-6 text-2xl font-semibold text-slate-900">{value}</p>
-    </Card>
   );
 }

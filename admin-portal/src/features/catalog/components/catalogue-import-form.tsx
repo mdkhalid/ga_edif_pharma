@@ -2,7 +2,23 @@
 
 import { useState } from 'react';
 import { ApiError, createCatalogApi } from '@medichain/api-client';
-import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Label,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+} from '@medichain/ui';
 import type { ImportProductsResult } from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
@@ -55,19 +71,23 @@ export function CatalogueImportForm({ onImported }: { onImported: () => void }) 
         </CardDescription>
       </CardHeader>
 
-      <div className="space-y-3 px-6 pb-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            type="file"
-            accept=".csv,text/csv"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file !== undefined) {
-                void file.text().then(setCsv);
-              }
-            }}
-            className="text-sm"
-          />
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="catalogue-import-file">CSV file</Label>
+            <input
+              id="catalogue-import-file"
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file !== undefined) {
+                  void file.text().then(setCsv);
+                }
+              }}
+              className="block text-sm text-slate-700 file:mr-3 file:rounded-[var(--radius-control)] file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
+            />
+          </div>
           <Button size="sm" variant="secondary" type="button" onClick={() => setCsv(TEMPLATE)}>
             Use template
           </Button>
@@ -80,7 +100,7 @@ export function CatalogueImportForm({ onImported }: { onImported: () => void }) 
           rows={8}
           spellCheck={false}
           placeholder={TEMPLATE}
-          className="w-full rounded-[var(--radius-control)] border border-slate-300 bg-white p-3 font-mono text-xs"
+          className="w-full rounded-[var(--radius-control)] bg-white p-3 font-mono text-xs text-slate-900 ring-1 ring-inset ring-slate-300 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700"
         />
 
         <div className="flex flex-wrap gap-2">
@@ -88,6 +108,7 @@ export function CatalogueImportForm({ onImported }: { onImported: () => void }) 
             size="sm"
             variant="secondary"
             type="button"
+            loading={busy === 'dry'}
             disabled={busy !== null}
             onClick={() => void run(true)}
           >
@@ -96,6 +117,7 @@ export function CatalogueImportForm({ onImported }: { onImported: () => void }) 
           <Button
             size="sm"
             type="button"
+            loading={busy === 'apply'}
             disabled={busy !== null}
             onClick={() => void run(false)}
           >
@@ -104,37 +126,43 @@ export function CatalogueImportForm({ onImported }: { onImported: () => void }) 
         </div>
 
         {error !== null ? (
-          <p className="text-sm text-red-600">{error}</p>
+          <Alert variant="danger">
+            <AlertTitle>The import did not run</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         ) : null}
 
         {result !== null ? (
-          <div className="space-y-2">
-            <p className="text-sm text-slate-600">
-              {result.dryRun ? 'Dry run: ' : 'Applied: '}
-              {result.validRows} of {result.totalRows} rows valid
-              {result.dryRun ? '' : `, ${result.created} created`}.
-            </p>
+          <div className="space-y-3">
+            <Alert variant={result.errors.length > 0 ? 'warning' : 'success'}>
+              <AlertTitle>{result.dryRun ? 'Dry run result' : 'Import result'}</AlertTitle>
+              <AlertDescription>
+                {result.dryRun ? 'Dry run: ' : 'Applied: '}
+                {result.validRows} of {result.totalRows} rows valid
+                {result.dryRun ? '' : `, ${result.created} created`}.
+              </AlertDescription>
+            </Alert>
             {result.errors.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full rounded border border-slate-200 text-sm">
-                  <thead>
-                    <tr className="bg-slate-50 text-left">
-                      <th className="p-2">Line</th>
-                      <th className="p-2">Field</th>
-                      <th className="p-2">Problem</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result.errors.map((issue, index) => (
-                      <tr key={`${issue.row}:${issue.field}:${index}`} className="border-t border-slate-200">
-                        <td className="p-2 font-mono text-xs">{issue.row === 0 ? 'file' : issue.row}</td>
-                        <td className="p-2 font-mono text-xs">{issue.field}</td>
-                        <td className="p-2 text-slate-600">{issue.message}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table className="shadow-none ring-0">
+                <TableHead>
+                  <TableRow>
+                    <TableHeadCell className="text-right">Line</TableHeadCell>
+                    <TableHeadCell>Field</TableHeadCell>
+                    <TableHeadCell>Problem</TableHeadCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {result.errors.map((issue, index) => (
+                    <TableRow key={`${issue.row}:${issue.field}:${index}`}>
+                      <TableCell className="text-right font-mono text-xs">
+                        {issue.row === 0 ? 'file' : issue.row}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs">{issue.field}</TableCell>
+                      <TableCell className="text-slate-500">{issue.message}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             ) : null}
           </div>
         ) : null}

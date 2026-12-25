@@ -3,12 +3,36 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, createSupportApi } from '@medichain/api-client';
-import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+  type BadgeVariant,
+} from '@medichain/ui';
 import type {
   SupportTicketCategory,
   SupportTicketPriority,
+  SupportTicketStatus,
 } from '@medichain/shared-types';
 
+import { LinkButton } from '@/components/link-button';
 import { callAuthed } from '@/features/auth/api';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -17,6 +41,28 @@ const STATUS_LABEL: Record<string, string> = {
   WAITING: 'Waiting on you',
   RESOLVED: 'Resolved',
   CLOSED: 'Closed',
+};
+
+/**
+ * Ticket status colour.
+ *
+ * `WAITING` is the ball being with the buyer, so it reads as the one state that
+ * still needs something from this screen — the same warning as a ticket the
+ * distributor is actively working on.
+ */
+const STATUS_BADGE: Record<SupportTicketStatus, BadgeVariant> = {
+  OPEN: 'brand',
+  IN_PROGRESS: 'warning',
+  WAITING: 'warning',
+  RESOLVED: 'success',
+  CLOSED: 'success',
+};
+
+const PRIORITY_BADGE: Record<SupportTicketPriority, BadgeVariant> = {
+  LOW: 'neutral',
+  NORMAL: 'neutral',
+  HIGH: 'warning',
+  URGENT: 'danger',
 };
 
 const CATEGORIES: readonly SupportTicketCategory[] = [
@@ -32,6 +78,63 @@ const PRIORITIES: readonly SupportTicketPriority[] = ['LOW', 'NORMAL', 'HIGH', '
 
 function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : 'The action failed. Try again.';
+}
+
+function TicketIcon({ className = 'h-5 w-5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M8 10.5h8M8 14h5M21 12a8 8 0 0 1-8 8H7l-4 3v-4.6A8 8 0 0 1 13 4a8 8 0 0 1 8 8Z"
+      />
+    </svg>
+  );
+}
+
+function WarningIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M12 9v4m0 4h.01M10.3 4.3 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z"
+      />
+    </svg>
+  );
+}
+
+function LockIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M16.5 10.5V7a4.5 4.5 0 0 0-9 0v3.5M6 10.5h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 18 20.5H6A1.5 1.5 0 0 1 4.5 19v-7A1.5 1.5 0 0 1 6 10.5Z"
+      />
+    </svg>
+  );
 }
 
 /**
@@ -85,23 +188,30 @@ export function SupportScreen() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Support</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Raise a ticket about an order, a payment or your account. Replies from our team appear in
-          the thread below.
-        </p>
-      </div>
+      <PageHeader
+        title="Support"
+        description="Raise a ticket about an order, a payment or your account. Replies from our team appear in the thread below."
+      />
 
-      {error !== null ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error !== null ? (
+        <Alert variant="danger" icon={<WarningIcon />}>
+          <AlertTitle>That did not go through</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
-      <Card variant="elevated">
+      <Card variant="elevated" id="raise-ticket">
         <CardHeader>
-          <CardTitle>Raise a ticket</CardTitle>
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+              <TicketIcon className="h-4 w-4" />
+            </span>
+            <CardTitle>Raise a ticket</CardTitle>
+          </div>
           <CardDescription>We reply to the thread; you will see it here.</CardDescription>
         </CardHeader>
         <form
-          className="space-y-3 px-6 pb-6"
+          className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
@@ -118,27 +228,23 @@ export function SupportScreen() {
           }}
         >
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700" htmlFor="support-subject">
-              Subject
-            </label>
-            <input
+            <Label htmlFor="support-subject">Subject</Label>
+            <Input
               id="support-subject"
               name="subject"
               required
               maxLength={200}
-              className="w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 py-2 text-sm"
+              placeholder="e.g. Invoice 2026-27/0004 is missing a line"
             />
           </div>
-          <div className="flex flex-wrap gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="support-category">
-                Category
-              </label>
+              <Label htmlFor="support-category">Category</Label>
               <select
                 id="support-category"
                 name="category"
                 defaultValue="OTHER"
-                className="rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="h-10 w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700"
               >
                 {CATEGORIES.map((value) => (
                   <option key={value} value={value}>
@@ -148,14 +254,12 @@ export function SupportScreen() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="support-priority">
-                Priority
-              </label>
+              <Label htmlFor="support-priority">Priority</Label>
               <select
                 id="support-priority"
                 name="priority"
                 defaultValue="NORMAL"
-                className="rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="h-10 w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700"
               >
                 {PRIORITIES.map((value) => (
                   <option key={value} value={value}>
@@ -166,98 +270,135 @@ export function SupportScreen() {
             </div>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700" htmlFor="support-description">
-              Details
-            </label>
+            <Label htmlFor="support-description">Details</Label>
             <textarea
               id="support-description"
               name="description"
               rows={3}
               maxLength={5000}
-              className="w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 py-2 text-sm"
+              placeholder="Tell us what happened, and include any order or invoice number."
+              className="w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 py-2 text-sm focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700"
             />
           </div>
-          <Button size="sm" type="submit" disabled={raise.isPending}>
+          <Button type="submit" disabled={raise.isPending}>
             {raise.isPending ? 'Sending…' : 'Raise ticket'}
           </Button>
         </form>
       </Card>
 
       {tickets.isPending ? (
-        <div className="h-24 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />
+        <div className="space-y-3" aria-hidden="true">
+          <Skeleton className="h-11 w-full rounded-[var(--radius-card)]" />
+          <Skeleton className="h-11 w-full rounded-[var(--radius-card)]" />
+          <Skeleton className="h-11 w-3/4 rounded-[var(--radius-card)]" />
+        </div>
       ) : tickets.isError || tickets.data === undefined ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Could not load your tickets</CardTitle>
-            <CardDescription>Signing in again should fix it.</CardDescription>
-          </CardHeader>
-        </Card>
+        <Alert variant="danger" icon={<WarningIcon />}>
+          <AlertTitle>Could not load your tickets</AlertTitle>
+          <AlertDescription>Signing in again should fix it.</AlertDescription>
+        </Alert>
       ) : tickets.data.data.length === 0 ? (
-        <p className="text-sm text-slate-500">You have not raised any tickets yet.</p>
+        <EmptyState
+          title="You have not raised any tickets yet"
+          description="Raise a ticket about an order, a payment or your account and the replies appear here."
+          icon={<TicketIcon />}
+          action={
+            <LinkButton href="#raise-ticket" variant="secondary">
+              Raise a ticket
+            </LinkButton>
+          }
+        />
       ) : (
-        <Card>
+        <Card variant="outlined">
           <CardHeader>
             <CardTitle>Your tickets</CardTitle>
           </CardHeader>
-          <div className="overflow-x-auto">
-            <table className="w-full rounded border border-slate-200 text-sm">
-              <thead>
-                <tr className="bg-slate-50 text-left">
-                  <th className="p-3">Subject</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Created</th>
-                  <th className="p-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {tickets.data.data.map((ticket) => (
-                  <tr key={ticket.id} className="border-t border-slate-200">
-                    <td className="p-3 text-slate-900">{ticket.subject}</td>
-                    <td className="p-3 text-slate-600">
+          <Table className="shadow-none ring-0">
+            <TableHead>
+              <TableRow>
+                <TableHeadCell>Subject</TableHeadCell>
+                <TableHeadCell>Status</TableHeadCell>
+                <TableHeadCell>Priority</TableHeadCell>
+                <TableHeadCell>Created</TableHeadCell>
+                <TableHeadCell>
+                  <span className="sr-only">Thread</span>
+                </TableHeadCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {tickets.data.data.map((ticket) => (
+                <TableRow key={ticket.id}>
+                  <TableCell className="font-medium text-slate-900">{ticket.subject}</TableCell>
+                  <TableCell>
+                    <Badge variant={STATUS_BADGE[ticket.status] ?? 'neutral'}>
                       {STATUS_LABEL[ticket.status] ?? ticket.status}
-                    </td>
-                    <td className="p-3 text-slate-500">
-                      {new Date(ticket.createdAt).toLocaleDateString()}
-                    </td>
-                    <td className="p-3">
-                      <Button size="sm" variant="secondary" onClick={() => setSelected(ticket.id)}>
-                        Open
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={PRIORITY_BADGE[ticket.priority] ?? 'neutral'}>
+                      {ticket.priority.toLowerCase()}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-slate-500">
+                    {new Date(ticket.createdAt).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      type="button"
+                      onClick={() => setSelected(ticket.id)}
+                    >
+                      Open
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </Card>
       )}
 
       {selected !== null ? (
-        <Card>
+        <Card variant="elevated">
           <CardHeader>
-            <CardTitle>{thread.data?.ticket.subject ?? 'Thread'}</CardTitle>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+                <TicketIcon className="h-4 w-4" />
+              </span>
+              <CardTitle>{thread.data?.ticket.subject ?? 'Thread'}</CardTitle>
+              {thread.data !== undefined ? (
+                <Badge variant={STATUS_BADGE[thread.data.ticket.status] ?? 'neutral'}>
+                  {STATUS_LABEL[thread.data.ticket.status] ?? thread.data.ticket.status}
+                </Badge>
+              ) : null}
+            </div>
             <CardDescription>Conversation with the distributor.</CardDescription>
           </CardHeader>
-          <div className="space-y-3 px-6 pb-6">
+          <div className="space-y-3">
             {thread.isPending ? (
-              <div className="h-16 animate-pulse rounded bg-slate-200" />
+              <div className="space-y-2" aria-hidden="true">
+                <Skeleton className="h-16 w-full" />
+                <Skeleton className="h-16 w-2/3" />
+              </div>
             ) : thread.isError || thread.data === undefined ? (
-              <p className="text-sm text-slate-500">Could not load this thread.</p>
+              <Alert variant="danger" icon={<WarningIcon />}>
+                <AlertTitle>Could not load this thread</AlertTitle>
+                <AlertDescription>Try again in a moment.</AlertDescription>
+              </Alert>
             ) : (
               <ul className="space-y-2">
                 {thread.data.messages.map((message) => (
                   <li
                     key={message.id}
-                    className={`rounded-[var(--radius-control)] border p-3 text-sm ${
-                      message.authorType === 'STAFF'
-                        ? 'border-slate-200 bg-slate-50'
-                        : 'border-slate-200 bg-white'
+                    className={`rounded-[var(--radius-control)] border border-slate-200 p-3 text-sm ${
+                      message.authorType === 'STAFF' ? 'bg-slate-50' : 'bg-white'
                     }`}
                   >
-                    <div className="mb-1 flex gap-2 text-xs text-slate-500">
-                      <span className="font-medium text-slate-700">
+                    <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <Badge variant={message.authorType === 'STAFF' ? 'brand' : 'neutral'}>
                         {message.authorType === 'STAFF' ? 'Distributor' : 'You'}
-                      </span>
+                      </Badge>
                       <span>{new Date(message.createdAt).toLocaleString()}</span>
                     </div>
                     <p className="whitespace-pre-wrap text-slate-800">{message.body}</p>
@@ -267,7 +408,10 @@ export function SupportScreen() {
             )}
 
             {thread.data?.ticket.status === 'CLOSED' ? (
-              <p className="text-sm text-slate-500">This ticket is closed.</p>
+              <Alert variant="info" icon={<LockIcon />}>
+                <AlertTitle>This ticket is closed.</AlertTitle>
+                <AlertDescription>Raise a new ticket if you need more help.</AlertDescription>
+              </Alert>
             ) : (
               <form
                 className="space-y-2"
@@ -278,20 +422,22 @@ export function SupportScreen() {
                   reply.mutate({ id: selected, body: trimmed });
                 }}
               >
+                <Label htmlFor="support-reply">Reply</Label>
                 <textarea
+                  id="support-reply"
                   aria-label="Reply"
                   value={body}
                   onChange={(event) => setBody(event.target.value)}
                   rows={3}
                   maxLength={5000}
                   placeholder="Write a reply…"
-                  className="w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 py-2 text-sm focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700"
                 />
-                <div className="flex gap-2">
-                  <Button size="sm" type="submit" disabled={reply.isPending || body.trim() === ''}>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" disabled={reply.isPending || body.trim() === ''}>
                     {reply.isPending ? 'Sending…' : 'Reply'}
                   </Button>
-                  <Button size="sm" variant="secondary" type="button" onClick={() => setSelected(null)}>
+                  <Button variant="secondary" type="button" onClick={() => setSelected(null)}>
                     Close thread
                   </Button>
                 </div>

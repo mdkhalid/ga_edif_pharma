@@ -3,9 +3,32 @@
 import { Fragment, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, createOrdersApi, createReturnsApi } from '@medichain/api-client';
-import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+  type BadgeVariant,
+} from '@medichain/ui';
 import type { ReturnStatus } from '@medichain/shared-types';
 
+import { LinkButton } from '@/components/link-button';
 import { callAuthed } from '@/features/auth/api';
 
 const STATUS_LABEL: Record<ReturnStatus, string> = {
@@ -17,6 +40,22 @@ const STATUS_LABEL: Record<ReturnStatus, string> = {
   CANCELLED: 'Cancelled',
 };
 
+/**
+ * Status colour.
+ *
+ * The decision and the outcome read as good or bad (approved, credited, rejected,
+ * cancelled); the two states in between — waiting for a decision and waiting for
+ * the goods — are the ones that still need attention.
+ */
+const STATUS_BADGE: Record<ReturnStatus, BadgeVariant> = {
+  REQUESTED: 'warning',
+  APPROVED: 'success',
+  REJECTED: 'danger',
+  RECEIVED: 'brand',
+  CREDITED: 'success',
+  CANCELLED: 'danger',
+};
+
 const QUANTITY = /^\d+(\.\d{1,4})?$/;
 
 function errorMessage(error: unknown): string {
@@ -25,6 +64,56 @@ function errorMessage(error: unknown): string {
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleString();
+}
+
+function ReturnIcon({ className = 'h-5 w-5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 14 4 9l5-5" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 9h10a6 6 0 0 1 6 6v5" />
+    </svg>
+  );
+}
+
+function WarningIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M12 9v4m0 4h.01M10.3 4.3 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z"
+      />
+    </svg>
+  );
+}
+
+function CheckIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="m5 13 4 4L19 7" />
+    </svg>
+  );
 }
 
 /**
@@ -90,7 +179,7 @@ export function ReturnsScreen() {
     },
     onSuccess: () => {
       setSelectedOrder('');
-      setNotice('Return requested. You can follow its status below.');
+      setNotice('You can follow its status below.');
       void queryClient.invalidateQueries({ queryKey: ['returns'] });
     },
     onError: (caught) => setError(errorMessage(caught)),
@@ -141,20 +230,33 @@ export function ReturnsScreen() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Returns</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Request a return against a delivered order and follow it through approval, receipt and
-          credit note.
-        </p>
-      </div>
+      <PageHeader
+        title="Returns"
+        description="Request a return against a delivered order and follow it through approval, receipt and credit note."
+      />
 
-      {error !== null ? <p className="text-sm text-red-600">{error}</p> : null}
-      {notice !== null ? <p className="text-sm text-green-700">{notice}</p> : null}
+      {error !== null ? (
+        <Alert variant="danger" icon={<WarningIcon />}>
+          <AlertTitle>We could not raise that return</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
-      <Card>
+      {notice !== null ? (
+        <Alert variant="success" icon={<CheckIcon />}>
+          <AlertTitle>Return requested</AlertTitle>
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <Card variant="elevated" id="raise-return">
         <CardHeader>
-          <CardTitle>Raise a return</CardTitle>
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+              <ReturnIcon className="h-4 w-4" />
+            </span>
+            <CardTitle>Raise a return</CardTitle>
+          </div>
           <CardDescription>
             Only delivered orders can be returned. Quantities are capped at what earlier returns
             left open.
@@ -162,25 +264,37 @@ export function ReturnsScreen() {
         </CardHeader>
 
         {orders.isPending ? (
-          <div className="mx-6 mb-6 h-16 animate-pulse rounded bg-slate-200" />
+          <div className="space-y-3" aria-hidden="true">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-2/3" />
+          </div>
         ) : orders.isError || orders.data === undefined ? (
-          <p className="px-6 pb-6 text-sm text-slate-500">Could not load your orders.</p>
+          <Alert variant="danger" icon={<WarningIcon />}>
+            <AlertTitle>Could not load your orders</AlertTitle>
+            <AlertDescription>Signing in again should fix it.</AlertDescription>
+          </Alert>
         ) : delivered.length === 0 ? (
-          <p className="px-6 pb-6 text-sm text-slate-500">
-            You have no delivered orders to return yet.
-          </p>
+          <EmptyState
+            title="You have no delivered orders to return yet"
+            description="Once the distributor delivers an order it becomes returnable here, and you can pick the products to send back."
+            icon={<ReturnIcon />}
+            action={
+              <LinkButton href="/orders" variant="secondary">
+                View your orders
+              </LinkButton>
+            }
+          />
         ) : (
           <form
-            className="space-y-4 px-6 pb-6"
+            className="space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
               submit(event.currentTarget);
             }}
           >
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="return-order">
-                Delivered order
-              </label>
+              <Label htmlFor="return-order">Delivered order</Label>
               <select
                 id="return-order"
                 value={selectedOrder}
@@ -189,7 +303,7 @@ export function ReturnsScreen() {
                   setError(null);
                   setNotice(null);
                 }}
-                className="w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="h-10 w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700"
               >
                 <option value="">Choose an order…</option>
                 {delivered.map((item) => (
@@ -202,71 +316,74 @@ export function ReturnsScreen() {
 
             {selectedOrder !== '' ? (
               order.isPending ? (
-                <div className="h-16 animate-pulse rounded bg-slate-200" />
+                <div className="space-y-2" aria-hidden="true">
+                  <Skeleton className="h-9 w-full" />
+                  <Skeleton className="h-9 w-full" />
+                  <Skeleton className="h-9 w-full" />
+                </div>
               ) : order.isError || order.data === undefined ? (
-                <p className="text-sm text-slate-500">Could not load that order.</p>
+                <Alert variant="danger" icon={<WarningIcon />}>
+                  <AlertTitle>Could not load that order</AlertTitle>
+                  <AlertDescription>Choose the order again to retry.</AlertDescription>
+                </Alert>
               ) : (
-                <table className="w-full border border-slate-200 text-sm">
-                  <thead>
-                    <tr className="bg-slate-50 text-left">
-                      <th className="p-2">Product</th>
-                      <th className="p-2">Ordered</th>
-                      <th className="p-2">Unit price</th>
-                      <th className="p-2">Return quantity</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table className="shadow-none ring-slate-200">
+                  <TableHead>
+                    <TableRow>
+                      <TableHeadCell>Product</TableHeadCell>
+                      <TableHeadCell>Ordered</TableHeadCell>
+                      <TableHeadCell>Unit price</TableHeadCell>
+                      <TableHeadCell>Return quantity</TableHeadCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
                     {order.data.items.map((item) => (
-                      <tr key={item.productId} className="border-t border-slate-200">
-                        <td className="p-2 text-slate-900">{item.productName}</td>
-                        <td className="p-2 text-slate-600">{item.quantity}</td>
-                        <td className="p-2 text-slate-600">₹{item.price}</td>
-                        <td className="p-2">
-                          <input
+                      <TableRow key={item.productId}>
+                        <TableCell className="font-medium text-slate-900">
+                          {item.productName}
+                        </TableCell>
+                        <TableCell>{item.quantity}</TableCell>
+                        <TableCell>₹{item.price}</TableCell>
+                        <TableCell>
+                          <Input
                             name={`qty-${item.productId}`}
                             inputMode="decimal"
                             placeholder="0"
                             maxLength={20}
                             aria-label={`Return quantity for ${item.productName}`}
-                            className="h-8 w-24 rounded-[var(--radius-control)] border border-slate-300 bg-white px-2 text-sm"
+                            className="h-9 w-24"
                           />
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               )
             ) : null}
 
-            <div className="flex flex-wrap gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700" htmlFor="return-reason">
-                  Reason
-                </label>
-                <input
+                <Label htmlFor="return-reason">Reason</Label>
+                <Input
                   id="return-reason"
                   name="reason"
                   required
                   maxLength={64}
                   placeholder="e.g. DAMAGED"
-                  className="h-9 w-56 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
                 />
               </div>
-              <div className="min-w-64 flex-1 space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700" htmlFor="return-notes">
-                  Notes (optional)
-                </label>
-                <input
+              <div className="space-y-1.5">
+                <Label htmlFor="return-notes">Notes (optional)</Label>
+                <Input
                   id="return-notes"
                   name="notes"
                   maxLength={2000}
                   placeholder="Anything the distributor should know"
-                  className="h-9 w-full rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
                 />
               </div>
             </div>
 
-            <Button size="sm" type="submit" disabled={raise.isPending || selectedOrder === ''}>
+            <Button type="submit" disabled={raise.isPending || selectedOrder === ''}>
               {raise.isPending ? 'Sending…' : 'Request return'}
             </Button>
           </form>
@@ -274,139 +391,158 @@ export function ReturnsScreen() {
       </Card>
 
       {returns.isPending ? (
-        <div className="h-24 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />
+        <div className="space-y-3" aria-hidden="true">
+          <Skeleton className="h-11 w-full rounded-[var(--radius-card)]" />
+          <Skeleton className="h-11 w-full rounded-[var(--radius-card)]" />
+          <Skeleton className="h-11 w-3/4 rounded-[var(--radius-card)]" />
+        </div>
       ) : returns.isError || returns.data === undefined ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Could not load your returns</CardTitle>
-            <CardDescription>Signing in again should fix it.</CardDescription>
-          </CardHeader>
-        </Card>
+        <Alert variant="danger" icon={<WarningIcon />}>
+          <AlertTitle>Could not load your returns</AlertTitle>
+          <AlertDescription>Signing in again should fix it.</AlertDescription>
+        </Alert>
       ) : returns.data.data.length === 0 ? (
-        <p className="text-sm text-slate-500">You have not raised any returns yet.</p>
+        <EmptyState
+          title="You have not raised any returns yet"
+          description="Raise a return against a delivered order and it appears here with its approval, receipt and credit note status."
+          icon={<ReturnIcon />}
+          action={
+            <LinkButton href="#raise-return" variant="secondary">
+              Raise a return
+            </LinkButton>
+          }
+        />
       ) : (
-        <Card>
+        <Card variant="outlined">
           <CardHeader>
             <CardTitle>Your returns</CardTitle>
           </CardHeader>
-          <div className="overflow-x-auto">
-            <table className="w-full border border-slate-200 text-sm">
-              <thead>
-                <tr className="bg-slate-50 text-left">
-                  <th className="p-3">Requested</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Reason</th>
-                  <th className="p-3">Order</th>
-                  <th className="p-3">Invoice</th>
-                  <th className="p-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {returns.data.data.map((item) => (
-                  <Fragment key={item.id}>
-                    <tr className="border-t border-slate-200">
-                      <td className="p-3 text-slate-500">{formatDate(item.requestedAt)}</td>
-                      <td className="p-3 text-slate-900">
+          <Table className="shadow-none ring-0">
+            <TableHead>
+              <TableRow>
+                <TableHeadCell>Requested</TableHeadCell>
+                <TableHeadCell>Status</TableHeadCell>
+                <TableHeadCell>Reason</TableHeadCell>
+                <TableHeadCell>Order</TableHeadCell>
+                <TableHeadCell>Invoice</TableHeadCell>
+                <TableHeadCell>
+                  <span className="sr-only">Details</span>
+                </TableHeadCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {returns.data.data.map((item) => (
+                <Fragment key={item.id}>
+                  <TableRow>
+                    <TableCell className="text-slate-500">
+                      {formatDate(item.requestedAt)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={STATUS_BADGE[item.status] ?? 'neutral'}>
                         {STATUS_LABEL[item.status] ?? item.status}
-                      </td>
-                      <td className="p-3 font-mono text-xs text-slate-700">{item.reason}</td>
-                      <td className="p-3 text-slate-500">
-                        {item.orderId === null ? '—' : `#${item.orderId.slice(0, 8)}`}
-                      </td>
-                      <td className="p-3 text-slate-500">
-                        {item.invoiceId === null ? '—' : `inv ${item.invoiceId.slice(0, 8)}`}
-                      </td>
-                      <td className="p-3">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          type="button"
-                          onClick={() =>
-                            setExpanded((current) => (current === item.id ? null : item.id))
-                          }
-                        >
-                          {expanded === item.id ? 'Hide' : 'Details'}
-                        </Button>
-                      </td>
-                    </tr>
-                    {expanded === item.id ? (
-                      <tr className="border-t border-slate-200">
-                        <td colSpan={6} className="bg-slate-50 p-4">
-                          {detail.isPending ? (
-                            <div className="h-16 animate-pulse rounded bg-slate-200" />
-                          ) : detail.isError || detail.data === undefined ? (
-                            <p className="text-sm text-slate-500">
-                              Could not load this return.
-                            </p>
-                          ) : (
-                            <div className="space-y-3">
-                              {detail.data.lines.length === 0 ? (
-                                <p className="text-sm text-slate-500">
-                                  This request has no lines recorded.
-                                </p>
-                              ) : (
-                                <table className="w-full border border-slate-200 bg-white text-sm">
-                                  <thead>
-                                    <tr className="bg-slate-100 text-left text-xs uppercase text-slate-500">
-                                      <th className="p-2">Product</th>
-                                      <th className="p-2">Quantity</th>
-                                      <th className="p-2">Net taxable</th>
-                                      <th className="p-2">GST rate</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {detail.data.lines.map((line) => (
-                                      <tr key={line.id} className="border-t border-slate-200">
-                                        <td className="p-2 text-slate-900">
-                                          {line.productName ?? line.productId}
-                                        </td>
-                                        <td className="p-2 text-slate-600">{line.quantity}</td>
-                                        <td className="p-2 text-slate-600">
-                                          ₹{line.taxableValue}
-                                        </td>
-                                        <td className="p-2 text-slate-600">{line.taxRate}%</td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
-                              )}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-slate-700">
+                      {item.reason}
+                    </TableCell>
+                    <TableCell className="text-slate-500">
+                      {item.orderId === null ? '—' : `#${item.orderId.slice(0, 8)}`}
+                    </TableCell>
+                    <TableCell className="text-slate-500">
+                      {item.invoiceId === null ? '—' : `inv ${item.invoiceId.slice(0, 8)}`}
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        type="button"
+                        onClick={() =>
+                          setExpanded((current) => (current === item.id ? null : item.id))
+                        }
+                      >
+                        {expanded === item.id ? 'Hide' : 'Details'}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                  {expanded === item.id ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="bg-slate-50">
+                        {detail.isPending ? (
+                          <div className="space-y-2" aria-hidden="true">
+                            <Skeleton className="h-8 w-full" />
+                            <Skeleton className="h-8 w-2/3" />
+                          </div>
+                        ) : detail.isError || detail.data === undefined ? (
+                          <Alert variant="danger" icon={<WarningIcon />}>
+                            <AlertTitle>Could not load this return</AlertTitle>
+                            <AlertDescription>Try again in a moment.</AlertDescription>
+                          </Alert>
+                        ) : (
+                          <div className="space-y-3">
+                            {detail.data.lines.length === 0 ? (
+                              <p className="text-sm text-slate-500">
+                                This request has no lines recorded.
+                              </p>
+                            ) : (
+                              <Table className="shadow-none ring-slate-200">
+                                <TableHead>
+                                  <TableRow>
+                                    <TableHeadCell>Product</TableHeadCell>
+                                    <TableHeadCell>Quantity</TableHeadCell>
+                                    <TableHeadCell>Net taxable</TableHeadCell>
+                                    <TableHeadCell>GST rate</TableHeadCell>
+                                  </TableRow>
+                                </TableHead>
+                                <TableBody>
+                                  {detail.data.lines.map((line) => (
+                                    <TableRow key={line.id}>
+                                      <TableCell className="text-slate-900">
+                                        {line.productName ?? line.productId}
+                                      </TableCell>
+                                      <TableCell>{line.quantity}</TableCell>
+                                      <TableCell>₹{line.taxableValue}</TableCell>
+                                      <TableCell>{line.taxRate}%</TableCell>
+                                    </TableRow>
+                                  ))}
+                                </TableBody>
+                              </Table>
+                            )}
 
-                              <div className="flex flex-wrap gap-4 text-sm text-slate-600">
+                            <div className="flex flex-wrap gap-4 text-sm text-slate-600">
+                              <span>
+                                Received:{' '}
+                                {detail.data.receivedAt === null
+                                  ? '—'
+                                  : formatDate(detail.data.receivedAt)}
+                                {detail.data.receivedWarehouseId === null
+                                  ? ''
+                                  : ` into ${detail.data.receivedWarehouseId}`}
+                              </span>
+                              {detail.data.creditNote !== null ? (
                                 <span>
-                                  Received:{' '}
-                                  {detail.data.receivedAt === null
-                                    ? '—'
-                                    : formatDate(detail.data.receivedAt)}
-                                  {detail.data.receivedWarehouseId === null
-                                    ? ''
-                                    : ` into ${detail.data.receivedWarehouseId}`}
+                                  Credit note{' '}
+                                  <span className="font-mono">
+                                    {detail.data.creditNote.creditNoteNumber}
+                                  </span>{' '}
+                                  for ₹{detail.data.creditNote.total}
                                 </span>
-                                {detail.data.creditNote !== null ? (
-                                  <span>
-                                    Credit note{' '}
-                                    <span className="font-mono">
-                                      {detail.data.creditNote.creditNoteNumber}
-                                    </span>{' '}
-                                    for ₹{detail.data.creditNote.total}
-                                  </span>
-                                ) : null}
-                              </div>
-
-                              {detail.data.decisionReason !== null ? (
-                                <p className="text-sm text-slate-600">
-                                  Distributor note: {detail.data.decisionReason}
-                                </p>
                               ) : null}
                             </div>
-                          )}
-                        </td>
-                      </tr>
-                    ) : null}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
+
+                            {detail.data.decisionReason !== null ? (
+                              <p className="text-sm text-slate-600">
+                                Distributor note: {detail.data.decisionReason}
+                              </p>
+                            ) : null}
+                          </div>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ) : null}
+                </Fragment>
+              ))}
+            </TableBody>
+          </Table>
         </Card>
       )}
     </div>

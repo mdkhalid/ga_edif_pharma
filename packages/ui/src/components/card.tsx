@@ -25,11 +25,10 @@ export type CardSize = 'sm' | 'md' | 'lg';
 /**
  * Card component with configurable variant and size.
  *
- * The base class `rounded-[var(--radius-card)] bg-white p-6 shadow-sm ring-1 ring-slate-200`
- * is preserved as the default variant for backward compatibility.
- *
- * All variants share the same root structure so callers can swap `variant` without
- * changing other props.
+ * Padding comes from `size` only (`sm` → p-4, `md` → p-6, `lg` → p-8), never from
+ * the variant: two conflicting Tailwind classes (e.g. `p-4` and `p-6`) on one
+ * element resolve by stylesheet order rather than intent, which previously made
+ * padding inconsistent between variants.
  */
 export function Card({
   className,
@@ -47,14 +46,14 @@ export function Card({
   const variantClasses = cn(
     'rounded-[var(--radius-card)]',
     {
-      default: 'bg-white p-6 shadow-sm ring-1 ring-slate-200',
-      elevated: 'bg-white p-6 shadow-lg ring-1 ring-slate-100',
-      outlined: 'bg-white border border-slate-200 p-6',
-      subtle: 'bg-white p-4 shadow-sm ring-1 ring-slate-100',
+      default: 'bg-white shadow-sm ring-1 ring-slate-200',
+      elevated: 'bg-white shadow-lg ring-1 ring-slate-100',
+      outlined: 'border border-slate-200 bg-white',
+      subtle: 'bg-white shadow-sm ring-1 ring-slate-100',
       'hover-lift':
-        'bg-white p-6 shadow-sm ring-1 ring-slate-200 transition-shadow hover:shadow-md hover:-translate-y-0.5',
+        'bg-white shadow-sm ring-1 ring-slate-200 transition-shadow hover:shadow-md hover:-translate-y-0.5',
       clickable:
-        'bg-white p-6 shadow-sm ring-1 ring-slate-200 cursor-pointer hover:shadow-md hover:-translate-y-0.5',
+        'bg-white shadow-sm ring-1 ring-slate-200 cursor-pointer hover:shadow-md hover:-translate-y-0.5',
     }[variant],
     className,
   );

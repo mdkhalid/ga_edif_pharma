@@ -14,109 +14,119 @@ import type { ReactNode } from 'react';
  * destination preserved. That is the intended funnel: this header advertises what is
  * behind the wall, rather than pretending it is open.
  */
+
+const WORDMARK =
+  'flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] bg-brand-700 text-sm font-bold text-white';
+
 export default function PublicLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-dvh flex flex-col">
-      {/* Modern Header */}
-      <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-lg border-b border-slate-200/50">
-        <div className="mx-auto max-w-7xl px-6 py-4">
-          <div className="flex items-center justify-between">
-            {/* Logo */}
-            <Link href="/" className="flex items-center gap-2 group">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center shadow-lg shadow-cyan-500/25 group-hover:shadow-cyan-500/40 transition-all">
-                <span className="text-white font-bold text-sm">M</span>
-              </div>
-              <span className="text-lg font-bold bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent">
-                MediChain
-              </span>
+    <div className="flex min-h-dvh flex-col bg-slate-50">
+      {/* ---------------------------------------------------------------- Header */}
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/85 backdrop-blur">
+        <div className="mx-auto max-w-6xl px-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3">
+            {/* Wordmark */}
+            <Link href="/" className="flex items-center gap-2.5">
+              <span className={WORDMARK}>M</span>
+              <span className="text-lg font-semibold tracking-tight text-slate-900">MediChain</span>
             </Link>
 
-            {/* Navigation */}
-            <nav className="hidden md:flex items-center gap-1">
-              <Link 
-                href="/products" 
-                className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-all"
+            {/*
+              The navigation wraps onto a second row on a narrow screen rather than
+              hiding behind a menu button: a disclosure that needs JavaScript to open
+              is a worse experience than a header that is simply two rows tall.
+            */}
+            <nav aria-label="Main" className="flex flex-wrap items-center gap-1 text-sm">
+              <Link
+                href="/products"
+                className="rounded-[var(--radius-control)] px-3 py-2 font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               >
                 Catalogue
               </Link>
-              <Link 
-                href="/salt-search" 
-                className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-all"
+              <Link
+                href="/salt-search"
+                className="rounded-[var(--radius-control)] px-3 py-2 font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               >
                 Search by salt
               </Link>
-              <Link 
-                href="/login" 
-                className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-all"
+              <Link
+                href="/login"
+                className="rounded-[var(--radius-control)] px-3 py-2 font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
               >
                 Sign in
               </Link>
-              <Link 
-                href="/register" 
-                className="ml-2 px-5 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-cyan-500 to-teal-600 rounded-lg shadow-lg shadow-cyan-500/25 hover:shadow-cyan-500/40 hover:translate-y-[-1px] transition-all"
+              <Link
+                href="/register"
+                className="inline-flex h-9 items-center rounded-[var(--radius-control)] bg-brand-700 px-4 font-medium text-white transition-colors hover:bg-brand-800"
               >
-                Get Started
+                Get started
               </Link>
             </nav>
-
-            {/* Mobile menu button */}
-            <button className="md:hidden p-2 text-slate-600 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg">
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            </button>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1">
-        {children}
-      </main>
+      {/* ---------------------------------------------------------- Main content */}
+      <main className="flex-1">{children}</main>
 
-      {/* Footer */}
-      <footer className="bg-slate-900 text-slate-400">
-        <div className="mx-auto max-w-7xl px-6 py-12">
-          <div className="grid md:grid-cols-4 gap-8">
-            <div>
-              <div className="flex items-center gap-2 mb-4">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">M</span>
-                </div>
-                <span className="text-lg font-bold text-white">MediChain</span>
+      {/* ---------------------------------------------------------------- Footer */}
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto max-w-6xl px-6 py-10">
+          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="lg:col-span-2">
+              <div className="flex items-center gap-2.5">
+                <span className={WORDMARK}>M</span>
+                <span className="text-lg font-semibold tracking-tight text-slate-900">
+                  MediChain
+                </span>
               </div>
-              <p className="text-sm text-slate-500 leading-relaxed">
-                Modern pharma distribution platform for distributors, wholesalers, pharmacies and hospitals.
+              <p className="mt-3 max-w-sm text-sm leading-relaxed text-slate-500">
+                Modern pharma distribution platform for distributors, wholesalers, pharmacies
+                and hospitals.
               </p>
             </div>
+
             <div>
-              <h3 className="text-sm font-semibold text-white mb-4">Product</h3>
-              <ul className="space-y-2 text-sm">
-                <li><Link href="/products" className="hover:text-cyan-400 transition-colors">Catalogue</Link></li>
-                <li><Link href="/salt-search" className="hover:text-cyan-400 transition-colors">Salt Search</Link></li>
-                <li><Link href="#" className="hover:text-cyan-400 transition-colors">Pricing</Link></li>
+              <h2 className="text-sm font-semibold text-slate-900">Catalogue</h2>
+              <ul className="mt-3 space-y-2 text-sm text-slate-600">
+                <li>
+                  <Link href="/products" className="hover:text-brand-700">
+                    Browse products
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/salt-search" className="hover:text-brand-700">
+                    Search by salt
+                  </Link>
+                </li>
               </ul>
             </div>
+
             <div>
-              <h3 className="text-sm font-semibold text-white mb-4">Company</h3>
-              <ul className="space-y-2 text-sm">
-                <li><Link href="#" className="hover:text-cyan-400 transition-colors">About</Link></li>
-                <li><Link href="#" className="hover:text-cyan-400 transition-colors">Contact</Link></li>
-                <li><Link href="#" className="hover:text-cyan-400 transition-colors">Privacy</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-white mb-4">Support</h3>
-              <ul className="space-y-2 text-sm">
-                <li><Link href="#" className="hover:text-cyan-400 transition-colors">Help Center</Link></li>
-                <li><Link href="#" className="hover:text-cyan-400 transition-colors">Documentation</Link></li>
-                <li><Link href="#" className="hover:text-cyan-400 transition-colors">Status</Link></li>
+              <h2 className="text-sm font-semibold text-slate-900">Account</h2>
+              <ul className="mt-3 space-y-2 text-sm text-slate-600">
+                <li>
+                  <Link href="/login" className="hover:text-brand-700">
+                    Sign in
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/register" className="hover:text-brand-700">
+                    Create an account
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/forgot-password" className="hover:text-brand-700">
+                    Reset your password
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>
-          <div className="mt-8 pt-8 border-t border-slate-800 text-sm text-slate-500">
+
+          <p className="mt-8 border-t border-slate-200 pt-6 text-sm text-slate-500">
             © 2024 MediChain. All rights reserved.
-          </div>
+          </p>
         </div>
       </footer>
     </div>

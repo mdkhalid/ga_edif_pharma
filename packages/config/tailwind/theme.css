@@ -43,4 +43,30 @@
      corners on two screens" cannot happen. */
   --radius-card: 0.75rem;
   --radius-control: 0.5rem;
+
+  /* Motion. Defined as tokens so the website and the admin portal animate the
+     same way, and so the shared UI package can rely on `animate-skeleton`
+     existing wherever it is used. */
+  --animate-skeleton: skeleton-shimmer 1.5s infinite;
+  --animate-fade-in-up: fade-in-up 0.45s ease-out both;
+
+  @keyframes skeleton-shimmer {
+    0% {
+      background-position: 200% 0;
+    }
+    100% {
+      background-position: -200% 0;
+    }
+  }
+
+  @keyframes fade-in-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
 }

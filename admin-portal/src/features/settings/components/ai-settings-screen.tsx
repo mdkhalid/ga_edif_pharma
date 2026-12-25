@@ -3,7 +3,28 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, createAdminAiApi } from '@medichain/api-client';
-import { Button, Card, CardDescription, CardHeader, CardTitle, Input, Label } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+} from '@medichain/ui';
 import {
   Capability,
   type AiConfigSummary,
@@ -51,34 +72,69 @@ export function AiSettingsScreen() {
   });
 
   if (config.isPending) {
-    return <div className="h-40 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return (
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-4 w-full max-w-2xl" />
+        </div>
+        <Card>
+          <div className="space-y-4">
+            <Skeleton className="h-5 w-48" />
+            <div className="grid gap-4 sm:grid-cols-2">
+              {Array.from({ length: 6 }, (_, index) => (
+                <Skeleton key={index} className="h-16 w-full" />
+              ))}
+            </div>
+            <Skeleton className="h-24 w-full" />
+          </div>
+        </Card>
+        <Card>
+          <div className="space-y-3">
+            <Skeleton className="h-5 w-40" />
+            {Array.from({ length: 2 }, (_, index) => (
+              <Skeleton key={index} className="h-24 w-full" />
+            ))}
+          </div>
+        </Card>
+        <Card>
+          <div className="space-y-3">
+            <Skeleton className="h-5 w-48" />
+            {Array.from({ length: 3 }, (_, index) => (
+              <Skeleton key={index} className="h-10 w-full" />
+            ))}
+          </div>
+        </Card>
+      </div>
+    );
   }
 
   if (config.isError || config.data === undefined) {
     const forbidden = config.error instanceof ApiError && config.error.isForbidden;
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load AI configuration</CardTitle>
-          <CardDescription>
+      <div className="space-y-6">
+        <PageHeader
+          title="AI configuration"
+          description="Provider, model, budget and feature switches. Changes apply within 30 seconds and are recorded in the audit trail."
+        />
+        <Alert variant="danger">
+          <AlertTitle>Could not load AI configuration</AlertTitle>
+          <AlertDescription>
             {forbidden
               ? 'Your role needs the settings:read capability.'
               : 'Signing in again should fix it.'}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+          </AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">AI configuration</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Provider, model, budget and feature switches. Changes apply within 30 seconds and are
-          recorded in the audit trail.
-        </p>
-      </div>
+      <PageHeader
+        title="AI configuration"
+        description="Provider, model, budget and feature switches. Changes apply within 30 seconds and are recorded in the audit trail."
+      />
 
       <ConfigForm config={config.data} canWrite={canWrite} />
 
@@ -137,7 +193,7 @@ function ConfigForm({ config, canWrite }: { config: AiConfigSummary; canWrite: b
       </CardHeader>
 
       <form
-        className="mt-4 space-y-4"
+        className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
           setSaved(false);
@@ -222,7 +278,7 @@ function ConfigForm({ config, canWrite }: { config: AiConfigSummary; canWrite: b
               <input
                 id="ai-enabled"
                 type="checkbox"
-                className="size-4 rounded border-slate-300"
+                className="size-4 accent-brand-700"
                 checked={enabled}
                 disabled={!canWrite}
                 onChange={(event) => setEnabled(event.target.checked)}
@@ -244,7 +300,7 @@ function ConfigForm({ config, canWrite }: { config: AiConfigSummary; canWrite: b
                 <input
                   id={`ai-feature-${key}`}
                   type="checkbox"
-                  className="mt-0.5 size-4 rounded border-slate-300"
+                  className="mt-0.5 size-4 accent-brand-700"
                   checked={features[key]}
                   disabled={!canWrite}
                   onChange={(event) =>
@@ -260,8 +316,16 @@ function ConfigForm({ config, canWrite }: { config: AiConfigSummary; canWrite: b
           </div>
         </fieldset>
 
-        {error !== null && <p className="text-sm text-danger-600">{error}</p>}
-        {saved && <p className="text-sm text-green-700">Saved. It is live within 30 seconds.</p>}
+        {error !== null && (
+          <Alert variant="danger">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+        {saved && (
+          <Alert variant="success">
+            <AlertDescription>Saved. It is live within 30 seconds.</AlertDescription>
+          </Alert>
+        )}
 
         {canWrite && (
           <Button type="submit" disabled={save.isPending}>
@@ -283,7 +347,17 @@ function ProviderKeys({
   loading: boolean;
 }) {
   if (loading) {
-    return <div className="h-24 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return (
+      <Card>
+        <div className="space-y-3">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-4 w-full max-w-xl" />
+          {Array.from({ length: 2 }, (_, index) => (
+            <Skeleton key={index} className="h-24 w-full" />
+          ))}
+        </div>
+      </Card>
+    );
   }
 
   return (
@@ -295,9 +369,12 @@ function ProviderKeys({
         </CardDescription>
       </CardHeader>
 
-      <div className="mt-4 space-y-3">
+      <div className="space-y-3">
         {providers.length === 0 ? (
-          <p className="text-sm text-slate-500">No providers configured.</p>
+          <EmptyState
+            title="No providers configured"
+            description="Add a provider key to let AI features call it."
+          />
         ) : (
           providers.map((provider) => (
             <ProviderKeyRow key={provider.provider} provider={provider} canWrite={canWrite} />
@@ -353,16 +430,12 @@ function ProviderKeyRow({
   });
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-slate-200 p-4">
+    <Card variant="outlined" size="sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-slate-900">
+          <p className="flex items-center gap-2 text-sm font-medium text-slate-900">
             {provider.provider}
-            {provider.isDefault && (
-              <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-xs text-brand-700 ring-1 ring-brand-600/20">
-                default
-              </span>
-            )}
+            {provider.isDefault && <Badge variant="brand">default</Badge>}
           </p>
           <p className="mt-0.5 text-xs text-slate-500">
             {provider.hasKey
@@ -402,7 +475,11 @@ function ProviderKeyRow({
         )}
       </div>
 
-      {error !== null && <p className="mt-2 text-sm text-danger-600">{error}</p>}
+      {error !== null && (
+        <Alert variant="danger" className="mt-2">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
 
       {canWrite && editing && (
         <form
@@ -443,7 +520,7 @@ function ProviderKeyRow({
           </div>
         </form>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -455,7 +532,17 @@ function UsagePanel({
   loading: boolean;
 }) {
   if (loading) {
-    return <div className="h-24 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return (
+      <Card>
+        <div className="space-y-3">
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-4 w-full max-w-xl" />
+          {Array.from({ length: 3 }, (_, index) => (
+            <Skeleton key={index} className="h-10 w-full" />
+          ))}
+        </div>
+      </Card>
+    );
   }
   if (usage === undefined) return null;
 
@@ -469,34 +556,39 @@ function UsagePanel({
       </CardHeader>
 
       {usage.byFeature.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-500">No AI calls since this process started.</p>
+        <EmptyState
+          title="No AI calls yet"
+          description="No AI calls since this process started."
+        />
       ) : (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full rounded border border-slate-200 text-sm">
-            <thead>
-              <tr className="bg-slate-50 text-left">
-                <th className="p-3">Feature</th>
-                <th className="p-3">Calls</th>
-                <th className="p-3">Failures</th>
-                <th className="p-3">Tokens</th>
-                <th className="p-3">Cost (paisa)</th>
-                <th className="p-3">Avg latency</th>
-              </tr>
-            </thead>
-            <tbody>
-              {usage.byFeature.map((row) => (
-                <tr key={row.feature} className="border-t border-slate-200">
-                  <td className="p-3">{row.feature}</td>
-                  <td className="p-3">{row.calls}</td>
-                  <td className="p-3">{row.failures}</td>
-                  <td className="p-3">{row.tokensUsed}</td>
-                  <td className="p-3">{row.tokensCost.toFixed(2)}</td>
-                  <td className="p-3">{row.averageLatencyMs} ms</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableHeadCell>Feature</TableHeadCell>
+              <TableHeadCell className="text-right">Calls</TableHeadCell>
+              <TableHeadCell className="text-right">Failures</TableHeadCell>
+              <TableHeadCell className="text-right">Tokens</TableHeadCell>
+              <TableHeadCell className="text-right">Cost (paisa)</TableHeadCell>
+              <TableHeadCell className="text-right">Avg latency</TableHeadCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {usage.byFeature.map((row) => (
+              <TableRow key={row.feature}>
+                <TableCell>{row.feature}</TableCell>
+                <TableCell className="text-right tabular-nums">{row.calls}</TableCell>
+                <TableCell className="text-right tabular-nums">{row.failures}</TableCell>
+                <TableCell className="text-right tabular-nums">{row.tokensUsed}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {row.tokensCost.toFixed(2)}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {row.averageLatencyMs} ms
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
     </Card>
   );

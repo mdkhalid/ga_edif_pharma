@@ -1,7 +1,17 @@
 'use client';
 
 import { ApiError } from '@medichain/api-client';
-import { Button, Card, CardDescription, CardHeader, CardTitle, Input, Label } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Button,
+  Card,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+} from '@medichain/ui';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -27,6 +37,26 @@ import { fieldErrors, verifySchema } from '@/features/auth/schemas';
  * `AUTH_EXPOSE_OTP_IN_RESPONSE=true`. It exists so this flow is drivable without an
  * email or SMS transport; it is shown with a warning and never stored.
  */
+
+/**
+ * Placeholder for the card the form renders into, so the Suspense boundary reserves
+ * the same space the finished screen occupies.
+ */
+function AuthCardSkeleton() {
+  return (
+    <Card variant="elevated" size="lg" className="w-full" aria-hidden="true">
+      <Skeleton className="h-11 w-11" />
+      <Skeleton className="mt-5 h-7 w-56" />
+      <Skeleton className="mt-2 h-4 w-full max-w-xs" />
+      <div className="mt-6 space-y-4">
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+      </div>
+    </Card>
+  );
+}
+
 function VerifyForm() {
   const router = useRouter();
   const identifierFromUrl = useSearchParams().get('identifier') ?? '';
@@ -98,34 +128,53 @@ function VerifyForm() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Verify your email</CardTitle>
-        <CardDescription>
-          Enter the six-digit code we sent you. The code expires shortly and can only be used once.
-        </CardDescription>
-      </CardHeader>
+    <Card variant="elevated" size="lg" className="w-full">
+      <PageHeader
+        title="Verify your email"
+        description="Enter the six-digit code we sent you. The code expires shortly and can only be used once."
+        className="mb-6"
+      />
 
       {devCode !== null && (
-        <p className="mb-4 rounded-[var(--radius-control)] bg-warning-500/10 p-3 text-sm text-slate-700">
-          <strong>Development only.</strong> No email or SMS transport is configured, so the API
-          returned the code directly: <span className="font-mono">{devCode}</span>
-        </p>
+        <Alert
+          variant="warning"
+          className="mb-5"
+          icon={
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
+              />
+            </svg>
+          }
+        >
+          <AlertTitle>Development only</AlertTitle>
+          <AlertDescription>
+            No email or SMS transport is configured, so the API returned the code directly:{' '}
+            <span className="font-mono">{devCode}</span>
+          </AlertDescription>
+        </Alert>
       )}
 
       <form ref={formRef} onSubmit={handleSubmit} className="space-y-4" noValidate>
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <Label htmlFor="identifier">Email or phone</Label>
           <Input
             id="identifier"
             name="identifier"
             defaultValue={identifierFromUrl}
             autoComplete="username"
+            invalid={fieldError['identifier'] !== undefined}
+            aria-describedby={
+              fieldError['identifier'] === undefined ? undefined : 'identifier-error'
+            }
           />
           <FieldMessage id="identifier-error" message={fieldError['identifier']} />
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <Label htmlFor="code">Six-digit code</Label>
           <Input
             id="code"
@@ -134,14 +183,28 @@ function VerifyForm() {
             autoComplete="one-time-code"
             maxLength={6}
             invalid={fieldError['code'] !== undefined}
+            aria-describedby={fieldError['code'] === undefined ? undefined : 'code-error'}
           />
           <FieldMessage id="code-error" message={fieldError['code']} />
         </div>
 
         {formError !== null && (
-          <p role="alert" className="text-sm text-danger-500">
-            {formError}
-          </p>
+          <Alert
+            variant="danger"
+            icon={
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+              </svg>
+            }
+          >
+            <AlertTitle>We could not verify that code</AlertTitle>
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
         )}
 
         <Button type="submit" loading={submitting} className="w-full">
@@ -149,14 +212,16 @@ function VerifyForm() {
         </Button>
       </form>
 
-      <div className="mt-6 flex items-center justify-between text-sm">
-        <button
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <Button
           type="button"
-          className="font-medium text-brand-700 hover:underline"
+          variant="ghost"
+          size="sm"
+          className="text-brand-700 hover:bg-brand-50 hover:text-brand-800"
           onClick={handleResend}
         >
           Send a new code
-        </button>
+        </Button>
         <Link href="/login" className="text-slate-600 hover:underline">
           Back to sign in
         </Link>
@@ -167,7 +232,7 @@ function VerifyForm() {
 
 export default function VerifyPage() {
   return (
-    <Suspense fallback={<Card>Loading…</Card>}>
+    <Suspense fallback={<AuthCardSkeleton />}>
       <VerifyForm />
     </Suspense>
   );

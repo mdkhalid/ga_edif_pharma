@@ -3,15 +3,16 @@ import type { ReactNode } from 'react';
 /** Layout for the staff sign-in screen: centred, with no shell or navigation. */
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-dvh flex flex-col bg-slate-50">
+    <div className="relative flex min-h-dvh flex-col bg-slate-50">
       {/* Background decoration */}
-      <div className="fixed inset-0 bg-gradient-to-br from-slate-50 via-white to-cyan-50/30 pointer-events-none" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-br from-slate-50 via-white to-brand-50"
+      />
 
       {/* Main content */}
-      <main className="flex-1 flex items-center justify-center px-6 py-12 relative z-10">
-        <div className="w-full max-w-md">
-          {children}
-        </div>
+      <main className="relative z-10 flex flex-1 items-center justify-center px-6 py-12">
+        <div className="w-full max-w-md">{children}</div>
       </main>
 
       {/* Footer */}

@@ -2,7 +2,28 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, CardHeader, CardTitle, CardDescription, Input, Label } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+  type BadgeVariant,
+} from '@medichain/ui';
 import { createCatalogApi } from '@medichain/api-client';
 import { Capability, ProductStatus, ScheduleClass } from '@medichain/shared-types';
 
@@ -27,11 +48,16 @@ const STATUS_LABELS: Record<string, string> = {
   [ProductStatus.ARCHIVED]: 'Archived',
 };
 
-const STATUS_TONE: Record<string, string> = {
-  [ProductStatus.ACTIVE]: 'bg-green-50 text-green-700 ring-green-600/20',
-  [ProductStatus.INACTIVE]: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-  [ProductStatus.ARCHIVED]: 'bg-slate-100 text-slate-600 ring-slate-500/20',
+/** Status colour — derived from the status, so every list agrees on it. */
+const STATUS_VARIANTS: Record<string, BadgeVariant> = {
+  [ProductStatus.ACTIVE]: 'success',
+  [ProductStatus.INACTIVE]: 'warning',
+  [ProductStatus.ARCHIVED]: 'neutral',
 };
+
+/** Selects have no shared primitive, so they borrow the Input ring and focus treatment. */
+const SELECT_CLASS =
+  'h-10 w-full rounded-[var(--radius-control)] bg-white px-3 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700';
 
 /**
  * Catalogue browse, with create and edit wired to the backend that already
@@ -73,17 +99,21 @@ export function CatalogueBrowseScreen() {
   });
 
   if (products.isPending) {
-    return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return <CatalogueSkeleton />;
   }
 
   if (products.isError || products.data === undefined) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load the catalogue</CardTitle>
-          <CardDescription>Signing in again should fix it.</CardDescription>
-        </CardHeader>
-      </Card>
+      <div className="space-y-6">
+        <PageHeader
+          title="Catalogue"
+          description="Search the catalogue, add a product, and correct a price or lifecycle status."
+        />
+        <Alert variant="danger" icon={<WarningIcon />}>
+          <AlertTitle>Could not load the catalogue</AlertTitle>
+          <AlertDescription>Signing in again should fix it.</AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -92,35 +122,33 @@ export function CatalogueBrowseScreen() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Catalogue</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {pageData.meta.total} product{pageData.meta.total === 1 ? '' : 's'} in the catalogue.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {canWrite && (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setShowCategories((open) => !open)}
-            >
-              {showCategories ? 'Hide categories' : 'Categories'}
-            </Button>
-          )}
-          {canImport && (
-            <Button size="sm" variant="secondary" onClick={() => setShowImport((open) => !open)}>
-              {showImport ? 'Hide import' : 'Import CSV'}
-            </Button>
-          )}
-          {canWrite && !showCreate && (
-            <Button size="sm" onClick={() => setShowCreate(true)}>
-              New product
-            </Button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="Catalogue"
+        description={`${pageData.meta.total} product${pageData.meta.total === 1 ? '' : 's'} in the catalogue.`}
+        actions={
+          <>
+            {canWrite && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setShowCategories((open) => !open)}
+              >
+                {showCategories ? 'Hide categories' : 'Categories'}
+              </Button>
+            )}
+            {canImport && (
+              <Button size="sm" variant="secondary" onClick={() => setShowImport((open) => !open)}>
+                {showImport ? 'Hide import' : 'Import CSV'}
+              </Button>
+            )}
+            {canWrite && !showCreate && (
+              <Button size="sm" leadingIcon={<PlusIcon />} onClick={() => setShowCreate(true)}>
+                New product
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {canWrite && showCategories && <CatalogueCategoriesPanel />}
 
@@ -136,112 +164,116 @@ export function CatalogueBrowseScreen() {
 
       {canImport && showImport && <CatalogueImportForm onImported={() => setPage(1)} />}
 
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="max-w-sm space-y-1.5">
-          <Label htmlFor="catalog-search">Search by name</Label>
-          <Input
-            id="catalog-search"
-            value={search}
-            placeholder="e.g. Paracetamol"
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-          />
+      <Card variant="outlined" size="sm">
+        <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="catalog-search">Search by name</Label>
+            <Input
+              id="catalog-search"
+              value={search}
+              placeholder="e.g. Paracetamol"
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="catalog-category">Category</Label>
+            <select
+              id="catalog-category"
+              className={SELECT_CLASS}
+              value={categoryId}
+              onChange={(event) => {
+                setCategoryId(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="ALL">All</option>
+              {(categories.data?.data ?? []).map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="catalog-category">Category</Label>
-          <select
-            id="catalog-category"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-            value={categoryId}
-            onChange={(event) => {
-              setCategoryId(event.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="ALL">All</option>
-            {(categories.data?.data ?? []).map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      </Card>
 
       {rows.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>No products match</CardTitle>
-            <CardDescription>Try a different name.</CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          icon={<PackageIcon />}
+          title="No products match"
+          description="Try a different name."
+        />
       ) : (
         <Card>
           <CardHeader>
             <CardTitle>Products</CardTitle>
           </CardHeader>
-          <div className="overflow-x-auto">
-            <table className="w-full rounded border border-slate-200">
-              <thead>
-                <tr className="border-b border-slate-200">
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Name</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Schedule</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Category</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Price</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Status</th>
-                  {canWrite && <th className="p-3 text-left text-sm font-medium text-slate-600">Actions</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((product) => (
-                  <tr key={product.id} className="border-b border-slate-100">
-                    <td className="p-3 text-sm font-medium text-slate-900">{product.name}</td>
-                    <td className="p-3 text-sm text-slate-500">
-                      {SCHEDULE_LABELS[product.schedule] ?? product.schedule}
-                    </td>
-                    <td className="p-3 text-sm text-slate-500">
-                      {product.categoryId === null
-                        ? '—'
-                        : categories.data?.data.find((c) => c.id === product.categoryId)?.name ?? '—'}
-                    </td>
-                    <td className="p-3 text-sm text-slate-500">₹{product.price.toString()}</td>
-                    <td className="p-3">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-                          STATUS_TONE[product.status] ?? 'bg-slate-100 text-slate-600 ring-slate-500/20'
-                        }`}
+          <Table className="shadow-none ring-0">
+            <TableHead>
+              <TableRow>
+                <TableHeadCell>Name</TableHeadCell>
+                <TableHeadCell>Schedule</TableHeadCell>
+                <TableHeadCell>Category</TableHeadCell>
+                <TableHeadCell className="text-right">Price</TableHeadCell>
+                <TableHeadCell>Status</TableHeadCell>
+                {canWrite && <TableHeadCell>Actions</TableHeadCell>}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((product) => (
+                <TableRow key={product.id}>
+                  <TableCell className="font-medium text-slate-900">{product.name}</TableCell>
+                  <TableCell className="text-slate-500">
+                    {SCHEDULE_LABELS[product.schedule] ?? product.schedule}
+                  </TableCell>
+                  <TableCell className="text-slate-500">
+                    {product.categoryId === null
+                      ? '—'
+                      : (categories.data?.data.find((c) => c.id === product.categoryId)?.name ?? '—')}
+                  </TableCell>
+                  <TableCell className="text-right text-slate-500">
+                    ₹{product.price.toString()}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={STATUS_VARIANTS[product.status] ?? 'neutral'}>
+                      {STATUS_LABELS[product.status] ?? product.status}
+                    </Badge>
+                  </TableCell>
+                  {canWrite && (
+                    <TableCell>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setEditingId(product.id)}
                       >
-                        {STATUS_LABELS[product.status] ?? product.status}
-                      </span>
-                    </td>
-                    {canWrite && (
-                      <td className="p-3">
-                        <Button size="sm" variant="secondary" onClick={() => setEditingId(product.id)}>
-                          Edit
-                        </Button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                        Edit
+                      </Button>
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </Card>
       )}
 
-      {canWrite && editingId !== null && rows.length > 0 && (() => {
-        const product = rows.find((p) => p.id === editingId);
-        if (product === undefined) return null;
-        return (
-          <ProductEditDialog
-            product={product}
-            categories={categories.data?.data ?? []}
-            onClose={() => setEditingId(null)}
-          />
-        );
-      })()}
+      {canWrite &&
+        editingId !== null &&
+        rows.length > 0 &&
+        (() => {
+          const product = rows.find((p) => p.id === editingId);
+          if (product === undefined) return null;
+          return (
+            <ProductEditDialog
+              product={product}
+              categories={categories.data?.data ?? []}
+              onClose={() => setEditingId(null)}
+            />
+          );
+        })()}
 
       <div className="flex items-center justify-between text-sm text-slate-500">
         <span>
@@ -253,6 +285,7 @@ export function CatalogueBrowseScreen() {
             variant="secondary"
             disabled={!pageData.meta.hasPrev}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
+            aria-label="Previous page"
           >
             Previous
           </Button>
@@ -261,11 +294,96 @@ export function CatalogueBrowseScreen() {
             variant="secondary"
             disabled={!pageData.meta.hasNext}
             onClick={() => setPage((p) => p + 1)}
+            aria-label="Next page"
           >
             Next
           </Button>
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * A placeholder that mirrors the loaded screen — heading, filters and table rows —
+ * so the page does not jump when the catalogue arrives.
+ */
+function CatalogueSkeleton() {
+  return (
+    <div className="space-y-6">
+      <span className="sr-only" role="status">
+        Loading the catalogue…
+      </span>
+      <div className="space-y-6" aria-hidden="true">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-48" />
+          <Skeleton className="h-4 w-72" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-10" />
+          <Skeleton className="h-10" />
+          <Skeleton className="h-10" />
+        </div>
+        <div className="overflow-hidden rounded-[var(--radius-card)] bg-white ring-1 ring-slate-200">
+          <Skeleton className="h-10 w-full rounded-none" />
+          {[0, 1, 2, 3, 4, 5].map((row) => (
+            <Skeleton key={row} className="h-14 w-full rounded-none" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+    </svg>
+  );
+}
+
+function PackageIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"
+      />
+    </svg>
+  );
+}
+
+function WarningIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"
+      />
+    </svg>
   );
 }

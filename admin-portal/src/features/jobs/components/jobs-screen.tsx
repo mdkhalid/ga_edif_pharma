@@ -3,17 +3,36 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, createJobsApi } from '@medichain/api-client';
-import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+  type BadgeVariant,
+} from '@medichain/ui';
 import type { OutboxStatus } from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
 
-const STATUS_TONE: Record<string, string> = {
-  PENDING: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-  PROCESSING: 'bg-blue-50 text-blue-700 ring-blue-600/20',
-  PUBLISHED: 'bg-green-50 text-green-700 ring-green-600/20',
-  FAILED: 'bg-red-50 text-red-700 ring-red-600/20',
-  DEAD: 'bg-red-50 text-red-700 ring-red-600/20',
+const STATUS_VARIANT: Record<string, BadgeVariant> = {
+  PENDING: 'warning',
+  PROCESSING: 'brand',
+  PUBLISHED: 'success',
+  FAILED: 'danger',
+  DEAD: 'danger',
 };
 
 const STATUSES: readonly OutboxStatus[] = [
@@ -58,22 +77,47 @@ export function JobsScreen() {
   });
 
   if (jobs.isPending) {
-    return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return (
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-40" />
+          <Skeleton className="h-4 w-full max-w-2xl" />
+        </div>
+        <Card>
+          <div className="flex flex-wrap items-end gap-4">
+            {Array.from({ length: 3 }, (_, index) => (
+              <Skeleton key={index} className="h-16 w-56" />
+            ))}
+          </div>
+        </Card>
+        <Card>
+          <div className="space-y-3">
+            {Array.from({ length: 6 }, (_, index) => (
+              <Skeleton key={index} className="h-12 w-full" />
+            ))}
+          </div>
+        </Card>
+      </div>
+    );
   }
 
   if (jobs.isError || jobs.data === undefined) {
     const forbidden = jobs.error instanceof ApiError && jobs.error.isForbidden;
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load the job queue</CardTitle>
-          <CardDescription>
+      <div className="space-y-6">
+        <PageHeader
+          title="Jobs"
+          description="Read-only: retries and purges are not available here."
+        />
+        <Alert variant="danger">
+          <AlertTitle>Could not load the job queue</AlertTitle>
+          <AlertDescription>
             {forbidden
               ? 'Your role needs the job:manage capability.'
               : 'Check the filters below; signing in again may also fix it.'}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+          </AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -81,129 +125,130 @@ export function JobsScreen() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Jobs</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {pageData.meta.total} outbox event{pageData.meta.total === 1 ? '' : 's'} in this
-          tenant. Read-only: retries and purges are not available here.
-        </p>
-      </div>
+      <PageHeader
+        title="Jobs"
+        description={`${pageData.meta.total} outbox event${
+          pageData.meta.total === 1 ? '' : 's'
+        } in this tenant. Read-only: retries and purges are not available here.`}
+      />
 
-      <form
-        className="flex flex-wrap items-end gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          setEventType(String(form.get('eventType') ?? '').trim());
-          setAggregateType(String(form.get('aggregateType') ?? '').trim());
-          setPage(1);
-        }}
-      >
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="jobs-status">
-            Status
-          </label>
-          <select
-            id="jobs-status"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value as typeof status);
-              setPage(1);
-            }}
-          >
-            <option value="ALL">All</option>
-            {STATUSES.map((value) => (
-              <option key={value} value={value}>
-                {value.toLowerCase()}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="jobs-event">
-            Event type
-          </label>
-          <input
-            id="jobs-event"
-            name="eventType"
-            maxLength={120}
-            defaultValue={eventType}
-            placeholder="e.g. order.placed"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="jobs-aggregate">
-            Aggregate type
-          </label>
-          <input
-            id="jobs-aggregate"
-            name="aggregateType"
-            maxLength={80}
-            defaultValue={aggregateType}
-            placeholder="e.g. CustomerOrder"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        <Button size="sm" type="submit">
-          Filter
-        </Button>
-      </form>
+      <Card>
+        <form
+          className="flex flex-wrap items-end gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            setEventType(String(form.get('eventType') ?? '').trim());
+            setAggregateType(String(form.get('aggregateType') ?? '').trim());
+            setPage(1);
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="jobs-status">Status</Label>
+            <select
+              id="jobs-status"
+              className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm text-slate-900"
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value as typeof status);
+                setPage(1);
+              }}
+            >
+              <option value="ALL">All</option>
+              {STATUSES.map((value) => (
+                <option key={value} value={value}>
+                  {value.toLowerCase()}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="jobs-event">Event type</Label>
+            <Input
+              id="jobs-event"
+              name="eventType"
+              maxLength={120}
+              defaultValue={eventType}
+              placeholder="e.g. order.placed"
+              className="w-64"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="jobs-aggregate">Aggregate type</Label>
+            <Input
+              id="jobs-aggregate"
+              name="aggregateType"
+              maxLength={80}
+              defaultValue={aggregateType}
+              placeholder="e.g. CustomerOrder"
+              className="w-64"
+            />
+          </div>
+          <Button size="sm" type="submit">
+            Filter
+          </Button>
+        </form>
+      </Card>
 
       {pageData.data.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>No jobs match</CardTitle>
-            <CardDescription>Try a broader filter or clear it.</CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          icon={
+            <svg
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+          }
+          title="No jobs match"
+          description="Try a broader filter or clear it."
+        />
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full rounded border border-slate-200 text-sm">
-              <thead>
-                <tr className="bg-slate-50 text-left">
-                  <th className="p-3">Created</th>
-                  <th className="p-3">Event</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Attempts</th>
-                  <th className="p-3">Published</th>
-                  <th className="p-3">Last error</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pageData.data.map((job) => (
-                  <tr key={job.id} className="border-t border-slate-200">
-                    <td className="p-3 text-slate-500">{formatDate(job.createdAt)}</td>
-                    <td className="p-3">
-                      <span className="font-mono text-xs text-slate-900">{job.eventType}</span>
-                      <span className="block text-xs text-slate-500">
-                        {job.aggregateType} · {job.aggregateId.slice(0, 8)}
-                      </span>
-                    </td>
-                    <td className="p-3">
-                      <span
-                        className={`rounded-full px-2 py-1 text-xs ring-1 ${
-                          STATUS_TONE[job.status] ?? 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {job.status.toLowerCase()}
-                      </span>
-                    </td>
-                    <td className="p-3 text-slate-700">
-                      {job.attempts}/{job.maxAttempts}
-                    </td>
-                    <td className="p-3 text-slate-500">{formatDate(job.publishedAt)}</td>
-                    <td className="max-w-xs truncate p-3 text-slate-500" title={job.lastError ?? ''}>
-                      {job.lastError ?? '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableHeadCell>Created</TableHeadCell>
+              <TableHeadCell>Event</TableHeadCell>
+              <TableHeadCell>Status</TableHeadCell>
+              <TableHeadCell className="text-right">Attempts</TableHeadCell>
+              <TableHeadCell>Published</TableHeadCell>
+              <TableHeadCell>Last error</TableHeadCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {pageData.data.map((job) => (
+              <TableRow key={job.id}>
+                <TableCell className="text-slate-500">{formatDate(job.createdAt)}</TableCell>
+                <TableCell>
+                  <span className="font-mono text-xs text-slate-900">{job.eventType}</span>
+                  <span className="block text-xs text-slate-500">
+                    {job.aggregateType} · {job.aggregateId.slice(0, 8)}
+                  </span>
+                </TableCell>
+                <TableCell>
+                  <Badge variant={STATUS_VARIANT[job.status] ?? 'neutral'}>
+                    {job.status.toLowerCase()}
+                  </Badge>
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {job.attempts}/{job.maxAttempts}
+                </TableCell>
+                <TableCell className="text-slate-500">{formatDate(job.publishedAt)}</TableCell>
+                <TableCell className="max-w-xs truncate text-slate-500" title={job.lastError ?? ''}>
+                  {job.lastError ?? '—'}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
 
       <div className="flex items-center justify-between text-sm text-slate-500">

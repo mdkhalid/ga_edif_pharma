@@ -7,6 +7,15 @@
 @import 'tailwindcss';
 @import '@medichain/config/tailwind/theme.css';
 
+/*
+  The shared UI package lives outside this app, so Tailwind's automatic source
+  detection never sees its class names and every utility used only there is
+  dropped from the compiled CSS — the Card's `p-6` padding was missing this way,
+  which is why cards rendered with no padding at all.
+*/
+@source '../../../packages/ui/src';
+@source '../../../packages/config/tailwind';
+
 /* Custom CSS variables for additional design tokens */
 :root {
   /* Gradients */
@@ -33,48 +42,56 @@
 
 /* ============ Base & Body ============ */
 
-html {
-  scroll-behavior: smooth;
-}
+/*
+  Element defaults live in `@layer base` on purpose.
 
-body {
-  background: #f8fafc;
-  color: #0f172a;
-  font-feature-settings: 'rlig' 'calt';
-  font-kerning: auto;
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
-}
+  Unlayered CSS beats every layered rule regardless of specificity, so an
+  unlayered `a { color: inherit }` overrode Tailwind's `text-white` and rendered
+  button-styled links dark-on-dark, and an unlayered `:focus-visible` background
+  tinted focused buttons. Inside `base`, utilities win the way they are meant to.
+*/
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
 
-/* ============ Focus Visible ============ */
+  body {
+    background: #f8fafc;
+    color: #0f172a;
+    font-feature-settings: 'rlig' 'calt';
+    font-kerning: auto;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+  }
 
-:focus-visible {
-  outline: 2px solid #0891b2;
-  outline-offset: 2px;
-  border-radius: 0.5rem;
-  background: rgba(8, 145, 178, 0.05);
-}
+  /* ============ Focus Visible ============ */
 
-/* ============ Links ============ */
+  :focus-visible {
+    outline: 2px solid #0891b2;
+    outline-offset: 2px;
+  }
 
-a {
-  color: inherit;
-  text-decoration: none;
-  transition: var(--transition-smooth);
-}
+  /* ============ Links ============ */
 
-a:hover {
-  color: #0891b2;
-}
+  a {
+    color: inherit;
+    text-decoration: none;
+    transition: var(--transition-smooth);
+  }
 
-/* ============ Buttons ============ */
+  a:hover {
+    color: #0891b2;
+  }
 
-button {
-  font-family: inherit;
-  font-feature-settings: inherit;
-  line-height: inherit;
+  /* ============ Buttons ============ */
+
+  button {
+    font-family: inherit;
+    font-feature-settings: inherit;
+    line-height: inherit;
+  }
 }
 
 .btn {

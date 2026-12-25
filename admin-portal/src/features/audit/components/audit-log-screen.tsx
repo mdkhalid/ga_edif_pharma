@@ -3,19 +3,74 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, createAuditApi } from '@medichain/api-client';
-import { Button, Card, CardDescription, CardHeader, CardTitle } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  PageHeader,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+  type BadgeVariant,
+} from '@medichain/ui';
 import type { AuditLogSummary, AuditOutcome } from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
 
-const OUTCOME_TONE: Record<string, string> = {
-  SUCCESS: 'bg-green-50 text-green-700 ring-green-600/20',
-  FAILURE: 'bg-red-50 text-red-700 ring-red-600/20',
+const OUTCOME_VARIANT: Record<string, BadgeVariant> = {
+  SUCCESS: 'success',
+  FAILURE: 'danger',
 };
+
+/**
+ * Chrome for the native `<select>` elements. The design system has no select
+ * primitive yet, so the control is styled from the same tokens as `Input`
+ * instead of being left to the browser default.
+ */
+const SELECT_CLASS =
+  'block h-10 w-full rounded-[var(--radius-control)] bg-white px-3 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700';
 
 function formatValue(value: unknown): string {
   if (value === null || value === undefined) return '—';
   return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+}
+
+/** Mirrors the final table: a header strip, then one block per row. */
+function TableSkeleton({ columns, rows = 6 }: { columns: number; rows?: number }) {
+  return (
+    <Card>
+      <div className="space-y-4" aria-hidden="true">
+        <div className="flex flex-wrap gap-6">
+          {Array.from({ length: columns }, (_, index) => (
+            <Skeleton key={index} className="h-3 w-20" />
+          ))}
+        </div>
+        {Array.from({ length: rows }, (_, row) => (
+          <div key={row} className="flex flex-wrap items-center gap-6">
+            {Array.from({ length: columns }, (_, cell) => (
+              <Skeleton key={cell} className="h-4 w-24" />
+            ))}
+          </div>
+        ))}
+      </div>
+      <span className="sr-only" role="status">
+        Loading the audit trail…
+      </span>
+    </Card>
+  );
 }
 
 /**
@@ -50,22 +105,34 @@ export function AuditLogScreen() {
   });
 
   if (logs.isPending) {
-    return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Audit trail"
+          description="The append-only record of every audited action in this tenant."
+        />
+        <TableSkeleton columns={7} />
+      </div>
+    );
   }
 
   if (logs.isError || logs.data === undefined) {
     const forbidden = logs.error instanceof ApiError && logs.error.isForbidden;
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load the audit trail</CardTitle>
-          <CardDescription>
+      <div className="space-y-6">
+        <PageHeader
+          title="Audit trail"
+          description="The append-only record of every audited action in this tenant."
+        />
+        <Alert variant="danger">
+          <AlertTitle>Could not load the audit trail</AlertTitle>
+          <AlertDescription>
             {forbidden
               ? 'Your role needs the audit:read capability.'
               : 'Check the filters below; signing in again may also fix it.'}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+          </AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -74,155 +141,153 @@ export function AuditLogScreen() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Audit trail</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {pageData.meta.total} append-only entr{pageData.meta.total === 1 ? 'y' : 'ies'}. A
-          correlation id ties an entry to the logs and traces of the request that produced it.
-        </p>
-      </div>
+      <PageHeader
+        title="Audit trail"
+        description={
+          <>
+            {pageData.meta.total} append-only entr{pageData.meta.total === 1 ? 'y' : 'ies'}. A
+            correlation id ties an entry to the logs and traces of the request that produced it.
+          </>
+        }
+      />
 
-      <form
-        className="flex flex-wrap items-end gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          setAction(String(form.get('action') ?? '').trim());
-          setEntity(String(form.get('entity') ?? '').trim());
-          setCorrelationId(String(form.get('correlationId') ?? '').trim());
-          setPage(1);
-        }}
-      >
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="audit-action">
-            Action
-          </label>
-          <input
-            id="audit-action"
-            name="action"
-            maxLength={120}
-            defaultValue={action}
-            placeholder="e.g. auth.login"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="audit-entity">
-            Entity
-          </label>
-          <input
-            id="audit-entity"
-            name="entity"
-            maxLength={80}
-            defaultValue={entity}
-            placeholder="e.g. Order"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="audit-outcome">
-            Outcome
-          </label>
-          <select
-            id="audit-outcome"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-            value={outcome}
-            onChange={(event) => {
-              setOutcome(event.target.value as typeof outcome);
-              setPage(1);
-            }}
-          >
-            <option value="ALL">All</option>
-            <option value="SUCCESS">Success</option>
-            <option value="FAILURE">Failure</option>
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700" htmlFor="audit-correlation">
-            Correlation id
-          </label>
-          <input
-            id="audit-correlation"
-            name="correlationId"
-            maxLength={64}
-            defaultValue={correlationId}
-            placeholder="Exact id"
-            className="h-10 rounded-[var(--radius-control)] border border-slate-300 bg-white px-3 text-sm"
-          />
-        </div>
-        <Button size="sm" type="submit">
-          Filter
-        </Button>
-      </form>
+      <Card size="sm">
+        <form
+          className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            setAction(String(form.get('action') ?? '').trim());
+            setEntity(String(form.get('entity') ?? '').trim());
+            setCorrelationId(String(form.get('correlationId') ?? '').trim());
+            setPage(1);
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="audit-action">Action</Label>
+            <Input
+              id="audit-action"
+              name="action"
+              maxLength={120}
+              defaultValue={action}
+              placeholder="e.g. auth.login"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="audit-entity">Entity</Label>
+            <Input
+              id="audit-entity"
+              name="entity"
+              maxLength={80}
+              defaultValue={entity}
+              placeholder="e.g. Order"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="audit-outcome">Outcome</Label>
+            <select
+              id="audit-outcome"
+              className={SELECT_CLASS}
+              value={outcome}
+              onChange={(event) => {
+                setOutcome(event.target.value as typeof outcome);
+                setPage(1);
+              }}
+            >
+              <option value="ALL">All</option>
+              <option value="SUCCESS">Success</option>
+              <option value="FAILURE">Failure</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="audit-correlation">Correlation id</Label>
+            <Input
+              id="audit-correlation"
+              name="correlationId"
+              maxLength={64}
+              defaultValue={correlationId}
+              placeholder="Exact id"
+            />
+          </div>
+          <Button type="submit">Filter</Button>
+        </form>
+      </Card>
 
       {rows.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>No entries match</CardTitle>
-            <CardDescription>Try a broader action or clear the filters.</CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          title="No entries match"
+          description="Try a broader action or clear the filters."
+          icon={
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+              <path d="M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1H9z" />
+              <path d="M9 12h6M9 16h4" />
+            </svg>
+          }
+        />
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full rounded border border-slate-200 text-sm">
-              <thead>
-                <tr className="bg-slate-50 text-left">
-                  <th className="p-3">When</th>
-                  <th className="p-3">Action</th>
-                  <th className="p-3">Outcome</th>
-                  <th className="p-3">Actor</th>
-                  <th className="p-3">Entity</th>
-                  <th className="p-3">Correlation</th>
-                  <th className="p-3">Detail</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((entry) => (
-                  <tr key={entry.id} className="border-t border-slate-200">
-                    <td className="p-3 text-slate-500">
-                      {new Date(entry.createdAt).toLocaleString()}
-                    </td>
-                    <td className="p-3 font-mono text-xs text-slate-900">{entry.action}</td>
-                    <td className="p-3">
-                      <span
-                        className={`rounded-full px-2 py-1 text-xs ring-1 ${
-                          OUTCOME_TONE[entry.outcome] ?? 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {entry.outcome.toLowerCase()}
-                      </span>
-                    </td>
-                    <td className="p-3">
-                      {entry.actorEmail ?? entry.actorId ?? entry.actorType}
-                      <span className="block text-xs text-slate-500">
-                        {entry.actorRole ?? entry.actorType}
-                      </span>
-                    </td>
-                    <td className="p-3 text-slate-500">
-                      {entry.entity ?? '—'}
-                      {entry.entityId !== null ? (
-                        <span className="block font-mono text-xs">{entry.entityId.slice(0, 8)}</span>
-                      ) : null}
-                    </td>
-                    <td className="p-3 font-mono text-xs text-slate-500">
-                      {entry.correlationId ?? '—'}
-                    </td>
-                    <td className="p-3">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setOpenId(openId === entry.id ? null : entry.id)}
-                      >
-                        {openId === entry.id ? 'Hide' : 'View'}
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableHeadCell>When</TableHeadCell>
+              <TableHeadCell>Action</TableHeadCell>
+              <TableHeadCell>Outcome</TableHeadCell>
+              <TableHeadCell>Actor</TableHeadCell>
+              <TableHeadCell>Entity</TableHeadCell>
+              <TableHeadCell>Correlation</TableHeadCell>
+              <TableHeadCell>Detail</TableHeadCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.map((entry) => (
+              <TableRow key={entry.id}>
+                <TableCell className="whitespace-nowrap text-slate-500">
+                  {new Date(entry.createdAt).toLocaleString()}
+                </TableCell>
+                <TableCell className="font-mono text-xs text-slate-900">{entry.action}</TableCell>
+                <TableCell>
+                  <Badge variant={OUTCOME_VARIANT[entry.outcome] ?? 'neutral'}>
+                    {entry.outcome.toLowerCase()}
+                  </Badge>
+                </TableCell>
+                <TableCell>
+                  {entry.actorEmail ?? entry.actorId ?? entry.actorType}
+                  <span className="block text-xs text-slate-500">
+                    {entry.actorRole ?? entry.actorType}
+                  </span>
+                </TableCell>
+                <TableCell className="text-slate-500">
+                  {entry.entity ?? '—'}
+                  {entry.entityId !== null ? (
+                    <span className="block font-mono text-xs">{entry.entityId.slice(0, 8)}</span>
+                  ) : null}
+                </TableCell>
+                <TableCell className="font-mono text-xs text-slate-500">
+                  {entry.correlationId ?? '—'}
+                </TableCell>
+                <TableCell>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    aria-expanded={openId === entry.id}
+                    onClick={() => setOpenId(openId === entry.id ? null : entry.id)}
+                  >
+                    {openId === entry.id ? 'Hide' : 'View'}
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
 
       {openId !== null && (
@@ -232,7 +297,7 @@ export function AuditLogScreen() {
         />
       )}
 
-      <div className="flex items-center justify-between text-sm text-slate-500">
+      <div className="flex flex-col gap-3 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
         <span>
           Page {pageData.meta.page} of {pageData.meta.totalPages}
         </span>
@@ -274,30 +339,54 @@ function AuditDetail({
           The diff and metadata are shown as written; the trail cannot be edited from here.
         </CardDescription>
       </CardHeader>
-      <div className="space-y-4 px-6 pb-6 text-sm">
+      <div className="space-y-4 text-sm">
         {entry === null ? (
-          <p className="text-danger-600">That entry is no longer on this page.</p>
+          <Alert variant="warning">
+            <AlertDescription>That entry is no longer on this page.</AlertDescription>
+          </Alert>
         ) : (
           <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <p className="text-slate-600">
-                Request id: <span className="font-mono text-xs">{entry.requestId ?? '—'}</span>
-              </p>
-              <p className="text-slate-600">
-                IP: <span className="font-mono text-xs">{entry.ipAddress ?? '—'}</span>
-              </p>
-              <p className="text-slate-600">User agent: {entry.userAgent ?? '—'}</p>
-              <p className="text-slate-600">Tenant: {entry.tenantId}</p>
-            </div>
+            <dl className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Request id
+                </dt>
+                <dd className="mt-0.5 break-all font-mono text-xs text-slate-700">
+                  {entry.requestId ?? '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">IP</dt>
+                <dd className="mt-0.5 break-all font-mono text-xs text-slate-700">
+                  {entry.ipAddress ?? '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  User agent
+                </dt>
+                <dd className="mt-0.5 break-words text-slate-700">{entry.userAgent ?? '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Tenant
+                </dt>
+                <dd className="mt-0.5 break-all text-slate-700">{entry.tenantId}</dd>
+              </div>
+            </dl>
             <div>
-              <p className="mb-1 text-xs font-medium text-slate-500">Changes</p>
-              <pre className="overflow-x-auto rounded bg-slate-50 p-3 text-xs text-slate-700">
+              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">
+                Changes
+              </p>
+              <pre className="overflow-x-auto rounded-[var(--radius-control)] bg-slate-50 p-3 text-xs text-slate-700">
                 {formatValue(entry.changes)}
               </pre>
             </div>
             <div>
-              <p className="mb-1 text-xs font-medium text-slate-500">Metadata</p>
-              <pre className="overflow-x-auto rounded bg-slate-50 p-3 text-xs text-slate-700">
+              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">
+                Metadata
+              </p>
+              <pre className="overflow-x-auto rounded-[var(--radius-control)] bg-slate-50 p-3 text-xs text-slate-700">
                 {formatValue(entry.metadata)}
               </pre>
             </div>

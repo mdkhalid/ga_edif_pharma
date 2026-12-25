@@ -1,7 +1,22 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, CardHeader, CardTitle, CardDescription } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Button,
+  EmptyState,
+  PageHeader,
+  Skeleton,
+  StatTile,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+} from '@medichain/ui';
 import { createOrdersApi } from '@medichain/api-client';
 import type { OrderStatus } from '@medichain/shared-types';
 import { Capability, ORDER_TRANSITIONS } from '@medichain/shared-types';
@@ -56,6 +71,11 @@ const STATUS_LABELS: Record<string, string> = {
   RETURNED: 'Returned',
 };
 
+const DESCRIPTION = 'Every order in the tenant, with manual fulfilment.';
+
+/** Placeholder rows, so the loading state is the same shape as the loaded one. */
+const SKELETON_ROWS = ['a', 'b', 'c', 'd', 'e'] as const;
+
 /**
  * The tenant order list with manual fulfilment transitions.
  *
@@ -93,101 +113,156 @@ export function OrdersScreen() {
   });
 
   if (orders.isPending) {
-    return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Orders" description={DESCRIPTION} />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+        <div className="space-y-2">
+          <Skeleton className="h-10 w-full" />
+          {SKELETON_ROWS.map((row) => (
+            <Skeleton key={row} className="h-14 w-full" />
+          ))}
+        </div>
+      </div>
+    );
   }
 
   if (orders.isError || orders.data === undefined) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load orders</CardTitle>
-          <CardDescription>Signing in again should fix it.</CardDescription>
-        </CardHeader>
-      </Card>
+      <div className="space-y-6">
+        <PageHeader title="Orders" description={DESCRIPTION} />
+        <Alert variant="danger">
+          <AlertTitle>Could not load orders</AlertTitle>
+          <AlertDescription>Signing in again should fix it.</AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
   const rows = orders.data.data;
+  const { total, page, totalPages } = orders.data.meta;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Orders</h1>
-        <p className="mt-1 text-sm text-slate-500">Every order in the tenant, with manual fulfilment.</p>
+      <PageHeader title="Orders" description={DESCRIPTION} />
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <StatTile
+          label="Orders"
+          value={total}
+          hint="in this tenant"
+          icon={
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.75}
+                d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007Z"
+              />
+            </svg>
+          }
+        />
+        <StatTile
+          label="Shown here"
+          value={rows.length}
+          hint={`Page ${page} of ${totalPages}`}
+          icon={
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.75}
+                d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"
+              />
+            </svg>
+          }
+        />
       </div>
 
       {rows.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>No orders yet</CardTitle>
-            <CardDescription>Orders placed from the website or mobile app appear here.</CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          title="No orders yet"
+          description="Orders placed from the website or mobile app appear here."
+          icon={
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.75}
+                d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007Z"
+              />
+            </svg>
+          }
+        />
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Orders</CardTitle>
-          </CardHeader>
-          <div className="overflow-x-auto">
-            <table className="w-full rounded border border-slate-200">
-              <thead>
-                <tr className="border-b border-slate-200">
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Order</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Date</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Status</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Total</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((order) => {
-                  const actions = (ORDER_TRANSITIONS[order.status] ?? [])
-                    .map((target) => TARGET_ACTION[target])
-                    .filter((action): action is OrderAction => action !== undefined)
-                    .filter((action) => can(ACTION_CAPABILITY[action]));
+        <Table aria-label="Orders">
+          <TableHead>
+            <TableRow>
+              <TableHeadCell>Order</TableHeadCell>
+              <TableHeadCell>Date</TableHeadCell>
+              <TableHeadCell>Status</TableHeadCell>
+              <TableHeadCell>Total</TableHeadCell>
+              <TableHeadCell>Actions</TableHeadCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.map((order) => {
+              const actions = (ORDER_TRANSITIONS[order.status] ?? [])
+                .map((target) => TARGET_ACTION[target])
+                .filter((action): action is OrderAction => action !== undefined)
+                .filter((action) => can(ACTION_CAPABILITY[action]));
 
-                  return (
-                    <tr key={order.id} className="border-b border-slate-100">
-                      <td className="p-3 font-mono text-sm text-slate-900">#{order.id.slice(0, 8)}</td>
-                      <td className="p-3 text-sm text-slate-500">
-                        {new Date(order.createdAt).toLocaleDateString()}
-                      </td>
-                      <td className="p-3">
-                        <OrderStatusBadge status={order.status} label={STATUS_LABELS[order.status] ?? order.status} />
-                      </td>
-                      <td className="p-3 font-medium text-slate-900">₹{order.total.toString()}</td>
-                      <td className="p-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/orders/${order.id}`}
-                            className="text-sm text-brand-600 hover:underline"
+              return (
+                <TableRow key={order.id}>
+                  <TableCell className="font-mono text-slate-900">
+                    #{order.id.slice(0, 8)}
+                  </TableCell>
+                  <TableCell className="text-slate-500">
+                    {new Date(order.createdAt).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell>
+                    <OrderStatusBadge
+                      status={order.status}
+                      label={STATUS_LABELS[order.status] ?? order.status}
+                    />
+                  </TableCell>
+                  <TableCell className="font-medium text-slate-900">
+                    ₹{order.total.toString()}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/orders/${order.id}`}
+                        className="text-sm font-medium text-brand-700 underline-offset-2 hover:underline"
+                      >
+                        Details
+                      </Link>
+                      {actions.length === 0 ? (
+                        <span className="text-xs text-slate-500">No actions</span>
+                      ) : (
+                        actions.map((action) => (
+                          <Button
+                            key={action}
+                            size="sm"
+                            variant={action === 'cancel' ? 'danger' : 'primary'}
+                            loading={transition.isPending}
+                            aria-label={`${ACTION_LABEL[action]} order #${order.id.slice(0, 8)}`}
+                            onClick={() => transition.mutate({ id: order.id, action })}
                           >
-                            Details
-                          </Link>
-                          {actions.length === 0 ? (
-                            <span className="text-xs text-slate-400">No actions</span>
-                          ) : (
-                            actions.map((action) => (
-                              <Button
-                                key={action}
-                                size="sm"
-                                variant={action === 'cancel' ? 'secondary' : 'primary'}
-                                disabled={transition.isPending}
-                                onClick={() => transition.mutate({ id: order.id, action })}
-                              >
-                                {transition.isPending ? '…' : ACTION_LABEL[action]}
-                              </Button>
-                            ))
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+                            {ACTION_LABEL[action]}
+                          </Button>
+                        ))
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
       )}
     </div>
   );

@@ -2,7 +2,23 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, CardHeader, CardTitle, CardDescription } from '@medichain/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Button,
+  Card,
+  CardTitle,
+  EmptyState,
+  PageHeader,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadCell,
+  TableRow,
+} from '@medichain/ui';
 import { createNotificationTemplatesApi } from '@medichain/api-client';
 import { Capability } from '@medichain/shared-types';
 
@@ -39,17 +55,35 @@ export function NotificationTemplatesScreen() {
   });
 
   if (templates.isPending) {
-    return <div className="h-32 animate-pulse rounded-[var(--radius-card)] bg-slate-200" />;
+    return (
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-64" />
+          <Skeleton className="h-4 w-full max-w-2xl" />
+        </div>
+        <Card>
+          <div className="space-y-3">
+            {Array.from({ length: 5 }, (_, index) => (
+              <Skeleton key={index} className="h-12 w-full" />
+            ))}
+          </div>
+        </Card>
+      </div>
+    );
   }
 
   if (templates.isError || templates.data === undefined) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Could not load notification templates</CardTitle>
-          <CardDescription>Signing in again should fix it.</CardDescription>
-        </CardHeader>
-      </Card>
+      <div className="space-y-6">
+        <PageHeader
+          title="Notification templates"
+          description="Wording for the channels this tenant sends on."
+        />
+        <Alert variant="danger">
+          <AlertTitle>Could not load notification templates</AlertTitle>
+          <AlertDescription>Signing in again should fix it.</AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -58,22 +92,26 @@ export function NotificationTemplatesScreen() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Notification templates</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {rows.length} template{rows.length === 1 ? '' : 's'} for the channels this tenant sends
-            on.
-          </p>
-        </div>
-        {canWrite && !showCreate && editing === undefined && (
-          <Button size="sm" onClick={() => setShowCreate(true)}>
-            New template
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Notification templates"
+        description={`${rows.length} template${
+          rows.length === 1 ? '' : 's'
+        } for the channels this tenant sends on.`}
+        actions={
+          canWrite && !showCreate && editing === undefined ? (
+            <Button size="sm" onClick={() => setShowCreate(true)}>
+              New template
+            </Button>
+          ) : undefined
+        }
+      />
 
-      {actionError !== null && <p className="text-sm text-danger-600">{actionError}</p>}
+      {actionError !== null && (
+        <Alert variant="danger">
+          <AlertTitle>Action failed</AlertTitle>
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
+      )}
 
       {canWrite && showCreate && (
         <TemplateForm
@@ -93,84 +131,92 @@ export function NotificationTemplatesScreen() {
       )}
 
       {rows.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>No templates yet</CardTitle>
-            <CardDescription>
-              Without a template, messages use the built-in wording in the application.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          icon={
+            <svg
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
+              />
+            </svg>
+          }
+          title="No templates yet"
+          description="Without a template, messages use the built-in wording in the application."
+        />
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Templates</CardTitle>
-          </CardHeader>
-          <div className="overflow-x-auto">
-            <table className="w-full rounded border border-slate-200">
-              <thead>
-                <tr className="border-b border-slate-200">
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Name</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Channel</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Body</th>
-                  <th className="p-3 text-left text-sm font-medium text-slate-600">Updated</th>
-                  {canWrite && (
-                    <th className="p-3 text-left text-sm font-medium text-slate-600">Actions</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((template) => (
-                  <tr key={template.id} className="border-b border-slate-100">
-                    <td className="p-3 text-sm font-medium text-slate-900">
-                      {template.name}
-                      {template.subject !== null && (
-                        <span className="mt-0.5 block text-xs font-normal text-slate-500">
-                          {template.subject}
-                        </span>
-                      )}
-                    </td>
-                    <td className="p-3 text-sm text-slate-500">{template.channel}</td>
-                    <td className="max-w-md truncate p-3 text-sm text-slate-500">
-                      {template.body}
-                    </td>
-                    <td className="p-3 text-sm text-slate-500">
-                      {new Date(template.updatedAt).toLocaleDateString()}
-                    </td>
-                    {canWrite && (
-                      <td className="p-3">
-                        <div className="flex gap-2">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              setEditingId(template.id);
-                              setShowCreate(false);
-                            }}
-                          >
-                            Edit
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            disabled={remove.isPending}
-                            onClick={() => {
-                              if (window.confirm(`Delete template “${template.name}”?`)) {
-                                remove.mutate(template.id);
-                              }
-                            }}
-                          >
-                            Delete
-                          </Button>
-                        </div>
-                      </td>
+        <div className="space-y-3">
+          <CardTitle>Templates</CardTitle>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeadCell>Name</TableHeadCell>
+                <TableHeadCell>Channel</TableHeadCell>
+                <TableHeadCell>Body</TableHeadCell>
+                <TableHeadCell>Updated</TableHeadCell>
+                {canWrite && <TableHeadCell>Actions</TableHeadCell>}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((template) => (
+                <TableRow key={template.id}>
+                  <TableCell className="font-medium text-slate-900">
+                    {template.name}
+                    {template.subject !== null && (
+                      <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                        {template.subject}
+                      </span>
                     )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+                  </TableCell>
+                  <TableCell className="text-slate-500">{template.channel}</TableCell>
+                  <TableCell className="max-w-md truncate text-slate-500">
+                    {template.body}
+                  </TableCell>
+                  <TableCell className="text-slate-500">
+                    {new Date(template.updatedAt).toLocaleDateString()}
+                  </TableCell>
+                  {canWrite && (
+                    <TableCell>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          aria-label={`Edit ${template.name}`}
+                          onClick={() => {
+                            setEditingId(template.id);
+                            setShowCreate(false);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          aria-label={`Delete ${template.name}`}
+                          disabled={remove.isPending}
+                          onClick={() => {
+                            if (window.confirm(`Delete template “${template.name}”?`)) {
+                              remove.mutate(template.id);
+                            }
+                          }}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
     </div>
   );
