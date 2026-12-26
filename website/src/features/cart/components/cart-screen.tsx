@@ -115,7 +115,8 @@ export function CartScreen() {
     );
   }
 
-  const { items, total } = cart.data;
+  const { items, total } = cart.data || {};
+  const safeTotal = total || '0';
 
   if (items.length === 0) {
     return <EmptyCart />;
@@ -238,10 +239,10 @@ export function CartScreen() {
       <Card variant="elevated" className="flex flex-wrap items-center justify-between gap-6">
         <div className="grid flex-1 grid-cols-2 gap-3 sm:max-w-md">
           <StatTile label="Items" value={items.length} />
-          <StatTile label="Subtotal" value={`₹${total.toString()}`} />
-          <StatTile label="Tax" value={((cart.data as any).tax || 0) ? `₹${(cart.data as any).tax}` : '₹0'} />
-          <StatTile label="Shipping" value={((cart.data as any).shipping || 0) ? `₹${(cart.data as any).shipping}` : '₹0'} />
-          <StatTile label="Grand Total" value={((cart.data as any).grandTotal || total.toString()) ? `₹${(cart.data as any).grandTotal}` : `₹${total.toString()}`} />
+          <StatTile label="Subtotal" value={items.length > 0 ? `₹${safeTotal}` : '₹0'} />
+          <StatTile label="Tax" value={items.length > 0 ? `₹${(cart.data as any)?.tax || 0}` : `₹0`} />
+          <StatTile label="Shipping" value={items.length > 0 ? `₹${(cart.data as any)?.shipping || 0}` : `₹0`} />
+          <StatTile label="Grand Total" value={items.length > 0 ? `₹${(cart.data as any)?.grandTotal || (total || '0')}` : `₹${safeTotal}`} />
         </div>
         <Link href="/checkout" className={linkButtonClasses({ size: 'lg' })}>
           Proceed to checkout
