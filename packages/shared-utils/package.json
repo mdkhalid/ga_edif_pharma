@@ -14,7 +14,7 @@
     "typecheck": "tsc -p tsconfig.test.json --noEmit",
     "test": "jest",
     "test:coverage": "jest --coverage",
-    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
+    "clean": "node -e \"const fs=require('fs');['dist','tsconfig.tsbuildinfo','tsconfig.test.tsbuildinfo'].forEach((f)=>fs.rmSync(f,{recursive:true,force:true}))\""
   },
   "dependencies": {
     "decimal.js": "10.4.3"

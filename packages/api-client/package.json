@@ -15,7 +15,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "test": "jest",
     "generate": "openapi-typescript ../../backend/openapi.json -o src/generated/schema.ts",
-    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
+    "clean": "node -e \"const fs=require('fs');['dist','tsconfig.tsbuildinfo','tsconfig.test.tsbuildinfo'].forEach((f)=>fs.rmSync(f,{recursive:true,force:true}))\""
   },
   "dependencies": {
     "@medichain/shared-types": "*",

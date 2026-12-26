@@ -22,7 +22,7 @@
     "test": "turbo run test",
     "test:unit": "npm run test:unit --workspace=@medichain/backend",
     "clean": "turbo run clean",
-    "build:shared": "npm run build --workspace=@medichain/shared-types --workspace=@medichain/shared-utils",
+    "build:shared": "npm run build --workspace=@medichain/shared-types --workspace=@medichain/shared-utils --workspace=@medichain/api-client --workspace=@medichain/ui",
     "dev:mobile": "npm run start --workspace=@medichain/mobile",
     "api-client:generate": "npm run generate --workspace=@medichain/api-client",
     "check:module-boundaries": "node scripts/check-module-boundaries.mjs",

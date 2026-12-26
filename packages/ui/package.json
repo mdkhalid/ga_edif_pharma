@@ -12,7 +12,8 @@
     "build": "tsc -p tsconfig.json",
     "dev": "tsc -p tsconfig.json --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
+    "clean": "node -e \"const fs=require('fs');['dist','tsconfig.tsbuildinfo','tsconfig.test.tsbuildinfo'].forEach((f)=>fs.rmSync(f,{recursive:true,force:true}))\"",
+    "prepare": "npm run build"
   },
   "dependencies": {
     "clsx": "2.1.1",
