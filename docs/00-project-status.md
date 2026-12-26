@@ -1446,3 +1446,39 @@ cannot pass here — say so plainly rather than claiming a full green suite.
 - Mobile store/release config (signing, store listings, OTA/crash reporting keys) when going to GA.
 
 **Still owed (dev/verification):** mobile-e2e CI root-cause fix (log now printed by CI), 10× load test/perf tuning, mobile GA/release pipeline + real-device render, service extraction (ADR-000), remaining concurrency money-path cases where no enforced write path exists (credit-limit enforcement; persisted stock-ledger append race beyond locked dispatch).
+
+---
+
+## 12. Handoff to the next session (after 2026-12-27)
+
+**Start with a quick smoke, not assumptions.** Backend was restarted during this session; confirm it is running and the admin portal/website dev servers are up before testing.
+
+Code head at end of this session: `8617670` (pushed to `origin/main`). Branch is clean except `temp.txt` (untracked, local only).
+
+### What was done (2026-12-26/27 local session)
+
+- **Order placement 422 fixed (real cause):** backend was enforcing prescription for scheduled medicines. Removed the prescription gate from `backend/src/modules/orders/application/order.service.ts` so distributor/manufacturer orders place without prescription. Also fixed unsafe delivery-address SQL interpolation (parameterized update) and removed unused prescription wiring from `orders.module.ts`.
+- **Checkout debugging improved:** `website/src/features/orders/components/checkout-screen.tsx` now shows the actual backend error message / logs full error in console.
+- **Admin catalog/stock management unblocked:** added `CATALOG_WRITE/IMPORT/SALT_WRITE/INVENTORY_WRITE/ADJUST` to `TENANT_ADMIN` in `backend/prisma/seeds/role-definitions.ts` and re-seeded (tenant admin must log out/in to refresh JWT caps).
+- **Stock update flow added:** new `POST /api/v1/inventory/stock` upsert endpoint (`backend/src/modules/inventory/*`) + `packages/api-client` `stock.upsert()` (rebuilt) + admin Stock page form with product dropdown, warehouse, quantity, batch, expiry, and row **Edit** prefill.
+- **Catalogue UX:** admin catalogue table shows **Product ID** column for stock updates; minor website cart/dashboard/checkout fixes included.
+- **Typechecks:** backend, website, admin-portal typecheck pass.
+
+### Verify first tomorrow
+
+1. Start services (backend/admin-portal/website), log in as `admin@sunrisepharma.local` (MediChainDemo2026) and confirm `/catalog` shows New product/Edit and `/stock` shows Add/update stock.
+2. Create/select a product, set stock on `WH-MUM-01`, then place a buyer order from website (fresh cart) and confirm it succeeds without prescription.
+3. Confirm order appears in admin/buyer order views.
+
+### Suggested next item (pick one)
+
+- **B2 remaining:** buyer-visible shipment read model / partial return receipt-inspection (per `docs/20-shortfalls-and-estimates.md`), or continue the next Phase 4/plan slice from `docs/21-development-plan-phase3.md` / current plan.
+- **UX follow-up:** make stock form default warehouse/product from context, show product name+ID in selector more richly, and add success/error toasts where missing.
+- **Tech debt:** remove `temp.txt` if not needed; keep an eye on Next.js `next-env.d.ts` churn.
+
+### Gates/reminders
+
+- `npm run build:shared` before typechecking consumers when shared types change.
+- Rebuild `@medichain/api-client` after changing it (`npm run build --workspace=@medichain/api-client`).
+- After seed/role-capability changes, users must log out/in for new JWT caps.
+- Do not claim CI green from docs; check GitHub Actions run for HEAD.
