@@ -22,7 +22,10 @@ export interface CartLine {
 export interface CartView {
   readonly id: string;
   readonly items: CartLine[];
-  readonly total: string;
+  readonly subtotal: string;
+  readonly tax: string;
+  readonly shipping: string;
+  readonly grandTotal: string;
 }
 
 /**
@@ -64,11 +67,11 @@ export class CartService {
     if (!cart) throw new NotFoundError('No active cart. Add an item to start one.');
 
     const lines: CartLine[] = [];
-    let total = new Prisma.Decimal(0);
+    let subtotal = new Prisma.Decimal(0);
     for (const item of cart.items) {
       const available = await this.availableQty(item.productId);
       const lineTotal = item.quantity.mul(item.product.price);
-      total = total.add(lineTotal);
+      subtotal = subtotal.add(lineTotal);
       lines.push({
         productId: item.productId,
         productName: item.product.name,
@@ -79,7 +82,28 @@ export class CartService {
       });
     }
 
-    return { id: cart.id, items: lines, total: total.toString() };
+    // Tax: 12% GST on subtotal when enabled; otherwise zero.
+    const taxEnabled = process.env.TAX_ENABLED !== 'false';
+    const tax = taxEnabled
+      ? subtotal.mul(new Prisma.Decimal('12')).div(new Prisma.Decimal('100')).toString()
+      : '0';
+
+    // Shipping: flat fee when enabled; otherwise zero.
+    const shippingEnabled = process.env.SHIPPING_ENABLED !== 'false';
+    const shipping = shippingEnabled ? new Prisma.Decimal('10').toString() : '0';
+
+    const grandTotal = subtotal.add(
+      typeof tax === 'string' ? new Prisma.Decimal(tax) : tax,
+    ).add(typeof shipping === 'string' ? new Prisma.Decimal(shipping) : shipping).toString();
+
+    return {
+      id: cart.id,
+      items: lines,
+      subtotal: subtotal.toString(),
+      tax,
+      shipping,
+      grandTotal,
+    };
   }
 
   async add(

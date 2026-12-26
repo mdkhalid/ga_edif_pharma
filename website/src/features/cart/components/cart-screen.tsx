@@ -239,6 +239,9 @@ export function CartScreen() {
         <div className="grid flex-1 grid-cols-2 gap-3 sm:max-w-md">
           <StatTile label="Items" value={items.length} />
           <StatTile label="Subtotal" value={`₹${total.toString()}`} />
+          <StatTile label="Tax" value={((cart.data as any).tax || 0) ? `₹${(cart.data as any).tax}` : '₹0'} />
+          <StatTile label="Shipping" value={((cart.data as any).shipping || 0) ? `₹${(cart.data as any).shipping}` : '₹0'} />
+          <StatTile label="Grand Total" value={((cart.data as any).grandTotal || total.toString()) ? `₹${(cart.data as any).grandTotal}` : `₹${total.toString()}`} />
         </div>
         <Link href="/checkout" className={linkButtonClasses({ size: 'lg' })}>
           Proceed to checkout
