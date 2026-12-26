@@ -1470,6 +1470,10 @@ Code head at end of this session: `8617670` (pushed to `origin/main`). Branch is
 2. Create/select a product, set stock on `WH-MUM-01`, then place a buyer order from website (fresh cart) and confirm it succeeds without prescription.
 3. Confirm order appears in admin/buyer order views.
 
+### Planned for tomorrow (2026-12-28)
+
+- **Deploy to free tier** (see `docs/FREE-TIER-DEPLOYMENT.md` / `docs/DEPLOYMENT-GUIDE.md`). Confirm env vars/secrets, DB migrate+seed, and smoke test: login, admin catalog/stock, buyer order placement.
+
 ### Suggested next item (pick one)
 
 - **B2 remaining:** buyer-visible shipment read model / partial return receipt-inspection (per `docs/20-shortfalls-and-estimates.md`), or continue the next Phase 4/plan slice from `docs/21-development-plan-phase3.md` / current plan.
