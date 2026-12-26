@@ -2,7 +2,8 @@
 
 > **Last updated:** 2026-12-26 · **Branch:** `main` (check `git log -1`; the UI
 > modernisation pass `062bd81` landed 2026-12-25 and added Scope C below; C2
-> (`049ad13`) and C3 (`4169b2c`) closed 2026-12-26; A1, A2,
+> (`049ad13`), C3 (`4169b2c`) and C1 (`191c29e`, with the compose repair
+> `3d65a24`) closed 2026-12-26; A1, A2,
 > A9, A10, A11 and A12 closed; B2 payments `206eb9d`, audit trail `6596f38`,
 > users/roles `ad1eb25`, reports `1842a43`, jobs `c720217`, pricing `d18a84b`,
 > returns `38288f2`, logistics `6472ac6`, support `422c3f2`, the first users/roles
@@ -131,7 +132,7 @@ remembering because they are silent:
 
 | ID | Item | Current state | Why it matters | Estimate | Blocked by | Status |
 |---|---|---|---|---:|---|---|
-| **C1** | Render the admin screens in a browser | Every admin screen was modernised 2026-12-25 but verified by typecheck + lint only. All staff accounts require MFA enrolment, so no headless screenshot was possible — the buyer website was verified visually, the portal was not | Same argument as A3: a build proves compilation, not that a table shows rows | 0.5–1 d | An authenticated staff session (MFA) | [ ] |
+| **C1** | Render the admin screens in a browser | Closed 2026-12-26 (`191c29e`): the portal is now driven through its own sign-in in a headless browser — password, TOTP enrolment read off the base32 secret the enrol screen renders, recovery codes, dashboard — and all 21 routes are screenshotted against a seeded database (`tmp/c1-screenshots`, `tmp/c1-report.json`). Getting the stack up exposed the blocker behind the blocker: `docker-compose.yml` had never been parseable since `b085763` (missing mailpit `image:`, duplicate `environment:`, duplicate `SMS_PROVIDER`) and the db service published no host port, so the documented `docker compose up -d db` path was dead — repaired in `3d65a24`. Two defects a build cannot see, both fixed: the top-bar title fell back to the literal string "Dashboard" for any route outside the visible nav (a tenant admin typing `/schemes` was told they were on the dashboard while the body said Schemes), and six list screens told a 403 "Signing in again should fix it." where the other fifteen name the missing capability — orders, schemes, onboarding, catalogue browse, catalogue categories and notification templates now branch on `ApiError.isForbidden` too. Verified by re-render. Recorded, not fixed: `/users` overflows its card by 31px at 1440px (scrollable by design, action column clipped until scrolled) and admin-portal `npm run lint` is red at HEAD with 8 pre-existing errors, none in the files touched — the last recorded green CI (`4275dad`, 12-04) predates the `.spec.ts` files (`1228f82`, 12-17) | Same argument as A3: a build proves compilation, not that a table shows rows | 0.5–1 d | An authenticated staff session (MFA) — obtained by enrolling TOTP through the real UI rather than bypassing it | [x] — ~1 d actual (`191c29e`, plus `3d65a24` for the compose blocker); 21/21 routes render with real rows (9 users, 8 stock, 8 products), and empty states, the 403 state and the recovery-codes screen are all captured |
 | **C2** | Audit query DTOs for numeric coercion | Audited 2026-12-26 (`049ad13`): all 22 `@Query()`-bound DTOs read in full, not sampled. Every numeric field already carries `@Type(() => Number)` — the `ListMySupportTicketsQuery` fix from 2026-12-25 holds, `SummaryReportQuery` is date-only, and no query DTO has an unvalidated numeric field. One new defect in the same class: `ListNotificationsQueryDto.unreadOnly` used `@Type(() => Boolean)`, and `Boolean("false")` is `true`, so `?unreadOnly=false` silently filtered for unread rows only (and `"yes"` coerced to `true`). Replaced with a literal-parsing `@Transform` that leaves anything unparseable for `@IsBoolean()` to 400 | Query params arrive as strings; any `@IsInt()`/`@IsNumber()` without coercion is a latent 400 that looks like a client bug — and `@Type(() => Boolean)` is the same class as a silent wrong result | 0.5 d | — | [x] — ~0.5 d actual (`049ad13`); `test/unit/query-dto-coercion.spec.ts` (26 cases) pins all 21 paged DTOs plus the boolean, verified to fail when the defect is reintroduced |
 | **C3** | `packages/ui` `dist` is not committed | Closed 2026-12-26 (`4169b2c`): `packages/ui` gained `"prepare": "npm run build"`, so a fresh clone's `npm install` builds `dist` before any consumer typechecks — workspace `prepare` on install was confirmed against the pinned npm 10.9.7 in a scratch workspace, including on a no-op install. The same pass found and fixed a second silent trap: the `clean` scripts removed `dist` but not `tsconfig.tsbuildinfo`, so after `npm run clean` the next build exited **0 and emitted nothing** (verified: same-version buildinfo + deleted dist → no output); `clean` now removes `dist` and both tsbuildinfo files in ui, api-client, shared-utils and shared-types (backend was unaffected — its buildinfo lives inside `dist`). `build:shared` now also builds api-client and ui, so the documented "run build:shared before typechecking consumers" assumption actually produces every dist a consumer needs | A green local build that fails on a clean checkout is a trap for the next session | 0.25 d (doc or a `prepare` script) | — | [x] — same session (`4169b2c`); verified: clean→build ×4, prepare from a fresh state, `build:shared`, and website + admin-portal typecheck against the rebuilt dist (exit 0) |
 | **C4** | No `Select` / `Textarea` / checkbox primitives | Screens use native elements with hand-copied token class strings — the same duplication that produced the original drift | The next screen will copy a third variant of the same classes | 0.5–1 d | — | [ ] |
@@ -140,9 +141,11 @@ remembering because they are silent:
 | **C7** | Landing page duplicates the public chrome | `website/src/app/page.tsx` renders its own header/footer because it sits outside the `(public)` route group, which currently has no pages | Two headers drift apart | 0.25 d | — | [ ] |
 
 **Recommended order:** C2 (✅ closed 2026-12-26, `049ad13`) → C3 (✅ closed
-2026-12-26, `4169b2c`) → C1 → C4 →
-C7 → C5 → C6. C2 and C3 are cheap and
-prevent the next session losing time to the same two silent failures.
+2026-12-26, `4169b2c`) → C1 (✅ closed 2026-12-26, `191c29e`) → C4 →
+C7 → C5 → C6. C2, C3 and C1 are cheap and
+prevent the next session losing time to the same two silent failures —
+C1 additionally repaired `docker-compose.yml` (`3d65a24`), without which no
+local stack can start at all.
 
 ## Refactoring status
 
