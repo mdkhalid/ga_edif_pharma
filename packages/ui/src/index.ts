@@ -16,6 +16,9 @@ export {
   type LinkButtonOptions,
 } from './components/link-button';
 export { Input, type InputProps } from './components/input';
+export { Select, type SelectProps } from './components/select';
+export { Textarea, type TextareaProps } from './components/textarea';
+export { Checkbox, type CheckboxProps } from './components/checkbox';
 export { Label } from './components/label';
 export {
   Card,
