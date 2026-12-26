@@ -10,12 +10,22 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 
 export class ListNotificationsQueryDto {
+  /**
+   * `?unreadOnly=false` must mean false. `@Type(() => Boolean)` runs
+   * `Boolean(value)` and `Boolean("false")` is `true`, so a client's explicit
+   * `false` silently became a filter for unread rows only (C2, 2026-12-26).
+   * Only the literals `true`/`false` are parsed; anything else is left
+   * untouched so `@IsBoolean()` still rejects it with a 400 rather than
+   * guessing.
+   */
   @ApiPropertyOptional()
   @IsOptional()
-  @Type(() => Boolean)
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' || value === 'false' ? value === 'true' : value,
+  )
   @IsBoolean()
   unreadOnly?: boolean;
 
