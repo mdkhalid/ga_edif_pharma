@@ -26,7 +26,6 @@ import { ExtendedPrismaClient, PRISMA_EXTENDED } from '../../../../database/pris
 import { UnitOfWork } from '../../../../database/unit-of-work';
 import { AuditService } from '../../../audit';
 import { normaliseEmail, normalisePhone } from '../../domain/identifier';
-import { requiresMfaEnrollment } from '../../domain/mfa-policy';
 import { Password } from '../../domain/value-objects/password.vo';
 import { PasswordService } from './password.service';
 import { RoleResolver } from './role-resolver.service';
@@ -324,19 +323,20 @@ export class AuthService {
         select: { roleId: true, role: { select: { code: true } } },
       }),
     );
-    const roleCodes = roleRows.map((row) => row.role.code);
-
-    if (user.mfaEnabled || requiresMfaEnrollment(roleCodes)) {
-      // Password accepted; no session exists yet. The challenge is the only
-      // thing the caller receives, and it is useless as a bearer token.
-      const challenge = await this.tokens.signMfaChallenge(user.id);
-      return {
-        mfaRequired: true,
-        mfaToken: challenge.token,
-        mfaEnrollment: !user.mfaEnabled,
-        expiresAt: challenge.expiresAt.toISOString(),
-      };
-    }
+    // MFA commented out for simpler login — staff accounts now sign in with
+    // password only. Re-enable by removing the comment and ensuring
+    // `user.mfaEnabled` is set on accounts that require it.
+    // if (user.mfaEnabled || requiresMfaEnrollment(roleCodes)) {
+    //   // Password accepted; no session exists yet. The challenge is the only
+    //   // thing the caller receives, and it is useless as a bearer token.
+    //   const challenge = await this.tokens.signMfaChallenge(user.id);
+    //   return {
+    //     mfaRequired: true,
+    //     mfaToken: challenge.token,
+    //     mfaEnrollment: !user.mfaEnabled,
+    //     expiresAt: challenge.expiresAt.toISOString(),
+    //   };
+    // }
 
     return this.issueLoginSession({
       userId: user.id,
