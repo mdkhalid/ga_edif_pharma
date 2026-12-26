@@ -64,6 +64,9 @@ export function CatalogueScreen() {
         createCartApi(client).add({ productId: product.id, quantity: 1 }, crypto.randomUUID()),
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cart', 'me'] }),
+    onError: (err) => {
+      console.error('Failed to add to cart:', err);
+    },
   });
 
   return (

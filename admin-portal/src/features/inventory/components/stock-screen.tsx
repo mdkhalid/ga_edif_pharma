@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   AlertDescription,
@@ -24,7 +24,9 @@ import {
   TableRow,
   type BadgeVariant,
 } from '@medichain/ui';
-import { ApiError, createStockApi } from '@medichain/api-client';
+import { ApiError, createCatalogApi, createStockApi } from '@medichain/api-client';
+import { Capability } from '@medichain/shared-types';
+import { usePermission } from '@/features/auth/use-permission';
 
 import { callAuthed } from '@/features/auth/api';
 
@@ -87,6 +89,20 @@ export function StockScreen() {
   const [filters, setFilters] = useState<StockFilters>({ productId: '', warehouseId: '' });
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [productId, setProductId] = useState('');
+  const [warehouseId, setWarehouseId] = useState('WH-MUM-01');
+  const [quantity, setQuantity] = useState('');
+  const [batchId, setBatchId] = useState('');
+  const [expiryDate, setExpiryDate] = useState('');
+  const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const queryClient = useQueryClient();
+  const { can } = usePermission();
+  const canWrite = can(Capability.INVENTORY_WRITE);
+
+  const products = useQuery({
+    queryKey: ['catalog', 'products', 'stock-form'],
+    queryFn: () => callAuthed((client) => createCatalogApi(client).list({ page: 1, pageSize: 100 })),
+  });
 
   const stock = useQuery({
     queryKey: ['stock', 'list', filters.productId, filters.warehouseId, page, refreshKey],
@@ -101,6 +117,27 @@ export function StockScreen() {
       ),
     refetchInterval: false,
     refetchOnWindowFocus: false,
+  });
+
+  const upsertStock = useMutation({
+    mutationFn: async () =>
+      callAuthed((client) =>
+        (createStockApi(client) as any).upsert({
+          productId: productId.trim(),
+          warehouseId: warehouseId.trim(),
+          quantity: quantity.trim(),
+          ...(batchId.trim() ? { batchId: batchId.trim() } : {}),
+          ...(expiryDate ? { expiryDate: new Date(expiryDate).toISOString() } : {}),
+        }) as Promise<any>,
+      ),
+    onSuccess: (row: any) => {
+      setMessage({ kind: 'success', text: `Stock updated for ${row.productName} (${row.warehouseId}) — available ${row.available}.` });
+      setQuantity('');
+      void queryClient.invalidateQueries({ queryKey: ['stock', 'list'] });
+    },
+    onError: (error) => {
+      setMessage({ kind: 'error', text: error instanceof Error ? error.message : 'Could not update stock.' });
+    },
   });
 
   if (stock.isPending) {
@@ -137,6 +174,65 @@ export function StockScreen() {
         description={`${pageData.meta.total} stock records. Available is on-hand minus what open orders have reserved, computed in decimal arithmetic by the database.`}
       />
 
+
+      {message && (
+        <Alert variant={message.kind === 'success' ? 'success' : 'danger'}>
+          <AlertTitle>{message.kind === 'success' ? 'Stock saved' : 'Could not save stock'}</AlertTitle>
+          <AlertDescription>{message.text}</AlertDescription>
+        </Alert>
+      )}
+
+      {canWrite && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Add / update stock</CardTitle>
+          </CardHeader>
+          <form
+            className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setMessage(null);
+              upsertStock.mutate();
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="stock-upsert-product">Product</Label>
+              <select
+                id="stock-upsert-product"
+                className="h-10 w-full rounded-[var(--radius-control)] bg-white px-3 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-700"
+                value={productId}
+                onChange={(e) => setProductId(e.target.value)}
+                required
+              >
+                <option value="">Select a product...</option>
+                {(products.data?.data ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="stock-upsert-warehouse">Warehouse</Label>
+              <Input id="stock-upsert-warehouse" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} placeholder="WH-MUM-01" required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="stock-upsert-qty">Quantity (on hand)</Label>
+              <Input id="stock-upsert-qty" value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="100" required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="stock-upsert-batch">Batch (optional)</Label>
+              <Input id="stock-upsert-batch" value={batchId} onChange={(e) => setBatchId(e.target.value)} placeholder="BATCH-001" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="stock-upsert-expiry">Expiry date (optional)</Label>
+              <Input id="stock-upsert-expiry" type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} />
+            </div>
+            <div className="flex">
+              <Button type="submit" loading={upsertStock.isPending}>Save stock</Button>
+            </div>
+          </form>
+          <p className="mt-3 text-xs text-slate-500">Tip: copy the Product ID from Catalogue, then set quantity for a warehouse (e.g. WH-MUM-01).</p>
+        </Card>
+      )}
       <Card variant="outlined" size="sm">
         <form
           className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3"
@@ -201,6 +297,7 @@ export function StockScreen() {
                 <TableHeadCell className="text-right">Reserved</TableHeadCell>
                 <TableHeadCell className="text-right">Available</TableHeadCell>
                 <TableHeadCell>Status</TableHeadCell>
+                {canWrite && <TableHeadCell>Actions</TableHeadCell>}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -227,6 +324,25 @@ export function StockScreen() {
                     <TableCell>
                       <Badge variant={status.variant}>{status.label}</Badge>
                     </TableCell>
+                    {canWrite && (
+                      <TableCell>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setProductId(row.productId);
+                            setWarehouseId(row.warehouseId);
+                            setQuantity(row.quantity);
+                            setBatchId(row.batchId ?? '');
+                            setExpiryDate(row.expiryDate ? row.expiryDate.slice(0, 10) : '');
+                            setMessage(null);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                        >
+                          Edit
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
                 );
               })}

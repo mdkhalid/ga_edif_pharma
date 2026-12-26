@@ -17,7 +17,6 @@ import {
 } from '../../../common/exceptions/domain.exception';
 import { AuditService } from '../../audit';
 import { OutboxService } from '../../outbox';
-import { PrescriptionService } from '../../prescriptions';
 import type { ListOrdersQuery, PlaceOrderDto } from '../api/dto/order.dto';
 
 /**
@@ -48,7 +47,6 @@ export class OrderService {
     private readonly uow: UnitOfWork,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
-    private readonly prescriptions: PrescriptionService,
   ) {}
 
   async place(
@@ -97,22 +95,7 @@ export class OrderService {
         );
       }
 
-      // Schedule gate: a cart containing a scheduled (H/H1/X) medicine requires a
-      // verified, in-date prescription. Enforced server-side.
-       const needsPrescription = cart.items.some((item) =>
-         ['H', 'H1', 'X', 'NARCOTIC'].includes((item.product.schedule ?? '').toUpperCase()),
-       );
-       const prescriptionId: string | null = dto.prescriptionId ?? null;
-       if (needsPrescription) {
-         if (!prescriptionId) {
-           throw new BusinessRuleViolationError(
-             'This order contains scheduled medicines and requires a verified prescription.',
-           );
-         }
-         await this.prescriptions.assertUsableForOrder(tenantId, organisationId, prescriptionId);
-       }
-
-       let total = new Prisma.Decimal(0);
+      let total = new Prisma.Decimal(0);
       const lines: Array<{ productId: string; quantity: Prisma.Decimal; price: Prisma.Decimal }> = [];
 
       for (const item of cart.items) {
@@ -139,7 +122,6 @@ export class OrderService {
           currency: 'INR',
           deliveryAddress: dto.deliveryAddress ?? null,
           notes: dto.notes ?? null,
-          prescriptionId: prescriptionId,
         },
         select: { id: true },
       });
@@ -147,7 +129,15 @@ export class OrderService {
       // Persist the delivery address as the organisation's default ship-to address
       // so it pre-populates on future checkouts.
       await tx.$executeRawUnsafe(
-        `UPDATE "organisation" SET "default_ship_to_address" = ${dto.deliveryAddress ?? 'NULL'}, "default_ship_to_city" = NULL, "default_ship_to_state" = NULL, "default_ship_to_pincode" = NULL, "default_ship_to_country" = NULL WHERE id = '${organisationId}'`,
+        `UPDATE "organisation"
+            SET "default_ship_to_address" = $1,
+                "default_ship_to_city" = NULL,
+                "default_ship_to_state" = NULL,
+                "default_ship_to_pincode" = NULL,
+                "default_ship_to_country" = NULL
+          WHERE id = $2::uuid`,
+        dto.deliveryAddress ?? null,
+        organisationId,
       );
 
       await tx.orderItem.createMany({
@@ -187,10 +177,6 @@ export class OrderService {
         actorId,
         metadata: { lines: lines.length, total: total.toString() },
       });
-
-      if (prescriptionId) {
-        await this.prescriptions.incrementDispensing(tenantId, prescriptionId);
-      }
 
       // Durable notification: record the intent inside the same transaction as
       // the order, so it is published iff the order committed. The relay

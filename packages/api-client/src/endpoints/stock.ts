@@ -15,9 +15,18 @@ export interface ListStockOptions {
   readonly pageSize?: number;
 }
 
+export interface UpsertStockInput {
+  readonly productId: string;
+  readonly warehouseId: string;
+  readonly quantity: string;
+  readonly batchId?: string;
+  readonly expiryDate?: string;
+}
+
 export interface StockApi {
   list(options?: ListStockOptions): Promise<StockPage>;
   getById(id: string): Promise<StockSummary>;
+  upsert(input: UpsertStockInput): Promise<StockSummary>;
 }
 
 export function createStockApi(client: MediChainClient): StockApi {
@@ -31,6 +40,12 @@ export function createStockApi(client: MediChainClient): StockApi {
     async getById(id) {
       return unwrap<StockSummary>(
         await client.GET('/inventory/stock/{id}', { params: { path: { id } } }),
+      );
+    },
+
+    async upsert(input) {
+      return unwrap<StockSummary>(
+        await client.POST('/inventory/stock' as any, { body: input as any } as any),
       );
     },
   };

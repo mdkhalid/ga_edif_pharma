@@ -220,6 +220,7 @@ export function CatalogueBrowseScreen() {
             <TableHead>
               <TableRow>
                 <TableHeadCell>Name</TableHeadCell>
+                <TableHeadCell>Product ID</TableHeadCell>
                 <TableHeadCell>Schedule</TableHeadCell>
                 <TableHeadCell>Category</TableHeadCell>
                 <TableHeadCell className="text-right">Price</TableHeadCell>
@@ -231,6 +232,7 @@ export function CatalogueBrowseScreen() {
               {rows.map((product) => (
                 <TableRow key={product.id}>
                   <TableCell className="font-medium text-slate-900">{product.name}</TableCell>
+                  <TableCell className="font-mono text-xs text-slate-500">{product.id}</TableCell>
                   <TableCell className="text-slate-500">
                     {SCHEDULE_LABELS[product.schedule] ?? product.schedule}
                   </TableCell>

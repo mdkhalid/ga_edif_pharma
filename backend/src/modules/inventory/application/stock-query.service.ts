@@ -1,11 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 
 import type { StockPage, StockSummary } from '@medichain/shared-types';
 
 import { NotFoundError } from '../../../common/exceptions/domain.exception';
 import { buildOffsetMeta, resolveOffset } from '../../../common/utils/pagination.util';
 import { ExtendedPrismaClient, PRISMA_EXTENDED } from '../../../database/prisma.service';
-import type { ListStockQuery } from '../api/dto/stock.dto';
+import type { ListStockQuery, UpsertStockDto } from '../api/dto/stock.dto';
 
 /**
  * Read model for warehouse stock (P11).
@@ -64,6 +65,51 @@ export class StockQueryService {
       include: { product: { select: { name: true } } },
     });
     if (row === null) throw new NotFoundError('Stock record not found.');
+
+    return {
+      id: row.id,
+      productId: row.productId,
+      productName: row.product.name,
+      warehouseId: row.warehouseId,
+      batchId: row.batchId,
+      expiryDate: row.expiryDate?.toISOString() ?? null,
+      quantity: row.quantity.toString(),
+      reserved: row.reserved.toString(),
+      available: row.quantity.minus(row.reserved).toString(),
+    };
+  }
+
+  async upsert(tenantId: string, dto: UpsertStockDto): Promise<StockSummary> {
+    const product = await this.prisma.product.findFirst({
+      where: { id: dto.productId },
+      select: { id: true, name: true },
+    });
+    if (product === null) throw new NotFoundError('Product not found.');
+
+    const row = await this.prisma.warehouseStock.upsert({
+      where: {
+        tenantId_productId_warehouseId: {
+          tenantId,
+          productId: dto.productId,
+          warehouseId: dto.warehouseId,
+        },
+      },
+      create: {
+        tenantId,
+        productId: dto.productId,
+        warehouseId: dto.warehouseId,
+        quantity: new Prisma.Decimal(dto.quantity),
+        batchId: dto.batchId ?? null,
+        expiryDate: dto.expiryDate ? new Date(dto.expiryDate) : null,
+        reserved: new Prisma.Decimal(0),
+      },
+      update: {
+        quantity: new Prisma.Decimal(dto.quantity),
+        batchId: dto.batchId ?? null,
+        expiryDate: dto.expiryDate ? new Date(dto.expiryDate) : null,
+      },
+      include: { product: { select: { name: true } } },
+    });
 
     return {
       id: row.id,

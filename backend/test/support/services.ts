@@ -6,7 +6,7 @@ import { InvoicingService } from '../../src/modules/invoicing/application/invoic
 import { NotificationService } from '../../src/modules/notifications/application/notification.service';
 import { OrderService } from '../../src/modules/orders/application/order.service';
 import { OutboxService } from '../../src/modules/outbox';
-import { PrescriptionService, PrescriptionRepositoryPrisma } from '../../src/modules/prescriptions';
+
 
 /**
  * Builds application services against a real database, outside Nest.
@@ -37,10 +37,6 @@ export function buildOrderServiceWithPort(
   prisma: ExtendedPrismaClient,
   port: NotificationPort,
 ): OrderService {
-  const prescriptions = new PrescriptionService(
-    new AuditService(prisma),
-    new PrescriptionRepositoryPrisma(prisma),
-  );
   const notifications = new NotificationService(port);
   const outbox = new OutboxService(prisma, new UnitOfWork(prisma), notifications);
   return new OrderService(
@@ -48,7 +44,6 @@ export function buildOrderServiceWithPort(
     new UnitOfWork(prisma),
     new AuditService(prisma),
     outbox,
-    prescriptions,
   );
 }
 

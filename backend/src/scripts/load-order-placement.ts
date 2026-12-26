@@ -58,7 +58,7 @@ import { AuditService } from '../modules/audit';
 import { NotificationService } from '../modules/notifications';
 import { OrderService } from '../modules/orders';
 import { OutboxService } from '../modules/outbox';
-import { PrescriptionService, PrescriptionRepositoryPrisma } from '../modules/prescriptions';
+
 
 const TARGET_RPS = Number(process.env['LOAD_RPS'] ?? 200);
 const DURATION_SECONDS = Number(process.env['LOAD_DURATION'] ?? 10);
@@ -145,10 +145,6 @@ async function main(): Promise<void> {
       }),
     }),
   );
-  const prescriptions = new PrescriptionService(
-    new AuditService(prisma),
-    new PrescriptionRepositoryPrisma(prisma),
-  );
   const notifications = new NotificationService(SILENT_PORT);
   const outbox = new OutboxService(prisma, new UnitOfWork(prisma), notifications);
   const orders = new OrderService(
@@ -156,7 +152,6 @@ async function main(): Promise<void> {
     new UnitOfWork(prisma),
     new AuditService(prisma),
     outbox,
-    prescriptions,
   );
 
   const tenant = await requestContext.runUnscoped(
