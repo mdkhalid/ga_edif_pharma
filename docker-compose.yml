@@ -11,7 +11,8 @@
 #   :3002 = admin portal (Next.js)
 #   :8025 = Mailpit (email preview)
 #   :6379 = Redis (optional, commented out by default)
-#   :5432 = PostgreSQL (local dev only)
+#   :5434 = PostgreSQL (published as 5434 so it cannot clash with a local
+#           Postgres already holding 5432 — this is the port backend/.env expects)
 
 version: '3.8'
 
@@ -38,6 +39,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    ports:
+      - "5434:5432"  # host 5434 -> container 5432; backend/.env points here
     # Resource limits for free tier
     deploy:
       resources:
@@ -118,10 +121,7 @@ services:
       
       # CORS
       CORS_ORIGINS: http://localhost:3000,http://localhost:3002
-      
-      # Notifications
-      SMS_PROVIDER: console
-      
+
       # Payment gateways
       PAYMENT_DEFAULT_PROVIDER: mock
       
@@ -209,7 +209,7 @@ services:
   # Mailpit (Email preview - no real SMTP needed)
   # ---------------------------------------------------------
   mailpit:
-    axll/mailpit:latest
+    image: axll/mailpit:latest
     container_name: medichain-mailpit
     restart: unless-stopped
     ports:
@@ -218,7 +218,6 @@ services:
       # Email messages land here, not sent anywhere
       SMTP_HELO_HOST: medichain.local
       # No actual SMTP sending - messages stored for preview
-    environment:
       TZ: UTC
 
 volumes:
