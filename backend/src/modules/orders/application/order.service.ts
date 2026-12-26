@@ -144,6 +144,12 @@ export class OrderService {
         select: { id: true },
       });
 
+      // Persist the delivery address as the organisation's default ship-to address
+      // so it pre-populates on future checkouts.
+      await tx.$executeRawUnsafe(
+        `UPDATE "organisation" SET "default_ship_to_address" = ${dto.deliveryAddress ?? 'NULL'}, "default_ship_to_city" = NULL, "default_ship_to_state" = NULL, "default_ship_to_pincode" = NULL, "default_ship_to_country" = NULL WHERE id = '${organisationId}'`,
+      );
+
       await tx.orderItem.createMany({
         data: lines.map((line) => ({
           tenantId,

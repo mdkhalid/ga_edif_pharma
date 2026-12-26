@@ -156,6 +156,14 @@ model Organisation {
   paymentTerms String  @default("ADVANCE") @map("payment_terms") @db.VarChar(16)
   creditLimit  Decimal @default(0) @map("credit_limit") @db.Decimal(18, 4)
 
+  /// Default ship-to address for the organisation.
+  /// Used to pre-populate checkout; can be overridden per-order.
+  defaultShipToAddress   String? @map("default_ship_to_address") @db.Text
+  defaultShipToCity      String? @map("default_ship_to_city") @db.VarChar(100)
+  defaultShipToState     String? @map("default_ship_to_state") @db.VarChar(2)
+  defaultShipToPincode   String? @map("default_ship_to_pincode") @db.VarChar(10)
+  defaultShipToCountry   String? @map("default_ship_to_country") @db.VarChar(2)
+
   /// Denormalised for the tenant registry view. The authoritative ledger lives
   /// in the credit module; this is a cache of its balance, maintained inside the
   /// same transaction as every ledger write so it can never drift.
