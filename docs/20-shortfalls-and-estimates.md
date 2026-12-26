@@ -2,7 +2,7 @@
 
 > **Last updated:** 2026-12-26 · **Branch:** `main` (check `git log -1`; the UI
 > modernisation pass `062bd81` landed 2026-12-25 and added Scope C below; C2
-> closed 2026-12-26 (`049ad13`); A1, A2,
+> (`049ad13`) and C3 (`4169b2c`) closed 2026-12-26; A1, A2,
 > A9, A10, A11 and A12 closed; B2 payments `206eb9d`, audit trail `6596f38`,
 > users/roles `ad1eb25`, reports `1842a43`, jobs `c720217`, pricing `d18a84b`,
 > returns `38288f2`, logistics `6472ac6`, support `422c3f2`, the first users/roles
@@ -133,13 +133,14 @@ remembering because they are silent:
 |---|---|---|---|---:|---|---|
 | **C1** | Render the admin screens in a browser | Every admin screen was modernised 2026-12-25 but verified by typecheck + lint only. All staff accounts require MFA enrolment, so no headless screenshot was possible — the buyer website was verified visually, the portal was not | Same argument as A3: a build proves compilation, not that a table shows rows | 0.5–1 d | An authenticated staff session (MFA) | [ ] |
 | **C2** | Audit query DTOs for numeric coercion | Audited 2026-12-26 (`049ad13`): all 22 `@Query()`-bound DTOs read in full, not sampled. Every numeric field already carries `@Type(() => Number)` — the `ListMySupportTicketsQuery` fix from 2026-12-25 holds, `SummaryReportQuery` is date-only, and no query DTO has an unvalidated numeric field. One new defect in the same class: `ListNotificationsQueryDto.unreadOnly` used `@Type(() => Boolean)`, and `Boolean("false")` is `true`, so `?unreadOnly=false` silently filtered for unread rows only (and `"yes"` coerced to `true`). Replaced with a literal-parsing `@Transform` that leaves anything unparseable for `@IsBoolean()` to 400 | Query params arrive as strings; any `@IsInt()`/`@IsNumber()` without coercion is a latent 400 that looks like a client bug — and `@Type(() => Boolean)` is the same class as a silent wrong result | 0.5 d | — | [x] — ~0.5 d actual (`049ad13`); `test/unit/query-dto-coercion.spec.ts` (26 cases) pins all 21 paged DTOs plus the boolean, verified to fail when the defect is reintroduced |
-| **C3** | `packages/ui` `dist` is not committed | The apps typecheck against `dist`, so a fresh clone must run `npm run build` in `packages/ui` or the new primitives appear missing (`Property 'variant' does not exist`). Local src/dist drift is possible | A green local build that fails on a clean checkout is a trap for the next session | 0.25 d (doc or a `prepare` script) | — | [ ] |
+| **C3** | `packages/ui` `dist` is not committed | Closed 2026-12-26 (`4169b2c`): `packages/ui` gained `"prepare": "npm run build"`, so a fresh clone's `npm install` builds `dist` before any consumer typechecks — workspace `prepare` on install was confirmed against the pinned npm 10.9.7 in a scratch workspace, including on a no-op install. The same pass found and fixed a second silent trap: the `clean` scripts removed `dist` but not `tsconfig.tsbuildinfo`, so after `npm run clean` the next build exited **0 and emitted nothing** (verified: same-version buildinfo + deleted dist → no output); `clean` now removes `dist` and both tsbuildinfo files in ui, api-client, shared-utils and shared-types (backend was unaffected — its buildinfo lives inside `dist`). `build:shared` now also builds api-client and ui, so the documented "run build:shared before typechecking consumers" assumption actually produces every dist a consumer needs | A green local build that fails on a clean checkout is a trap for the next session | 0.25 d (doc or a `prepare` script) | — | [x] — same session (`4169b2c`); verified: clean→build ×4, prepare from a fresh state, `build:shared`, and website + admin-portal typecheck against the rebuilt dist (exit 0) |
 | **C4** | No `Select` / `Textarea` / checkbox primitives | Screens use native elements with hand-copied token class strings — the same duplication that produced the original drift | The next screen will copy a third variant of the same classes | 0.5–1 d | — | [ ] |
 | **C5** | Decorative admin shell controls | The top-bar search box and the notification bell have no handlers; they look interactive and do nothing | A control that cannot be used reads as a broken product | 0.5–1 d to implement, 0.25 d to remove | — | [ ] |
 | **C6** | Checkout shows Subtotal = Grand total | The cart API exposes a single `total`, so no tax or shipping split is shown and none was invented client-side | A buyer cannot see what they are being charged for | Not estimated | An API decision on tax/shipping breakdown | [ ] |
 | **C7** | Landing page duplicates the public chrome | `website/src/app/page.tsx` renders its own header/footer because it sits outside the `(public)` route group, which currently has no pages | Two headers drift apart | 0.25 d | — | [ ] |
 
-**Recommended order:** C2 (✅ closed 2026-12-26, `049ad13`) → C3 → C1 → C4 →
+**Recommended order:** C2 (✅ closed 2026-12-26, `049ad13`) → C3 (✅ closed
+2026-12-26, `4169b2c`) → C1 → C4 →
 C7 → C5 → C6. C2 and C3 are cheap and
 prevent the next session losing time to the same two silent failures.
 
