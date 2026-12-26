@@ -17,7 +17,7 @@ import {
   TableHeadCell,
   TableRow,
 } from '@medichain/ui';
-import { createOrdersApi } from '@medichain/api-client';
+import { ApiError, createOrdersApi } from '@medichain/api-client';
 import type { OrderStatus } from '@medichain/shared-types';
 import { Capability, ORDER_TRANSITIONS } from '@medichain/shared-types';
 import Link from 'next/link';
@@ -131,12 +131,17 @@ export function OrdersScreen() {
   }
 
   if (orders.isError || orders.data === undefined) {
+    const forbidden = orders.error instanceof ApiError && orders.error.isForbidden;
     return (
       <div className="space-y-6">
         <PageHeader title="Orders" description={DESCRIPTION} />
         <Alert variant="danger">
           <AlertTitle>Could not load orders</AlertTitle>
-          <AlertDescription>Signing in again should fix it.</AlertDescription>
+          <AlertDescription>
+            {forbidden
+              ? 'Your role needs the order:read capability.'
+              : 'Signing in again should fix it.'}
+          </AlertDescription>
         </Alert>
       </div>
     );

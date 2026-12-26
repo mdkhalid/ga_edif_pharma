@@ -190,6 +190,24 @@ const NAV_ITEMS: readonly NavItem[] = [
   },
 ];
 
+/**
+ * The top-bar title for the current route.
+ *
+ * The nav label when the route is in the visible nav, and otherwise the last
+ * path segment, humanised. Falling back to the literal string "Dashboard" —
+ * which is what this did — told a tenant admin who typed `/schemes` that they
+ * were on the dashboard while the page body said "Schemes", on a screen whose
+ * only other signal was a 403.
+ */
+function titleForPath(pathname: string, visible: readonly NavItem[]): string {
+  const match = visible.find((item) => pathname.startsWith(item.href));
+  if (match !== undefined) return match.label;
+
+  const segment = pathname.split('/').filter(Boolean).pop();
+  if (segment === undefined) return 'Dashboard';
+  return segment.charAt(0).toUpperCase() + segment.slice(1);
+}
+
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -335,7 +353,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             {/* Page title */}
             <div className="hidden md:block">
               <h1 className="text-lg font-semibold text-slate-900">
-                {visible.find((item) => pathname.startsWith(item.href))?.label || 'Dashboard'}
+                {titleForPath(pathname, visible)}
               </h1>
             </div>
 

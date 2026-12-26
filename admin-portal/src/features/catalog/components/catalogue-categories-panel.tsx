@@ -68,6 +68,9 @@ export function CatalogueCategoriesPanel() {
       setError(caught instanceof ApiError ? caught.message : 'Could not delete the category.'),
   });
 
+  const categoriesForbidden =
+    categories.error instanceof ApiError && categories.error.isForbidden;
+
   return (
     <Card>
       <CardHeader>
@@ -130,7 +133,11 @@ export function CatalogueCategoriesPanel() {
         ) : categories.isError || categories.data === undefined ? (
           <Alert variant="danger">
             <AlertTitle>Could not load categories</AlertTitle>
-            <AlertDescription>Signing in again should fix it.</AlertDescription>
+            <AlertDescription>
+              {categoriesForbidden
+                ? 'Your role needs the catalog:read capability.'
+                : 'Signing in again should fix it.'}
+            </AlertDescription>
           </Alert>
         ) : categories.data.data.length === 0 ? (
           <EmptyState

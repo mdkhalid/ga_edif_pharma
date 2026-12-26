@@ -15,7 +15,7 @@ import {
   Skeleton,
   StatTile,
 } from '@medichain/ui';
-import { createOnboardingApi } from '@medichain/api-client';
+import { ApiError, createOnboardingApi } from '@medichain/api-client';
 import type { OnboardingApplicationSummary } from '@medichain/shared-types';
 import { Capability, OrgType } from '@medichain/shared-types';
 
@@ -115,12 +115,18 @@ export function OnboardingQueueScreen() {
   }
 
   if (applications.isError || applications.data === undefined) {
+    const forbidden =
+      applications.error instanceof ApiError && applications.error.isForbidden;
     return (
       <div className="space-y-6">
         <PageHeader title="Onboarding" description={DESCRIPTION} />
         <Alert variant="danger">
           <AlertTitle>Could not load the application queue</AlertTitle>
-          <AlertDescription>Signing in again should fix it.</AlertDescription>
+          <AlertDescription>
+            {forbidden
+              ? 'Your role needs the onboarding:read capability.'
+              : 'Signing in again should fix it.'}
+          </AlertDescription>
         </Alert>
       </div>
     );

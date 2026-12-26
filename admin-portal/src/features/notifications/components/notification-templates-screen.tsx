@@ -19,7 +19,7 @@ import {
   TableHeadCell,
   TableRow,
 } from '@medichain/ui';
-import { createNotificationTemplatesApi } from '@medichain/api-client';
+import { ApiError, createNotificationTemplatesApi } from '@medichain/api-client';
 import { Capability } from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
@@ -73,6 +73,7 @@ export function NotificationTemplatesScreen() {
   }
 
   if (templates.isError || templates.data === undefined) {
+    const forbidden = templates.error instanceof ApiError && templates.error.isForbidden;
     return (
       <div className="space-y-6">
         <PageHeader
@@ -81,7 +82,11 @@ export function NotificationTemplatesScreen() {
         />
         <Alert variant="danger">
           <AlertTitle>Could not load notification templates</AlertTitle>
-          <AlertDescription>Signing in again should fix it.</AlertDescription>
+          <AlertDescription>
+            {forbidden
+              ? 'Your role needs the settings:read capability.'
+              : 'Signing in again should fix it.'}
+          </AlertDescription>
         </Alert>
       </div>
     );

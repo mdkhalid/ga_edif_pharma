@@ -23,7 +23,7 @@ import {
   TableRow,
   type BadgeVariant,
 } from '@medichain/ui';
-import { createSchemesApi } from '@medichain/api-client';
+import { ApiError, createSchemesApi } from '@medichain/api-client';
 import { Capability } from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
@@ -94,6 +94,7 @@ export function SchemesScreen() {
   }
 
   if (schemes.isError || schemes.data === undefined) {
+    const forbidden = schemes.error instanceof ApiError && schemes.error.isForbidden;
     return (
       <div className="space-y-6">
         <PageHeader
@@ -102,7 +103,11 @@ export function SchemesScreen() {
         />
         <Alert variant="danger" icon={<WarningIcon />}>
           <AlertTitle>Could not load schemes</AlertTitle>
-          <AlertDescription>Signing in again should fix it.</AlertDescription>
+          <AlertDescription>
+            {forbidden
+              ? 'Your role needs the scheme:write capability.'
+              : 'Signing in again should fix it.'}
+          </AlertDescription>
         </Alert>
       </div>
     );

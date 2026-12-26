@@ -24,7 +24,7 @@ import {
   TableRow,
   type BadgeVariant,
 } from '@medichain/ui';
-import { createCatalogApi } from '@medichain/api-client';
+import { ApiError, createCatalogApi } from '@medichain/api-client';
 import { Capability, ProductStatus, ScheduleClass } from '@medichain/shared-types';
 
 import { callAuthed } from '@/features/auth/api';
@@ -103,6 +103,7 @@ export function CatalogueBrowseScreen() {
   }
 
   if (products.isError || products.data === undefined) {
+    const forbidden = products.error instanceof ApiError && products.error.isForbidden;
     return (
       <div className="space-y-6">
         <PageHeader
@@ -111,7 +112,11 @@ export function CatalogueBrowseScreen() {
         />
         <Alert variant="danger" icon={<WarningIcon />}>
           <AlertTitle>Could not load the catalogue</AlertTitle>
-          <AlertDescription>Signing in again should fix it.</AlertDescription>
+          <AlertDescription>
+            {forbidden
+              ? 'Your role needs the catalog:read capability.'
+              : 'Signing in again should fix it.'}
+          </AlertDescription>
         </Alert>
       </div>
     );
