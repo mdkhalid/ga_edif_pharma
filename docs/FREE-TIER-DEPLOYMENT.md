@@ -15,6 +15,7 @@
 # 5. Feature Configuration for Free Tier
 # 6. Migration & Updates
 # 7. Monitoring & Logging
+# 8. Live Free-Tier Test (Render + Vercel + Neon)
 
 # ========================================================
 # 1. QUICK START - Docker Compose (Local Development)
@@ -382,6 +383,182 @@
 # # Remove entire stack:
 #   kubectl delete -f k8s/medichain-production.yaml
 #   kubectl delete namespace medichain
+#
+# ========================================================
+# 8. LIVE FREE-TIER TEST (Render + Vercel + Neon)
+# ========================================================
+#
+# Use this path when you need PUBLIC URLs for testing without paying for a VM.
+# All three services have a usable free tier:
+#
+#   Neon   - PostgreSQL (free, direct connection string)
+#   Render - NestJS backend Web Service (free, sleeps when idle)
+#   Vercel - website + admin-portal Next.js apps (free)
+#
+# Redis, OpenSearch, real SMTP, real SMS and AI are intentionally disabled.
+# The backend degrades gracefully without them (PostgreSQL FTS for search,
+# log-only email, console SMS, cached/DB fallbacks for rate limiting).
+#
+# NOTE: The root `docker-compose.yml` references `website/Dockerfile` and
+# `admin-portal/Dockerfile`, which are not present in the repo. Use the
+# managed PaaS path below for a live test instead of `docker compose up --build`.
+#
+# 8.1 Generate secrets (once, keep in a password manager)
+#
+#   PowerShell:
+#     node -e "console.log('ENCRYPTION_KEY=' + require('crypto').randomBytes(32).toString('base64'))"
+#     node -e "console.log('JWT_ACCESS_SECRET=' + require('crypto').randomBytes(32).toString('hex'))"
+#     node -e "console.log('JWT_REFRESH_SECRET=' + require('crypto').randomBytes(32).toString('hex'))"
+#
+#   Git Bash / Linux / macOS:
+#     echo "ENCRYPTION_KEY=$(openssl rand -base64 32)"
+#     echo "JWT_ACCESS_SECRET=$(openssl rand -hex 32)"
+#     echo "JWT_REFRESH_SECRET=$(openssl rand -hex 32)"
+#
+#   ENCRYPTION_KEY must decode to exactly 32 bytes of base64. Changing it later
+#   makes existing encrypted `platform_setting` values unreadable.
+#
+# 8.2 Neon database (direct connection)
+#
+#   1. Create a free project at https://neon.tech
+#   2. Copy the **Direct connection** string (NOT the pooled/-pooler string,
+#      because `prisma migrate` cannot run through PgBouncer).
+#   3. Keep `?sslmode=require`; drop `channel_binding=require` for Prisma.
+#      Example shape:
+#        postgresql://<user>:<password>@ep-xxxx.us-east-2.aws.neon.tech/<db>?sslmode=require
+#   4. In Render's Value box paste ONLY the URL - no `DATABASE_URL=` prefix,
+#      no quotes, no leading space, no duplicate `DATABASE_URL` rows.
+#
+# 8.3 Render backend Web Service
+#
+#   New + -> Web Service -> connect GitHub repo:
+#     Name:            medichain-backend   (URL: https://medichain-backend.onrender.com)
+#     Root Directory:  (blank - must be blank so root package.json scripts resolve)
+#     Runtime:         Node
+#     Build Command:
+#       npm ci --ignore-scripts --include=dev && npm run build --workspace=@medichain/shared-types --workspace=@medichain/shared-utils && npm run db:generate --workspace=@medichain/backend && npm run build --workspace=@medichain/backend
+#     Start Command:
+#       npm run start --workspace=@medichain/backend
+#
+#   Why those commands:
+#     - Root Directory blank: `build:shared` and workspace scripts live in the
+#       repo root. Setting `backend/` causes `Missing script: "build:shared"`.
+#     - `--ignore-scripts`: `packages/ui` has `"prepare": "npm run build"`,
+#       which would build every workspace during `npm ci` and fail.
+#     - `--include=dev`: `@nestjs/cli` (nest build) and `prisma` are
+#       devDependencies. With `NODE_ENV=production`, npm omits them and
+#       `nest build` exits 127 (`nest: not found`).
+#     - Only `shared-types` and `shared-utils` are built (the backend does not
+#       need `@medichain/ui` or `@medichain/api-client`).
+#
+#   Environment variables (Render -> Environment):
+#     NODE_ENV=test                 # see note below
+#     PORT=                         # DELETE this row; Render injects its own PORT
+#     APP_ROLE=api
+#     API_PREFIX=api/v1
+#     APP_NAME=MediChain
+#     PUBLIC_BASE_URL=https://medichain-backend.onrender.com
+#
+#     DATABASE_URL=<Neon DIRECT connection string ending ?sslmode=require>
+#     DATABASE_POOL_MIN=2
+#     DATABASE_POOL_MAX=10
+#     DATABASE_STATEMENT_TIMEOUT_MS=10000
+#     DATABASE_SYNCHRONIZE=false
+#
+#     ENCRYPTION_KEY=<generated 32-byte base64>
+#     JWT_ACCESS_SECRET=<generated hex>
+#     JWT_REFRESH_SECRET=<generated hex>
+#
+#     REDIS_URL=                    # empty: degrades gracefully (lazyConnect)
+#     SEARCH_USE_OPENSEARCH=false   # PostgreSQL FTS + pg_trgm fallback
+#     SMTP_HOST=                    # empty: log-only email
+#     SMTP_PORT=1025
+#     SMTP_FROM="MediChain <no-reply@medichain.local>"
+#     SMS_PROVIDER=console          # OTPs written to stdout only
+#     AI_ENABLED=false
+#     PAYMENT_DEFAULT_PROVIDER=mock
+#     LOG_LEVEL=info
+#     OTEL_ENABLED=false
+#     RATE_LIMIT_ENABLED=false
+#
+#     CORS_ORIGINS=http://localhost:3000,http://localhost:3002
+#       # update after Vercel deploys:
+#       # CORS_ORIGINS=https://<website>.vercel.app,https://<admin>.vercel.app
+#
+#   Why NODE_ENV=test for a free live test:
+#     backend/src/config/env.schema.ts refuses to boot in `production` with
+#     `SMS_PROVIDER=console` (OTP codes in stdout) and with empty CORS_ORIGINS.
+#     A free test without an SMS provider therefore uses `NODE_ENV=test`.
+#     For real production, set `NODE_ENV=production`, a real SMS provider +
+#     SMS_API_KEY, explicit CORS_ORIGINS, a real SMTP host, and Redis.
+#
+#   After saving env changes, click Save Changes and wait for the env redeploy,
+#   or Manual Deploy -> Deploy latest commit.
+#
+# 8.4 Migrate + seed (run locally against Neon)
+#
+#   The Render runtime image contains only dist/ and node_modules/ (no Prisma
+#   schema or seed scripts), so run these from the repo root on your machine:
+#
+#     $env:DATABASE_URL="<the same Neon DIRECT connection string>"  # PowerShell
+#     npm run db:migrate
+#     npm run db:seed          # follow prompts; save the admin credentials
+#
+# 8.5 Vercel frontends
+#
+#   Import the same GitHub repo twice:
+#     1. website:       Root Directory = website,       NEXT_PUBLIC_API_URL=https://medichain-backend.onrender.com
+#     2. admin-portal:  Root Directory = admin-portal,  NEXT_PUBLIC_API_URL=https://medichain-backend.onrender.com
+#
+#   NEXT_PUBLIC_* values are baked at build time; redeploy the frontends if the
+#   backend URL changes.
+#
+# 8.6 Update CORS and smoke test
+#
+#   Back on Render -> Environment, set:
+#     CORS_ORIGINS=https://<your-website>.vercel.app,https://<your-admin>.vercel.app
+#   Save Changes and let Render redeploy.
+#
+#   Then open:
+#     Website:      https://<your-website>.vercel.app
+#     Admin Portal: https://<your-admin>.vercel.app
+#     Backend:      https://medichain-backend.onrender.com/api/v1
+#   Render free services sleep when idle: the first request can take 30-60s.
+#
+# 8.7 Troubleshooting (errors seen on this exact stack)
+#
+#   Missing script: "build:shared"
+#     -> Root Directory must be blank, not `backend/`.
+#
+#   TS5107: Option 'moduleResolution=node10' is deprecated (packages/ui,
+#   packages/shared-types, packages/shared-utils)
+#   AND TS5103: Invalid value for '--ignoreDeprecations' (TS 5.7 rejects "6.0")
+#     -> Root package.json pinned `typescript` to 5.7.2 and
+#        `ignoreDeprecations` removed from packages/config/tsconfig/base.json.
+#        TS 6 and TS 5.7 cannot share one ignoreDeprecations value.
+#
+#   @medichain/ui prepare script fails during `npm ci`
+#     -> `npm ci --ignore-scripts --include=dev`.
+#
+#   `nest build` exits 127 (`nest: not found`)
+#     -> `--include=dev` (or NODE_ENV=test so devDependencies are installed).
+#
+#   Invalid environment configuration: SMS_PROVIDER console not allowed in
+#   production; CORS_ORIGINS must be configured
+#     -> Set NODE_ENV=test for free testing and set CORS_ORIGINS explicitly.
+#        Watch for duplicate NODE_ENV / CORS_ORIGINS rows in the Render UI.
+#
+#   P1012: Error validating datasource `db`: the URL must start with
+#   `postgresql://` or `postgres://`
+#     -> DATABASE_URL Value contains `DATABASE_URL=` prefix, quotes, a `psql`
+#        command, or a leading space. Paste ONLY the URL. Use the Direct Neon
+#        connection string and drop `channel_binding=require`.
+#
+#   "No open ports detected, continuing to scan..." + instance restarted
+#     -> The app crashed before binding a port. Scroll UP in Render Logs for the
+#        `[Nest] ERROR [ExceptionHandler]` / `Fatal error during application
+#        bootstrap` lines; that is the real cause. Also remove any manual PORT
+#        override so Render's injected PORT is used.
 #
 # ========================================================
 # NEED HELP?
